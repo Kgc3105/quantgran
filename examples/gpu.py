@@ -88,15 +88,30 @@ def load_model(path, device, nf4=False):
     return model
 
 
+def probe_names(model):
+    """Choose probes using the parameter names of the loaded text decoder."""
+    if model.config.model_type in ("qwen3_5_text", "qwen3_5"):
+        names = [name for name, _ in model.named_parameters()
+                 if name.startswith(("model.layers.", "model.language_model.layers."))]
+        probes = []
+        for suffix in (".linear_attn.in_proj_qkv.weight", ".self_attn.q_proj.weight"):
+            match = next((name for name in names if name.endswith(suffix)), None)
+            if not match:
+                raise ValueError(f"No matching Qwen3.5 projection for {suffix}")
+            probes.append(match)
+        return probes
+    if model.config.model_type not in PROJECTIONS:
+        raise ValueError(f"No smoke projection list for {model.config.model_type}")
+    return PROJECTIONS[model.config.model_type]
+
+
 def smoke(path, samples, device, dest):
     import torch
     from quantgran import compare_projections
     from quantgran.compare_cli import render_comparison
     print("Checking four projection methods on", path.name, flush=True)
     model = load_model(path, device)
-    names = PROJECTIONS.get(model.config.model_type)
-    if not names:
-        raise ValueError(f"No smoke projection list for {model.config.model_type}")
+    names = probe_names(model)
     result = compare_projections(model, names, samples[:2], samples[2:])
     result.update(checkpoint_folder=path.name, device=device, dtype=str(model.dtype),
                   model_type=model.config.model_type, calibration=["prose", "code"],

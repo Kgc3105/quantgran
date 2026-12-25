@@ -1,0 +1,262 @@
+{
+  "Qwen/Qwen3.5-4B": {
+    "model": "Qwen/Qwen3.5-4B",
+    "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "checkpoint_bytes": 9319737856,
+    "retained_bytes": 2181556736,
+    "projection_count": 248,
+    "projection_weights": 3569090560,
+    "components": {
+      "mlp": 96,
+      "linear_attn": 120,
+      "self_attn": 32
+    },
+    "budget_bytes": 4000000000,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 3185363456,
+        "fits": true
+      },
+      {
+        "bits": 3,
+        "bytes": 3631499776,
+        "fits": true
+      },
+      {
+        "bits": 4,
+        "bytes": 4077636096,
+        "fits": false
+      },
+      {
+        "bits": 5,
+        "bytes": 4523772416,
+        "fits": false
+      },
+      {
+        "bits": 6,
+        "bytes": 4969908736,
+        "fits": false
+      },
+      {
+        "bits": 7,
+        "bytes": 5416045056,
+        "fits": false
+      },
+      {
+        "bits": 8,
+        "bytes": 5862181376,
+        "fits": false
+      }
+    ],
+    "highest_fitting_bits": 3
+  },
+  "Qwen/Qwen3.5-0.8B": {
+    "model": "Qwen/Qwen3.5-0.8B",
+    "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+    "checkpoint_bytes": 1746882752,
+    "retained_bytes": 751653056,
+    "projection_count": 186,
+    "projection_weights": 497614848,
+    "components": {
+      "mlp": 72,
+      "linear_attn": 90,
+      "self_attn": 24
+    },
+    "budget_bytes": 4000000000,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 891607232,
+        "fits": true
+      },
+      {
+        "bits": 3,
+        "bytes": 953809088,
+        "fits": true
+      },
+      {
+        "bits": 4,
+        "bytes": 1016010944,
+        "fits": true
+      },
+      {
+        "bits": 5,
+        "bytes": 1078212800,
+        "fits": true
+      },
+      {
+        "bits": 6,
+        "bytes": 1140414656,
+        "fits": true
+      },
+      {
+        "bits": 7,
+        "bytes": 1202616512,
+        "fits": true
+      },
+      {
+        "bits": 8,
+        "bytes": 1264818368,
+        "fits": true
+      }
+    ],
+    "highest_fitting_bits": 8
+  },
+  "Qwen/Qwen3.5-2B": {
+    "model": "Qwen/Qwen3.5-2B",
+    "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+    "checkpoint_bytes": 4548144832,
+    "retained_bytes": 1802710720,
+    "projection_count": 186,
+    "projection_weights": 1372717056,
+    "components": {
+      "mlp": 72,
+      "linear_attn": 90,
+      "self_attn": 24
+    },
+    "budget_bytes": 4000000000,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 2188787392,
+        "fits": true
+      },
+      {
+        "bits": 3,
+        "bytes": 2360377024,
+        "fits": true
+      },
+      {
+        "bits": 4,
+        "bytes": 2531966656,
+        "fits": true
+      },
+      {
+        "bits": 5,
+        "bytes": 2703556288,
+        "fits": true
+      },
+      {
+        "bits": 6,
+        "bytes": 2875145920,
+        "fits": true
+      },
+      {
+        "bits": 7,
+        "bytes": 3046735552,
+        "fits": true
+      },
+      {
+        "bits": 8,
+        "bytes": 3218325184,
+        "fits": true
+      }
+    ],
+    "highest_fitting_bits": 8
+  },
+  "Qwen/Qwen3.5-9B": {
+    "model": "Qwen/Qwen3.5-9B",
+    "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "checkpoint_bytes": 19306216416,
+    "retained_bytes": 5469207520,
+    "projection_count": 248,
+    "projection_weights": 6918504448,
+    "components": {
+      "mlp": 96,
+      "linear_attn": 120,
+      "self_attn": 32
+    },
+    "budget_bytes": 4000000000,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 7415036896,
+        "fits": false
+      },
+      {
+        "bits": 3,
+        "bytes": 8279849952,
+        "fits": false
+      },
+      {
+        "bits": 4,
+        "bytes": 9144663008,
+        "fits": false
+      },
+      {
+        "bits": 5,
+        "bytes": 10009476064,
+        "fits": false
+      },
+      {
+        "bits": 6,
+        "bytes": 10874289120,
+        "fits": false
+      },
+      {
+        "bits": 7,
+        "bytes": 11739102176,
+        "fits": false
+      },
+      {
+        "bits": 8,
+        "bytes": 12603915232,
+        "fits": false
+      }
+    ],
+    "highest_fitting_bits": null
+  },
+  "Qwen/Qwen3.5-27B": {
+    "model": "Qwen/Qwen3.5-27B",
+    "revision": "81a287ca484a5e71148f5beb7f367bb5286d70f9",
+    "checkpoint_bytes": 55562872800,
+    "retained_bytes": 6861760480,
+    "projection_count": 496,
+    "projection_weights": 24350556160,
+    "components": {
+      "mlp": 192,
+      "linear_attn": 240,
+      "self_attn": 64
+    },
+    "budget_bytes": 4000000000,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 13710354400,
+        "fits": false
+      },
+      {
+        "bits": 3,
+        "bytes": 16754173920,
+        "fits": false
+      },
+      {
+        "bits": 4,
+        "bytes": 19797993440,
+        "fits": false
+      },
+      {
+        "bits": 5,
+        "bytes": 22841812960,
+        "fits": false
+      },
+      {
+        "bits": 6,
+        "bytes": 25885632480,
+        "fits": false
+      },
+      {
+        "bits": 7,
+        "bytes": 28929452000,
+        "fits": false
+      },
+      {
+        "bits": 8,
+        "bytes": 31973271520,
+        "fits": false
+      }
+    ],
+    "highest_fitting_bits": null
+  }
+}

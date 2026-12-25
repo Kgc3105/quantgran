@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen3.5-4B · Attention | QuantGran</title>
+<style>
+body{font:16px/1.55 system-ui;color:#172b37;background:#f6f7f4;margin:4vw auto;
+max-width:1140px;padding:0 4vw}h1{font-size:clamp(24px,4vw,46px);line-height:1.15;
+letter-spacing:-.04em;margin:.35em 0}h2{margin-bottom:0}b{color:#11675e}
+p{max-width:80ch}section{border-block:1px solid #b9c8ca;display:flex;gap:3vw;
+padding:1em 0;flex-wrap:wrap}strong{font-size:27px;display:block}article{overflow:auto;
+max-height:70vh}table{width:100%;border-spacing:0;white-space:nowrap;font:14px monospace;
+background:white}td,th{padding:10px;text-align:right;border-bottom:1px solid #eee}
+th:first-child{text-align:left}thead th{background:#163643;color:white;position:sticky;
+top:0;z-index:1}td{position:relative}i{position:absolute;left:0;top:15%;height:70%}
+span{position:relative}.miss{background:#ffeddc}.miss td:last-child{color:#953b12}
+</style><body><b>QUANTGRAN &nbsp; / &nbsp; SCALE GRANULARITY</b>
+<h1>Qwen3.5-4B · Attention</h1><h2>Qwen/Qwen3.5-4B · Weight storage</h2>
+<p>851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a<br>96 mlp · 120 linear_attn · 32 self_attn</p>
+<p>Original tensors occupy 8.680 GiB.
+Estimates apply one width to all 248 text projections,
+including one 16-bit scale per group of 64. Other tensors retain
+2.032 GiB at their original precision.
+Runtime memory, caches, packing overhead and file headers are excluded.</p>
+<article><table><thead><tr><th>Width</th><th>Estimated GiB</th><th>Budget of 4,000,000,000 bytes</th></tr></thead>
+<tbody><tr><th>2 bits</th><td>2.967</td><td>Fits</td></tr><tr><th>3 bits</th><td>3.382</td><td>Fits</td></tr><tr><th>4 bits</th><td>3.798</td><td>Over budget</td></tr><tr><th>5 bits</th><td>4.213</td><td>Over budget</td></tr><tr><th>6 bits</th><td>4.629</td><td>Over budget</td></tr><tr><th>7 bits</th><td>5.044</td><td>Over budget</td></tr><tr><th>8 bits</th><td>5.460</td><td>Over budget</td></tr></tbody></table></article><p><b>Error check on 9 of 248 matrices</b><br>The scanned projections require at least 5 bits for a common width at 1.00% relative weight error. No tested common width can meet both limits.</p><section><div><strong>9</strong>projection matrices</div>
+<div><strong>78,807,040</strong>weights scanned</div>
+<div><strong>7.22</strong>estimated per-tensor bits</div>
+<div><strong>4.25</strong>bits per weight for grouped INT4</div></section>
+<p>The estimate matches typical-weight resolution against INT4 with one scale per
+64 inputs. It does not predict task accuracy. The bits per weight above describe
+scanned projections only.</p>
+
+<h2>Where does grouping help most?</h2>
+<p>Ranked by reduction in relative squared weight error at 4 bits. Bars show error
+divided by original weight energy. Zero percentages include any existing zeros.
+Estimated bits describe typical-weight resolution for each matrix.</p><p>The minimum width is the first from 2 through 8 bits with grouped relative weight error at most 1.0000%. 0 matrices had no passing width.</p>
+<article><table><thead><tr><th>Matrix</th><th>Tensor error</th><th>G64 error</th>
+<th>Tensor zeros</th><th>G64 zeros</th><th>Est. bits</th><th>Min bits G64</th></tr></thead>
+<tbody><tr><th>model.language_model.layers.3.self_attn.o_proj.weight</th><td><i style="width:90.936%;background:#fbd7c1"></i><span>90.94%</span></td><td><i style="width:1.266%;background:#99dace"></i><span>1.27%</span></td><td>97.97%</td><td>15.87%</td><td>7.44</td><td>5</td></tr><tr><th>model.language_model.layers.0.linear_attn.out_proj.weight</th><td><i style="width:86.500%;background:#fbd7c1"></i><span>86.50%</span></td><td><i style="width:1.261%;background:#99dace"></i><span>1.26%</span></td><td>98.16%</td><td>15.89%</td><td>7.51</td><td>5</td></tr><tr><th>model.language_model.layers.0.linear_attn.in_proj_qkv.weight</th><td><i style="width:81.043%;background:#fbd7c1"></i><span>81.04%</span></td><td><i style="width:1.286%;background:#99dace"></i><span>1.29%</span></td><td>96.34%</td><td>15.24%</td><td>7.35</td><td>5</td></tr><tr><th>model.language_model.layers.0.linear_attn.in_proj_z.weight</th><td><i style="width:80.475%;background:#fbd7c1"></i><span>80.47%</span></td><td><i style="width:1.278%;background:#99dace"></i><span>1.28%</span></td><td>94.90%</td><td>15.28%</td><td>7.18</td><td>5</td></tr><tr><th>model.language_model.layers.3.self_attn.q_proj.weight</th><td><i style="width:60.271%;background:#fbd7c1"></i><span>60.27%</span></td><td><i style="width:1.189%;background:#99dace"></i><span>1.19%</span></td><td>88.65%</td><td>15.01%</td><td>6.97</td><td>5</td></tr><tr><th>model.language_model.layers.3.self_attn.k_proj.weight</th><td><i style="width:32.094%;background:#fbd7c1"></i><span>32.09%</span></td><td><i style="width:1.205%;background:#99dace"></i><span>1.20%</span></td><td>72.05%</td><td>15.09%</td><td>6.37</td><td>5</td></tr><tr><th>model.language_model.layers.0.linear_attn.in_proj_b.weight</th><td><i style="width:28.348%;background:#fbd7c1"></i><span>28.35%</span></td><td><i style="width:1.486%;background:#99dace"></i><span>1.49%</span></td><td>76.93%</td><td>16.61%</td><td>6.46</td><td>5</td></tr><tr><th>model.language_model.layers.3.self_attn.v_proj.weight</th><td><i style="width:22.049%;background:#fbd7c1"></i><span>22.05%</span></td><td><i style="width:1.211%;background:#99dace"></i><span>1.21%</span></td><td>64.23%</td><td>15.56%</td><td>6.09</td><td>5</td></tr><tr><th>model.language_model.layers.0.linear_attn.in_proj_a.weight</th><td><i style="width:12.581%;background:#fbd7c1"></i><span>12.58%</span></td><td><i style="width:1.212%;background:#99dace"></i><span>1.21%</span></td><td>48.46%</td><td>14.80%</td><td>5.61</td><td>5</td></tr></tbody></table></article></body></html>

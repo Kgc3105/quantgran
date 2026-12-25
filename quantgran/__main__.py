@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 from safetensors import SafetensorError
 
-from . import DEFAULT_PATTERN, __version__, analyze, matrices
+from . import DEFAULT_PATTERN, __version__, analyze, analyze_model, matrices, plan_model
 
 
 def number(value):
@@ -51,8 +51,42 @@ Storage estimates include centers and sparse indices. A forward pass is needed t
 measure the effect on predictions.</p>"""
 
 
+def storage_section(scan):
+    if "storage" not in scan:
+        return ""
+    rows = []
+    for option in scan["storage"]:
+        status = {None: "No limit", True: "Fits", False: "Over budget"}[option["fits"]]
+        rows.append(f'<tr><th>{option["bits"]} bits</th><td>{option["bytes"]/2**30:.3f}</td>'
+                    f'<td>{status}</td></tr>')
+    limit = scan["budget_bytes"]
+    label = f"Budget of {limit:,} bytes" if limit is not None else "Budget"
+    rev = escape(scan["revision"] or "local files")
+    components = " · ".join(f"{n} {escape(k)}" for k, n in scan["components"].items())
+    summary = ""
+    if "width_summary" in scan:
+        summary = (f'<p><b>Error check on {scan["matrices"]} of {scan["projection_count"]} matrices</b><br>'
+                   f'{escape(scan["width_summary"])}</p>')
+    return f"""<h2>{escape(scan["model"])} · Weight storage</h2>
+<p>{rev}<br>{components}</p>
+<p>Original tensors occupy {scan["checkpoint_bytes"]/2**30:.3f} GiB.
+Estimates apply one width to all {scan["projection_count"]} text projections,
+including one 16-bit scale per group of 64. Other tensors retain
+{scan["retained_bytes"]/2**30:.3f} GiB at their original precision.
+Runtime memory, caches, packing overhead and file headers are excluded.</p>
+<article><table><thead><tr><th>Width</th><th>Estimated GiB</th><th>{label}</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table></article>{summary}"""
+
+
 def render(scan, title):
     """Make a self-contained HTML report from the JSON-compatible result."""
+    header = _header(title) + storage_section(scan)
+    if "rows" not in scan:
+        return header + "<p>Header-only plan. No weight errors measured.</p></body></html>"
+    return header + _details(scan)
+
+
+def _details(scan):
     def drop(row):
         return row["tensor"]["relative_mse"] - row["g64"]["relative_mse"]
 
@@ -78,6 +112,24 @@ def render(scan, title):
             + f'<td>{right["zero_fraction"]:.2%}</td>'
             + f'<td>{number(row["equivalent_bits"])}</td>{width}</tr>'
         )
+    return f"""<section><div><strong>{scan["matrices"]:,}</strong>projection matrices</div>
+<div><strong>{scan["weights"]:,}</strong>weights scanned</div>
+<div><strong>{number(scan["equivalent_bits"])}</strong>estimated per-tensor bits</div>
+<div><strong>4.25</strong>bits per weight for grouped INT4</div></section>
+<p>The estimate matches typical-weight resolution against INT4 with one scale per
+64 inputs. It does not predict task accuracy. The bits per weight above describe
+scanned projections only.</p>
+{codebook_section(scan)}
+<h2>Where does grouping help most?</h2>
+<p>Ranked by reduction in relative squared weight error at 4 bits. Bars show error
+divided by original weight energy. Zero percentages include any existing zeros.
+Estimated bits describe typical-weight resolution for each matrix.</p>{width_note}
+<article><table><thead><tr><th>Matrix</th><th>Tensor error</th><th>G64 error</th>
+<th>Tensor zeros</th><th>G64 zeros</th><th>Est. bits</th>{width_header}</tr></thead>
+<tbody>{''.join(rows)}</tbody></table></article></body></html>"""
+
+
+def _header(title):
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)} | QuantGran</title>
@@ -93,22 +145,7 @@ th:first-child{{text-align:left}}thead th{{background:#163643;color:white;positi
 top:0;z-index:1}}td{{position:relative}}i{{position:absolute;left:0;top:15%;height:70%}}
 span{{position:relative}}.miss{{background:#ffeddc}}.miss td:last-child{{color:#953b12}}
 </style><body><b>QUANTGRAN &nbsp; / &nbsp; SCALE GRANULARITY</b>
-<h1>{escape(title)}</h1>
-<section><div><strong>{scan["matrices"]:,}</strong>projection matrices</div>
-<div><strong>{scan["weights"]:,}</strong>weights scanned</div>
-<div><strong>{number(scan["equivalent_bits"])}</strong>estimated per-tensor bits</div>
-<div><strong>4.25</strong>bits per weight for grouped INT4</div></section>
-<p>The estimate matches typical-weight resolution against INT4 with one scale per
-64 inputs. It does not predict task accuracy. Storage includes one 16-bit scale per group
-and excludes unscanned weights, padding and runtime memory.</p>
-{codebook_section(scan)}
-<h2>Where does grouping help most?</h2>
-<p>Ranked by reduction in relative squared weight error at 4 bits. Bars show error
-divided by original weight energy. Zero percentages include any existing zeros.
-Estimated bits describe typical-weight resolution for each matrix.</p>{width_note}
-<article><table><thead><tr><th>Matrix</th><th>Tensor error</th><th>G64 error</th>
-<th>Tensor zeros</th><th>G64 zeros</th><th>Est. bits</th>{width_header}</tr></thead>
-<tbody>{''.join(rows)}</tbody></table></article></body></html>"""
+<h1>{escape(title)}</h1>"""
 
 
 def main(argv=None):
@@ -117,15 +154,29 @@ def main(argv=None):
     p.add_argument("checkpoint", nargs="?", type=Path, help="One safetensors file or shard directory")
     p.add_argument("--demo", action="store_true", help="Scan two built-in matrices without downloading weights")
     p.add_argument("--max-relative-mse", type=float, help="Test grouped widths 2 through 8 against this error limit")
-    p.add_argument("--pattern", default=DEFAULT_PATTERN, help="Regex for 2-D weights")
+    p.add_argument("--pattern", help="Regex for 2-D weights in a generic local scan")
+    p.add_argument("--model", help="Qwen3.5 model ID or local directory. Reads selected weights unless --plan is set")
+    p.add_argument("--revision", help="Hugging Face model revision")
+    p.add_argument("--plan", action="store_true", help="Estimate checkpoint storage from metadata only")
+    p.add_argument("--memory-budget", help="Weight storage limit, e.g. 4GB or 4GiB")
+    p.add_argument("--layers", nargs="+", type=int, help="Zero-based decoder layer numbers")
+    p.add_argument("--components", nargs="+", choices=["mlp", "linear_attn", "self_attn"])
+    p.add_argument("--device", choices=["cpu", "cuda"], help="Device for model weight diagnostics")
     p.add_argument("--codebook", action="store_true", help="Fit optimal 16-level grids and diagnose extremes")
     p.add_argument("--json", type=Path)
     p.add_argument("--html", type=Path)
     p.add_argument("--title", default="INT4 weight diagnostics")
     p.add_argument("--threads", type=int, default=4)
     args = p.parse_args(argv)
-    if bool(args.checkpoint) == args.demo:
-        p.error("Choose a checkpoint or --demo")
+    if sum(map(bool, (args.checkpoint, args.demo, args.model))) != 1:
+        p.error("Choose one checkpoint, --model or --demo")
+    if args.pattern is not None and not args.checkpoint:
+        p.error("--pattern requires a generic local scan")
+    if not args.model and (args.plan or any(x is not None for x in (
+            args.layers, args.components, args.device, args.memory_budget, args.revision))):
+        p.error("Model options require --model")
+    if args.plan and (args.layers or args.components or args.device or args.codebook or args.max_relative_mse is not None):
+        p.error("--plan estimates all text projections without scanning weights")
     if args.threads < 1:
         p.error("Expected a positive thread count")
     for target, suffix in ((args.json, ".json"), (args.html, ".html")):
@@ -133,14 +184,23 @@ def main(argv=None):
             p.error(f"Expected a {suffix} output path")
     torch.set_num_threads(args.threads)
     try:
-        if args.demo:
-            regular = torch.linspace(-1, 1, 256).view(2, 128)
-            extreme = regular.clone()
-            extreme[0, 0] = 70
-            items = [("demo.regular", regular), ("demo.outlier", extreme)]
+        if args.model:
+            options = dict(memory_budget=args.memory_budget, revision=args.revision)
+            if args.plan:
+                result = plan_model(args.model, **options)
+            else:
+                result = analyze_model(args.model, layers=args.layers, components=args.components,
+                                       device=args.device or "cpu", max_relative_mse=args.max_relative_mse,
+                                       codebook=args.codebook, **options)
         else:
-            items = matrices(args.checkpoint, args.pattern)
-        result = analyze(items, codebook=args.codebook, max_relative_mse=args.max_relative_mse)
+            if args.demo:
+                regular = torch.linspace(-1, 1, 256).view(2, 128)
+                extreme = regular.clone()
+                extreme[0, 0] = 70
+                items = [("demo.regular", regular), ("demo.outlier", extreme)]
+            else:
+                items = matrices(args.checkpoint, args.pattern or DEFAULT_PATTERN)
+            result = analyze(items, codebook=args.codebook, max_relative_mse=args.max_relative_mse)
         if args.json:
             args.json.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")
         if args.html:

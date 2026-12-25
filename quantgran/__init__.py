@@ -19,6 +19,7 @@ from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .projections import compare_projections
 from .checkpoints import read_packed_linear
+from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
     "__version__", "DEFAULT_PATTERN", "matrices", "analyze", "inspect_matrix", "simulate",
@@ -27,6 +28,7 @@ __all__ = [
     "load_benchmark", "recommend_hardware", "measure_throughput", "window_perplexity",
     "qwen_nf4_decode", "qwen_decode_graph", "compare_models", "PackedWeight", "pack_weight",
     "compare_projections", "read_packed_linear",
+    "analyze_model", "plan_model", "ModelReport",
 ]
 
 

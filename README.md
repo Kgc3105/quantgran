@@ -17,6 +17,29 @@ If PowerShell cannot find a command, use `python -m quantgran`, `python -m quant
 
 The demo tests two matrices. The regular one first meets the error limit at 4 bits. The matrix with an outlier passes at 2 bits because the single large weight dominates the denominator. Check the fraction of weights rounded to zero alongside the error score.
 
+### Plan Qwen3.5 weight storage
+
+The 0.2.0 checkout adds support for the dense Qwen3.5 checkpoints. Install this checkout with `python -m pip install .` to use these commands. Start with headers only.
+
+```sh
+python -m quantgran --model Qwen/Qwen3.5-4B --plan --memory-budget 4GB --html plan.html
+```
+
+For the 4B checkpoint, grouping 64 inputs with a 16-bit scale and storing each text projection weight in 4 bits would require **4.078 GB (3.798 GiB)** across all stored tensors. That includes untouched vision, prediction, embedding and other weights. Allow additional runtime memory.
+
+To measure weight error, read only layer 0's linear attention and layer 3's full attention. This example transfers about 158 MB. Omitting both filters reads every selected text projection, about 7.14 GB on the 4B model.
+
+```python
+from quantgran import analyze_model
+
+report = analyze_model("Qwen/Qwen3.5-4B", layers=[0, 3],
+                       components=["linear_attn", "self_attn"],
+                       memory_budget="4GB", max_relative_mse=0.01)
+report.show()
+```
+
+For offline use, substitute a complete checkpoint directory for the model ID. See `docs/qwen35.md` for measured results and scope.
+
 ### Scan local weights
 
 ```sh

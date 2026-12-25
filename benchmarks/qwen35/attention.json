@@ -1,0 +1,291 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "checkpoint_bytes": 9319737856,
+  "retained_bytes": 2181556736,
+  "projection_count": 248,
+  "projection_weights": 3569090560,
+  "components": {
+    "mlp": 96,
+    "linear_attn": 120,
+    "self_attn": 32
+  },
+  "budget_bytes": 4000000000,
+  "storage": [
+    {
+      "bits": 2,
+      "bytes": 3185363456,
+      "fits": true
+    },
+    {
+      "bits": 3,
+      "bytes": 3631499776,
+      "fits": true
+    },
+    {
+      "bits": 4,
+      "bytes": 4077636096,
+      "fits": false
+    },
+    {
+      "bits": 5,
+      "bytes": 4523772416,
+      "fits": false
+    },
+    {
+      "bits": 6,
+      "bytes": 4969908736,
+      "fits": false
+    },
+    {
+      "bits": 7,
+      "bytes": 5416045056,
+      "fits": false
+    },
+    {
+      "bits": 8,
+      "bytes": 5862181376,
+      "fits": false
+    }
+  ],
+  "matrices": 9,
+  "weights": 78807040,
+  "rho_tensor": 43.59243853454787,
+  "rho_g64": 4.149467849260855,
+  "equivalent_bits": 7.2199205439748715,
+  "tensor_int4_bpw": 4.000001827247921,
+  "g64_int4_bpw": 4.25,
+  "rows": [
+    {
+      "name": "model.language_model.layers.0.linear_attn.in_proj_qkv.weight",
+      "shape": [
+        8192,
+        2560
+      ],
+      "weights": 20971520,
+      "peak_index": [
+        3743,
+        835
+      ],
+      "peak_value": -0.390625,
+      "rho_tensor": 47.407407407407405,
+      "rho_g64": 4.132239633096267,
+      "equivalent_bits": 7.345325194117536,
+      "tensor": {
+        "relative_mse": 0.8104339461993589,
+        "zero_fraction": 0.963435173034668
+      },
+      "g64": {
+        "relative_mse": 0.012858743932636049,
+        "zero_fraction": 0.15239500999450684
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.0.linear_attn.in_proj_z.weight",
+      "shape": [
+        4096,
+        2560
+      ],
+      "weights": 10485760,
+      "peak_index": [
+        1190,
+        61
+      ],
+      "peak_value": -0.388671875,
+      "rho_tensor": 42.45333333333333,
+      "rho_g64": 4.144153474099198,
+      "equivalent_bits": 7.184063158596572,
+      "tensor": {
+        "relative_mse": 0.804747754378409,
+        "zero_fraction": 0.9489900588989257
+      },
+      "g64": {
+        "relative_mse": 0.012784448438049878,
+        "zero_fraction": 0.15276813507080078
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.0.linear_attn.in_proj_a.weight",
+      "shape": [
+        32,
+        2560
+      ],
+      "weights": 81920,
+      "peak_index": [
+        12,
+        0
+      ],
+      "peak_value": 0.22265625,
+      "rho_tensor": 13.511111111111111,
+      "rho_g64": 4.046147201377241,
+      "equivalent_bits": 5.607316957426795,
+      "tensor": {
+        "relative_mse": 0.12581326866685935,
+        "zero_fraction": 0.4845703125
+      },
+      "g64": {
+        "relative_mse": 0.012123873044970757,
+        "zero_fraction": 0.1480224609375
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.0.linear_attn.in_proj_b.weight",
+      "shape": [
+        32,
+        2560
+      ],
+      "weights": 81920,
+      "peak_index": [
+        21,
+        24
+      ],
+      "peak_value": 0.1611328125,
+      "rho_tensor": 27.789473684210527,
+      "rho_g64": 4.510840203577053,
+      "equivalent_bits": 6.46349778656736,
+      "tensor": {
+        "relative_mse": 0.2834786504958963,
+        "zero_fraction": 0.7693359375
+      },
+      "g64": {
+        "relative_mse": 0.014856182816945444,
+        "zero_fraction": 0.1661376953125
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.0.linear_attn.out_proj.weight",
+      "shape": [
+        2560,
+        4096
+      ],
+      "weights": 10485760,
+      "peak_index": [
+        0,
+        2049
+      ],
+      "peak_value": -0.412109375,
+      "rho_tensor": 54.89430894308943,
+      "rho_g64": 4.251960264773574,
+      "equivalent_bits": 7.5136876912551145,
+      "tensor": {
+        "relative_mse": 0.8650011800943781,
+        "zero_fraction": 0.9815877914428711
+      },
+      "g64": {
+        "relative_mse": 0.012605839234524317,
+        "zero_fraction": 0.15894002914428712
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.3.self_attn.q_proj.weight",
+      "shape": [
+        8192,
+        2560
+      ],
+      "weights": 20971520,
+      "peak_index": [
+        8157,
+        510
+      ],
+      "peak_value": -0.326171875,
+      "rho_tensor": 35.86577181208054,
+      "rho_g64": 4.056444563482805,
+      "equivalent_bits": 6.974798591402072,
+      "tensor": {
+        "relative_mse": 0.6027127273120335,
+        "zero_fraction": 0.8864552974700928
+      },
+      "g64": {
+        "relative_mse": 0.01188657575863925,
+        "zero_fraction": 0.15009160041809083
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.3.self_attn.k_proj.weight",
+      "shape": [
+        1024,
+        2560
+      ],
+      "weights": 2621440,
+      "peak_index": [
+        59,
+        4
+      ],
+      "peak_value": 0.17578125,
+      "rho_tensor": 23.414634146341463,
+      "rho_g64": 4.072960432143843,
+      "equivalent_bits": 6.3660283519039185,
+      "tensor": {
+        "relative_mse": 0.32094164516447893,
+        "zero_fraction": 0.7204978942871094
+      },
+      "g64": {
+        "relative_mse": 0.01204613653365359,
+        "zero_fraction": 0.15088157653808593
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.3.self_attn.v_proj.weight",
+      "shape": [
+        1024,
+        2560
+      ],
+      "weights": 2621440,
+      "peak_index": [
+        965,
+        718
+      ],
+      "peak_value": -0.154296875,
+      "rho_tensor": 19.75,
+      "rho_g64": 4.1832492496149385,
+      "equivalent_bits": 6.089518194073067,
+      "tensor": {
+        "relative_mse": 0.22048727292977485,
+        "zero_fraction": 0.642276382446289
+      },
+      "g64": {
+        "relative_mse": 0.012106415291105056,
+        "zero_fraction": 0.1556255340576172
+      },
+      "minimum_bits_g64": 5
+    },
+    {
+      "name": "model.language_model.layers.3.self_attn.o_proj.weight",
+      "shape": [
+        2560,
+        4096
+      ],
+      "weights": 10485760,
+      "peak_index": [
+        0,
+        3111
+      ],
+      "peak_value": -0.40625,
+      "rho_tensor": 52.616600790513836,
+      "rho_g64": 4.281458288029297,
+      "equivalent_bits": 7.443372548294601,
+      "tensor": {
+        "relative_mse": 0.9093626645517948,
+        "zero_fraction": 0.9796895027160645
+      },
+      "g64": {
+        "relative_mse": 0.012660178458431582,
+        "zero_fraction": 0.15870018005371095
+      },
+      "minimum_bits_g64": 5
+    }
+  ],
+  "max_relative_mse": 0.01,
+  "no_passing_width": 0,
+  "device": "cpu",
+  "analyzed_bytes": 157614080,
+  "highest_fitting_bits": 3,
+  "width_summary": "The scanned projections require at least 5 bits for a common width at 1.00% relative weight error. No tested common width can meet both limits."
+}

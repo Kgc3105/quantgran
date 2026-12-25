@@ -1,0 +1,277 @@
+"""Read dense Qwen3.5 text projections from local or public safetensors checkpoints."""
+
+from collections import Counter
+from dataclasses import dataclass
+import http.client
+import json
+import math
+from pathlib import Path
+import re
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+import torch
+
+
+_COMPONENTS = {
+    "mlp": ("gate_proj", "up_proj", "down_proj"),
+    "self_attn": ("q_proj", "k_proj", "v_proj", "o_proj"),
+    "linear_attn": ("in_proj_qkv", "in_proj_z", "in_proj_a", "in_proj_b", "out_proj"),
+}
+_DTYPES = {"BF16": torch.bfloat16, "F16": torch.float16, "F32": torch.float32}
+_MAX_HEADER = 16 << 20
+_MAX_MATRIX = 1 << 30
+
+
+def _remote(url, start=None, size=None):
+    """Never fall back to a whole shard if a proxy ignores a byte range."""
+    headers = {"Accept-Encoding": "identity"}
+    if start is not None:
+        span = f"{start}-{start + size - 1}"
+        headers["Range"] = f"bytes={span}"
+    try:
+        with urlopen(Request(url, headers=headers), timeout=60) as response:
+            if start is None:
+                data = response.read(_MAX_HEADER + 1)
+                if len(data) > _MAX_HEADER:
+                    raise ValueError("Checkpoint metadata too large")
+                return json.loads(data)
+            prefix = f"bytes {span}/"
+            interval = response.headers.get("Content-Range", "")
+            if response.status != 206 or not interval.startswith(prefix):
+                raise ValueError("Expected HTTP byte ranges. Use a local checkpoint directory instead.")
+            data = response.read(size + 1)
+            if len(data) != size:
+                raise ValueError("Incomplete range from the checkpoint")
+            return data, int(interval[len(prefix):])
+    except (HTTPError, URLError, TimeoutError, http.client.HTTPException) as exc:
+        raise OSError(f"Cannot read {url} ({exc}). Check the revision or use local files.") from exc
+
+
+class _Source:
+    def __init__(self, model, revision):
+        self.path = Path(model)
+        self.url = None
+        self.revision = None
+        if self.path.is_dir():
+            if revision is not None:
+                raise ValueError("Use revision only with a Hugging Face model ID")
+            self.name = self.path.resolve().name
+            self.files = {f.name for f in self.path.iterdir() if f.is_file()}
+        else:
+            if not isinstance(model, str) or not re.fullmatch(r"Qwen/Qwen3\.5-(?:0\.8|2|4|9|27)B", model):
+                raise ValueError("Expected a local Qwen3.5 directory or a dense model ID such as Qwen/Qwen3.5-4B")
+            rev = revision or "main"
+            if not re.fullmatch(r"[\w.-]+", rev) or rev in (".", ".."):
+                raise ValueError("Expected a branch, tag or commit SHA")
+            info = _remote(f"https://huggingface.co/api/models/{model}/revision/{rev}")
+            self.revision = info["sha"]
+            if not re.fullmatch("[0-9a-f]{40}", self.revision):
+                raise ValueError("Could not pin the model revision")
+            self.url = f"https://huggingface.co/{model}/resolve/{self.revision}/"
+            self.name = model
+            self.files = {f["rfilename"] for f in info["siblings"]}
+
+    def metadata(self, file):
+        if self.url:
+            return _remote(self.url + file)
+        return json.loads((self.path / file).read_bytes())
+
+    def read(self, file, start, size):
+        if self.url:
+            return _remote(self.url + file, start, size)
+        path = self.path / file
+        with path.open("rb") as f:
+            f.seek(start)
+            data = f.read(size)
+        if len(data) != size:
+            raise ValueError(f"Incomplete shard {file}")
+        return data, path.stat().st_size
+
+    def tensors(self):
+        index = "model.safetensors.index.json"
+        mapping = self.metadata(index)["weight_map"] if index in self.files else None
+        shards = set(mapping.values()) if mapping is not None else {"model.safetensors"}
+        if not shards or not shards <= self.files:
+            raise ValueError("Missing safetensors shard. Supply a complete local checkpoint.")
+        found = {}
+        for file in sorted(shards):
+            if not re.fullmatch(r"[\w.-]+\.safetensors", file):
+                raise ValueError("Expected safetensors shards in the checkpoint root")
+            first, total = self.read(file, 0, 8)
+            length = int.from_bytes(first, "little")
+            if not 0 < length <= min(_MAX_HEADER, total - 8):
+                raise ValueError(f"Invalid safetensors header in {file}")
+            raw, _ = self.read(file, 8, length)
+            header = json.loads(raw)
+            header.pop("__metadata__", None)
+            intervals = []
+            for name, entry in header.items():
+                start, end = entry["data_offsets"]
+                dims = entry["shape"]
+                dtype = _DTYPES.get(entry["dtype"])
+                if (not dtype or any(type(x) is not int or x < 0 for x in dims)
+                        or type(start) is not int or type(end) is not int
+                        or math.prod(dims) * dtype.itemsize != end - start):
+                    raise ValueError(f"Invalid tensor or unsupported dtype for {name}. Use dense FP16, BF16 or FP32.")
+                if name in found or (mapping is not None and mapping.get(name) != file):
+                    raise ValueError(f"Duplicate or misindexed tensor {name}")
+                intervals.append((start, end))
+                found[name] = _Tensor(file, 8 + length + start, end - start, tuple(dims), dtype)
+            cursor = 0
+            for start, end in sorted(intervals):
+                if start != cursor:
+                    raise ValueError(f"Invalid tensor offsets in {file}")
+                cursor = end
+            if 8 + length + cursor != total:
+                raise ValueError(f"Shard length mismatch in {file}")
+        if mapping is not None and mapping.keys() != found.keys():
+            raise ValueError("Incomplete weight index")
+        return found
+
+
+@dataclass(frozen=True)
+class _Tensor:
+    file: str
+    offset: int
+    size: int
+    shape: tuple
+    dtype: torch.dtype
+
+
+def _projections(config, tensors):
+    if config.get("model_type") not in ("qwen3_5", "qwen3_5_text") or config.get("quantization_config"):
+        raise ValueError("Only dense, unquantized Qwen3.5 checkpoints are supported")
+    text = config.get("text_config", config)
+    count = text["num_hidden_layers"]
+    if not 0 < count <= 512 or len(text["layer_types"]) != count:
+        raise ValueError("Invalid number of decoder layers")
+    prefix = "model.language_model" if any(k.startswith("model.language_model.") for k in tensors) else "model"
+    for layer, kind in enumerate(text["layer_types"]):
+        attn = {"linear_attention": "linear_attn", "full_attention": "self_attn"}.get(kind)
+        if not attn:
+            raise ValueError(f"Unsupported attention type {kind}")
+        for component in ("mlp", attn):
+            for key in _COMPONENTS[component]:
+                name = f"{prefix}.layers.{layer}.{component}.{key}.weight"
+                tensor = tensors.get(name)
+                if (not tensor or len(tensor.shape) != 2 or not tensor.size
+                        or tensor.shape[1] % 64 or tensor.size > _MAX_MATRIX):
+                    raise ValueError(f"Missing or incompatible projection {name}")
+                yield name, layer, component
+
+
+def _budget(value):
+    if value is None:
+        return None
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(GB|GiB)", str(value).strip(), re.I)
+    if match:
+        size = float(match[1]) * (10**9 if match[2].lower() == "gb" else 2**30)
+        if math.isfinite(size) and size >= 1:
+            return int(size)
+    raise ValueError("Use a positive memory budget with units such as 4GB or 4GiB")
+
+
+class ModelReport(dict):
+    """JSON-compatible report with a short text summary."""
+
+    def show(self):
+        print(f"{self['model']} | {self['projection_count']} text projections")
+        for option in self["storage"]:
+            label = "fits" if option["fits"] else "over budget"
+            print(f"{option['bits']:2} bits   {option['bytes']/2**30:.3f} GiB",
+                  label if option["fits"] is not None else "")
+        print("Weight storage only. Runtime buffers and caches excluded.")
+        if "width_summary" in self:
+            print(self["width_summary"])
+        if "rows" in self:
+            print(f"Analyzed {self['matrices']} matrices. Largest grouped INT4 errors")
+            for row in sorted(self["rows"], key=lambda r: r["g64"]["relative_mse"], reverse=True)[:5]:
+                print(f"{row['g64']['relative_mse']:.3%}  {row['name']}")
+
+
+def _storage(retained, weights, budget):
+    storage = []
+    for bits in range(2, 9):
+        size = retained + weights * bits // 8 + weights // 64 * 2
+        storage.append(dict(bits=bits, bytes=size, fits=None if budget is None else size <= budget))
+    return storage
+
+
+def _prepare(model, revision, memory_budget):
+    budget = _budget(memory_budget)
+    try:
+        source = _Source(model, revision)
+        config = source.metadata("config.json")
+        tensors = source.tensors()
+        projections = list(_projections(config, tensors))
+    except (KeyError, TypeError, AttributeError) as e:
+        raise ValueError("Malformed Qwen3.5 configuration or checkpoint metadata") from e
+    total = sum(t.size for t in tensors.values())
+    retained = total - sum(tensors[name].size for name, _, _ in projections)
+    weights = sum(math.prod(tensors[name].shape) for name, _, _ in projections)
+    storage = _storage(retained, weights, budget)
+    highest = max((s["bits"] for s in storage if s["fits"]), default=None)
+    report = ModelReport(model=source.name, revision=source.revision, checkpoint_bytes=total,
+                         retained_bytes=retained, projection_count=len(projections),
+                         projection_weights=weights, components=dict(Counter(c for _, _, c in projections)),
+                         budget_bytes=budget, storage=storage, highest_fitting_bits=highest)
+    return source, tensors, projections, report
+
+
+def plan_model(model, *, memory_budget=None, revision=None):
+    """Estimate storage for all decoder projections using headers alone."""
+    return _prepare(model, revision, memory_budget)[-1]
+
+
+def _width_summary(report):
+    """Per-matrix minima only give a lower bound for a common precision."""
+    if report["no_passing_width"]:
+        return "At least one scanned projection exceeds the error limit at every tested width."
+    lower = max(row["minimum_bits_g64"] for row in report["rows"])
+    highest = report["highest_fitting_bits"]
+    note = (f"The scanned projections require at least {lower} bits for a common width "
+            f"at {report['max_relative_mse']:.2%} relative weight error.")
+    if report["budget_bytes"] is not None and (highest is None or highest < lower):
+        return note + " No tested common width can meet both limits."
+    return note + " This lower bound does not guarantee all projections pass at that width."
+
+
+def analyze_model(model, *, layers=None, components=None, memory_budget=None, revision=None,
+                  max_relative_mse=None, device="cpu", codebook=False):
+    """Analyze selected text projections, one matrix at a time. Storage covers the entire checkpoint."""
+    from . import analyze
+
+    device = torch.device(device)
+    if device.type not in ("cpu", "cuda") or (device.type == "cuda" and
+            (not torch.cuda.is_available() or (device.index or 0) >= torch.cuda.device_count())):
+        raise ValueError("Choose cpu or an available CUDA device")
+    if max_relative_mse is not None and (type(max_relative_mse) not in (int, float)
+            or not math.isfinite(max_relative_mse) or max_relative_mse < 0):
+        raise ValueError("Use a finite nonnegative relative MSE limit")
+    source, tensors, projections, report = _prepare(model, revision, memory_budget)
+    requested = {i for _, i, _ in projections} if layers is None else set(layers)
+    groups = set(_COMPONENTS) if components is None else set(components)
+    if not requested or any(type(i) is not int for i in requested) or requested - {i for _, i, _ in projections}:
+        raise ValueError("Select valid zero-based decoder layers")
+    if not groups or groups - _COMPONENTS.keys():
+        raise ValueError("Choose components from mlp, self_attn and linear_attn")
+    selected = [name for name, i, group in projections if i in requested and group in groups]
+    if not selected:
+        raise ValueError("No matching projections for those layers and attention types")
+
+    def items():
+        for name in selected:
+            t = tensors[name]
+            data, _ = source.read(t.file, t.offset, t.size)
+            value = torch.frombuffer(bytearray(data), dtype=t.dtype).reshape(t.shape)
+            del data
+            yield name, value.to(device)
+            del value
+
+    report.update(analyze(items(), codebook=codebook, max_relative_mse=max_relative_mse))
+    report["device"] = str(device)
+    report["analyzed_bytes"] = sum(tensors[name].size for name in selected)
+    if max_relative_mse is not None:
+        report["width_summary"] = _width_summary(report)
+    return report

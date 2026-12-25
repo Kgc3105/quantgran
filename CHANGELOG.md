@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Plan storage for five dense Qwen3.5 sizes using safetensors headers.
+- Scan selected decoder layers, MLP, linear attention or full attention from local checkpoints or pinned Hugging Face revisions.
+- Compare storage limits with measured reconstruction error. Report coverage and retained weights separately.
+- Include Qwen3.5-4B CPU samples and a small, offline Transformers integration check.
+
 ## 0.1.0
 
 First release prepared for public distribution.

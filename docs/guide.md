@@ -2,6 +2,8 @@
 
 Run commands from the root of the source distribution.
 
+For dense Qwen3.5 checkpoints, start with the [storage planner and selective scanner](qwen35.md).
+
 ## Try it
 
 From this checkout, use Python 3.10 or later. The commands below work in PowerShell.
