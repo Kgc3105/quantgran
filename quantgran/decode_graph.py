@@ -1,4 +1,4 @@
-"""Fixed-size greedy Qwen2 decode using a static KV cache and CUDA graph replay."""
+"""Fixed-size greedy Qwen text decode using a static cache and CUDA graph replay."""
 from contextlib import contextmanager, nullcontext
 
 import torch
@@ -13,9 +13,12 @@ class _DecodeState:
         from transformers import StaticCache
 
         cfg = model.config
-        if (model.training or cfg.model_type != "qwen2" or set(cfg.layer_types) != {"full_attention"}
+        self.hybrid = cfg.model_type == "qwen3_5_text"
+        expected = {"full_attention", "linear_attention"} if self.hybrid else {"full_attention"}
+        if (model.training or cfg.model_type not in ("qwen2", "qwen3_5_text")
+                or set(cfg.layer_types) != expected
                 or cfg._attn_implementation not in ("sdpa", "eager")):
-            raise ValueError("Expected eval-mode Qwen2 with full attention and SDPA or eager attention")
+            raise ValueError("Expected eval-mode Qwen2 or hybrid Qwen3.5 text with SDPA or eager attention")
         if (ids.dtype != torch.long or ids.ndim != 2 or ids.size(0) != 1 or ids.size(1) < 2
                 or type(max_steps) is not int or max_steps < 1):
             raise ValueError("Provide a [1, length >= 2] long prompt and positive max_steps")
@@ -45,8 +48,12 @@ class _DecodeState:
     def _forward(self, token, pos):
         allowed = self.indices.view(1, 1, 1, -1) <= pos.view(1, 1, -1, 1)
         mask = allowed if self.sdpa else (~allowed).to(self.dtype) * torch.finfo(self.dtype).min
+        masks = {"full_attention": mask}
+        if self.hybrid:
+            # Recurrent layers consume only real tokens and need no padding mask.
+            masks["linear_attention"] = None
         result = self.model(input_ids=token, use_cache=True, past_key_values=self.cache,
-                            position_ids=pos, attention_mask={"full_attention": mask}, logits_to_keep=1)
+                            position_ids=pos, attention_mask=masks, logits_to_keep=1)
         logits = result.logits[:, -1]
         self.token.copy_(logits.argmax(-1, keepdim=True))
         return logits
@@ -101,7 +108,7 @@ class _DecodeState:
 
 @contextmanager
 def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
-    """Capture one greedy decode step for a single fixed-length Qwen2 prompt.
+    """Capture one greedy decode step for a fixed-length Qwen2 or Qwen3.5 text prompt.
 
     The yielded decoder starts prefilled. Its token and logits are reused on
     replay. Clone any values you need to retain. No padding or EOS stopping.
@@ -123,7 +130,8 @@ def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
                 try:
                     state.capture(ids)
                     if stats:
-                        expected = (28, 28, 28) if backend == "attention" else (28, 0, 0)
+                        layers = stats.layers
+                        expected = (layers, layers, layers) if backend == "attention" else (layers, 0, 0)
                         if state.capture_counts != expected:
                             raise RuntimeError(f"Unexpected captured kernels {state.capture_counts}")
                     yield state

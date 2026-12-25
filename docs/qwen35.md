@@ -89,7 +89,15 @@ With a local copy of the [4B checkpoint](https://huggingface.co/Qwen/Qwen3.5-4B)
 python -m examples.kernel_bench --qwen35 /path/to/Qwen3.5-4B --output results/qwen35.json
 ```
 
-This uses 64- and 512-token prompts. Each candidate must pass 64 teacher-forced steps at each length, with mean forward KL at most 0.005 and top-1 agreement at least 95% relative to stock NF4. Timings exclude prefill and setup. The JSON preserves all trials and compares medians with stock runs before and after. Prefer stock unless improvements repeat on your workload. These checks measure agreement with NF4 and provide no guarantee of task quality. CUDA Graph replay remains limited to Qwen2.5.
+This uses 64- and 512-token prompts. Each candidate must pass 64 teacher-forced steps at each length, with mean forward KL at most 0.005 and top-1 agreement at least 95% relative to stock NF4. Timings exclude prefill and setup. The JSON preserves all trials and compares medians with stock runs before and after. Prefer stock unless improvements repeat on your workload. These checks measure agreement with NF4 and provide no guarantee of task quality.
+
+To measure experimental [CUDA graph replay](guide.md#attention-fusion-and-cuda-graph-replay), use a fresh output path.
+
+```sh
+python -m examples.kernel_bench --qwen35 /path/to/Qwen3.5-4B --optimize --output results/qwen35-graphs.json
+```
+
+Use one unpadded text prompt per batch and a fixed prompt length per graph. The benchmark checks FP16 against eager FP16 and each NF4 graph against eager stock NF4. It also repeats the first decode step after resetting the full and recurrent attention caches. Compare `attention_graph` with `mlp_attention` for the effect of replay with fusion enabled, and with `stock_graph` for the effect of fusion under replay. Check `setup_ms` before choosing a graph for short requests.
 
 To use a tested configuration, load a Qwen3.5-4B `AutoModelForCausalLM` in evaluation mode on one GPU with FP16 compute, NF4 uint8 weights, block size 64, float32 scales and double quantization disabled. Use the current CUDA stream throughout.
 

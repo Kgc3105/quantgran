@@ -117,6 +117,13 @@ def graph_trial(model, ids, n, reference, backend, steps, repeats):
             decoder.step(ids[:, i:i + 1])
             logits.append(decoder.logits[0].float().cpu())
         result["quality"] = compare_logits(torch.stack(logits), reference, ids[0, n + 1:n + 65].cpu())
+        if model.config.model_type == "qwen3_5_text":
+            # A stale recurrent state can pass a single trace but break subsequent requests.
+            decoder.prefill(prompt)
+            decoder.step(ids[:, n:n + 1])
+            reset_ok = torch.allclose(decoder.logits[0].float().cpu(), logits[0], atol=1e-5, rtol=1e-4)
+            result["quality"]["reset_ok"] = reset_ok
+            result["quality"]["accepted"] &= reset_ok
         if not result["quality"]["accepted"]:
             return result
         prefill, decode = [], []
@@ -150,7 +157,7 @@ def graph_trials(data, model, tokens, references, paths, steps, repeats):
                 rows[str(n)] = row
                 print(f"{label:20} L={n}  {row.get('decode_tokens_s', 'rejected')} tokens/s",
                       row["quality"], flush=True)
-            except (RuntimeError, ValueError, TypeError, AttributeError, OSError) as exc:
+            except (RuntimeError, ValueError, TypeError, AttributeError, OSError, LookupError) as exc:
                 rows[str(n)] = dict(error=str(exc))
                 traceback.print_exc()
 
@@ -175,6 +182,8 @@ def compare_paths(data):
             changes = {base: 100 * (rates[key] / rates[base] - 1)
                        for base in ("gate_up_down", "stock", "fp16", "stock_graph", "fp16_graph")
                        if base in rates and base != key}
+            if data.get("model") == "qwen35-4b" and "mlp_attention" in rates and key.endswith("_graph"):
+                changes["mlp_attention"] = 100 * (rates[key] / rates["mlp_attention"] - 1)
             comparisons.append(dict(prompt_tokens=int(n), path=key, tokens_s=rates[key],
                                     change_pct=changes))
     return comparisons
@@ -185,8 +194,6 @@ def run(corpus, steps, repeats, optimize=False, qwen35=None):
 
     if not torch.cuda.is_available() or torch.version.hip or torch.cuda.get_device_capability() < (7, 5):
         raise RuntimeError("Use an NVIDIA CUDA GPU with compute capability 7.5 or newer")
-    if qwen35 and optimize:
-        raise ValueError("CUDA graph replay requires Qwen2.5. Omit --optimize for Qwen3.5.")
     path = qwen35 or find_model("qwen")
     if not path or (not qwen35 and path.name != MODELS["qwen"][1]):
         raise ValueError("Missing pinned Qwen snapshot")
@@ -264,7 +271,7 @@ def run(corpus, steps, repeats, optimize=False, qwen35=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path, nargs="?", help="Optional gzipped text. Defaults to built-in sample text.")
-    parser.add_argument("--qwen35", type=Path, help="Complete local Qwen3.5-4B snapshot for eager decode")
+    parser.add_argument("--qwen35", type=Path, help="Complete local Qwen3.5-4B snapshot")
     parser.add_argument("--steps", type=int, default=32)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--optimize", action="store_true", help="Compare attention fusion and CUDA graphs")
@@ -273,8 +280,8 @@ def main():
     if min(args.steps, args.repeats) < 1 or args.output.exists():
         parser.error("Use positive steps and repeats and a fresh output path")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    if args.qwen35 and (args.optimize or not args.qwen35.is_dir()):
-        parser.error("Supply a local Qwen3.5-4B directory without --optimize")
+    if args.qwen35 and not args.qwen35.is_dir():
+        parser.error("Supply a local Qwen3.5-4B directory")
     data = run(args.corpus, args.steps, args.repeats, args.optimize, args.qwen35)
     save(args.output, data)
     for row in data["comparison"]:
@@ -284,7 +291,7 @@ def main():
         print(f"{row['path']} L={row['prompt_tokens']}  {row['tokens_s']:.2f} tokens/s",
               " ".join(f"vs {k} {v:+.1f}%" for k, v in row["change_pct"].items()))
     if len(data["comparison"]) != 4 or (args.optimize and len(data["optimization"]) != 10):
-        raise SystemExit("Some candidates failed validation. Check kernel.json for details.")
+        raise SystemExit(f"Some candidates failed validation. Check {args.output} for details.")
 
 
 if __name__ == "__main__":

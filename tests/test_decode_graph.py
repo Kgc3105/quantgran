@@ -28,6 +28,8 @@ class FakeQwen:
         return SimpleNamespace(weight=torch.ones(1, dtype=torch.float16))
 
     def __call__(self, input_ids, position_ids, attention_mask, past_key_values, **kwargs):
+        if self.config.model_type == "qwen3_5_text" and attention_mask["linear_attention"] is not None:
+            raise AssertionError("Unpadded recurrent inputs should have no mask")
         cache = past_key_values
         positions = torch.arange(input_ids.size(1)) + cache.position
         torch.testing.assert_close(position_ids[0], positions)
@@ -40,6 +42,20 @@ class FakeQwen:
 
 
 class DecodeGraphTests(unittest.TestCase):
+    def test_hybrid_prompts_and_layout(self):
+        with patch.dict(sys.modules, transformers=SimpleNamespace(StaticCache=FakeCache)):
+            for kind in ("eager", "sdpa"):
+                model = FakeQwen(kind)
+                model.config.model_type = "qwen3_5_text"
+                ids = torch.tensor([[1, 2, 3]])
+                with self.assertRaisesRegex(ValueError, "hybrid"):
+                    _DecodeState(model, ids, 2)
+                model.config.layer_types = ["linear_attention", "full_attention"]
+                state = _DecodeState(model, ids, 2)
+                for prompt in (ids, ids.flip(1), ids):
+                    self.assertEqual(state.prefill(prompt).item(), prompt[0, -1].item() + 1)
+                    self.assertEqual(state.step().item(), prompt[0, -1].item() + 2)
+
     def test_reuse_and_bounds(self):
         with patch.dict(sys.modules, transformers=SimpleNamespace(StaticCache=FakeCache)):
             for kind in ("eager", "sdpa"):

@@ -14,6 +14,7 @@ from examples.gpu import MODELS
 
 LABELS = ("FP16", "Stock NF4", "NF4 + MLP", "NF4 + MLP + attention")
 GRAPHS = ("fp16_graph", "stock_graph", "mlp_graph", "attention_graph")
+QWEN35_REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 
 
 def checked_rows(data, n):
@@ -25,8 +26,12 @@ def checked_rows(data, n):
         candidate = data["candidates"][name]
         checks.append(candidate["quality" if n == "64" else "quality_512"])
         groups.append([candidate["timings"][n]])
-    for name, counts in zip(GRAPHS, ([0, 0, 0], [0, 0, 0], [28, 0, 0], [28, 28, 28])):
+    hybrid = data["model"] == "qwen35-4b"
+    layers = 32 if hybrid else 28
+    for name, counts in zip(GRAPHS, ([0, 0, 0], [0, 0, 0], [layers, 0, 0], [layers] * 3)):
         row = data["graphs"][name][n]
+        if hybrid and row["quality"].get("reset_ok") is not True:
+            raise ValueError(f"Missing or failed hybrid cache reset check for {name}")
         if row["captured_calls"] != counts:
             raise ValueError(f"Unexpected captured layer counts for {name}")
         groups.append([row])
@@ -86,7 +91,10 @@ def _section(n, rows, scale):
 
 
 def render(data):
-    if data["model"] != "qwen" or data["snapshot"] != MODELS["qwen"][1]:
+    hybrid = data["model"] == "qwen35-4b"
+    model_name = "Qwen3.5-4B" if hybrid else "Qwen2.5-1.5B"
+    revision = QWEN35_REVISION if hybrid else MODELS["qwen"][1]
+    if data["model"] not in ("qwen", "qwen35-4b") or data["snapshot"] != revision:
         raise ValueError("Unexpected Qwen checkpoint")
     source = files("quantgran").joinpath("qwen_nf4.cu").read_text(encoding="utf-8").encode()
     if hashlib.sha256(source).hexdigest() != data["cuda_source_sha256"]:
@@ -111,7 +119,7 @@ def render(data):
     tbody th{background:#edf5f3}b{color:#00695c}i{display:block;height:5px;background:#008276;border-radius:4px}
     tbody+tbody i{background:#4a68bf}tr:hover{background:#f2f8fa}footer{overflow-wrap:anywhere}
     </style><main><b>QUANTGRAN &nbsp; / &nbsp; CUDA BENCHMARK</b>
-    <h1>Qwen2.5-1.5B · Single-request decode</h1>""" + f"""
+    <h1>""" + f"""{model_name} · Single-request decode</h1>
     <p>{escape(env['gpu'])} · Batch size 1 · {data['fp16']['64']['decode_steps']} cached steps per trial.
     Rates are medians of {data['fp16']['64']['repeats']} timed trials per path and prompt, except eager stock NF4
     which pools two runs bracketing the custom kernels. All bars use the same scale.</p>
