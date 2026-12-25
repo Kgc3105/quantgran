@@ -1,0 +1,187 @@
+{
+  "baseline": {
+    "positions": 66,
+    "kl": 0.0,
+    "perplexity": 24.093806153876752,
+    "next_token_accuracy": 0.30303030303030304,
+    "samples": [
+      {
+        "positions": 31,
+        "nll_sum": 113.46224638481051,
+        "kl_sum": 0.0,
+        "correct": 10
+      },
+      {
+        "positions": 35,
+        "nll_sum": 96.54677050770078,
+        "kl_sum": 0.0,
+        "correct": 10
+      }
+    ]
+  },
+  "results": {
+    "uniform": {
+      "positions": 66,
+      "kl": 0.0016569551402389384,
+      "perplexity": 24.10353319893019,
+      "next_token_accuracy": 0.3181818181818182,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 113.47759451140521,
+          "kl_sum": 0.054563200090710084,
+          "correct": 11
+        },
+        {
+          "positions": 35,
+          "nll_sum": 96.55806223263576,
+          "kl_sum": 0.054795839165059854,
+          "correct": 10
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 16515072
+    },
+    "nf4": {
+      "positions": 66,
+      "kl": 0.000883503596352378,
+      "perplexity": 24.172964455594627,
+      "next_token_accuracy": 0.30303030303030304,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 113.48516651770635,
+          "kl_sum": 0.027475683651011853,
+          "correct": 10
+        },
+        {
+          "positions": 35,
+          "nll_sum": 96.7403327510403,
+          "kl_sum": 0.030835553708245093,
+          "correct": 10
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 16515072
+    },
+    "gptq": {
+      "positions": 66,
+      "kl": 0.0014421451580125095,
+      "perplexity": 23.851498119264495,
+      "next_token_accuracy": 0.3181818181818182,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 113.04832714776998,
+          "kl_sum": 0.04922554426698036,
+          "correct": 11
+        },
+        {
+          "positions": 35,
+          "nll_sum": 96.29357680494203,
+          "kl_sum": 0.04595603616184528,
+          "correct": 10
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 16515072
+    },
+    "awq": {
+      "positions": 66,
+      "kl": 0.0015624176210463224,
+      "perplexity": 23.745182518527837,
+      "next_token_accuracy": 0.30303030303030304,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 112.68309033725626,
+          "kl_sum": 0.05027038452656904,
+          "correct": 10
+        },
+        {
+          "positions": 35,
+          "nll_sum": 96.36396778905163,
+          "kl_sum": 0.05284917846248824,
+          "correct": 10
+        }
+      ],
+      "bpw": 4.504464285714286,
+      "payload_bytes": 16531456
+    }
+  },
+  "group": 64,
+  "selected_weights": 29360128,
+  "projections": {
+    "gpt_neox.layers.0.attention.query_key_value.weight": {
+      "shape": [
+        6144,
+        2048
+      ],
+      "calibration_positions": 96,
+      "methods": {
+        "uniform": {
+          "payload_bytes": 7077888,
+          "bpw": 4.5,
+          "mse": 6.329229563561967e-06
+        },
+        "nf4": {
+          "payload_bytes": 7077888,
+          "bpw": 4.5,
+          "mse": 4.512258783506695e-06
+        },
+        "gptq": {
+          "payload_bytes": 7077888,
+          "bpw": 4.5,
+          "mse": 7.934959285194054e-06
+        },
+        "awq": {
+          "payload_bytes": 7086080,
+          "bpw": 4.505208333333333,
+          "mse": 5.999993845762219e-06
+        }
+      }
+    },
+    "gpt_neox.layers.5.mlp.dense_h_to_4h.weight": {
+      "shape": [
+        8192,
+        2048
+      ],
+      "calibration_positions": 96,
+      "methods": {
+        "uniform": {
+          "payload_bytes": 9437184,
+          "bpw": 4.5,
+          "mse": 5.181847882340662e-06
+        },
+        "nf4": {
+          "payload_bytes": 9437184,
+          "bpw": 4.5,
+          "mse": 3.777465053644846e-06
+        },
+        "gptq": {
+          "payload_bytes": 9437184,
+          "bpw": 4.5,
+          "mse": 6.715476047247648e-06
+        },
+        "awq": {
+          "payload_bytes": 9445376,
+          "bpw": 4.50390625,
+          "mse": 4.994414666725788e-06
+        }
+      }
+    }
+  },
+  "nf4_backend": "torch",
+  "checkpoint_folder": "fedc38a16eea3bd36a96b906d78d11d2ce18ed79",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "model_type": "gpt_neox",
+  "calibration": [
+    "prose",
+    "code"
+  ],
+  "evaluation": [
+    "arithmetic",
+    "dialogue"
+  ]
+}

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantGran · GPU measurements</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f4;color:#152f36;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:4vw 20px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.05em;margin:10px 0}
+h2{font-size:28px;overflow-wrap:anywhere}small,label,th{font-size:13px;color:#47606a;font-weight:600}
+small{display:block;overflow-wrap:anywhere}main>small{letter-spacing:.16em;color:#126e66}
+form,header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+form{margin-top:28px;background:#12333c;padding:18px 22px;border-radius:12px}
+label{flex:1;color:#d3e4e5;min-width:132px}
+input,select{display:block;width:100%;font:inherit;font-size:16px;padding:9px;border:0;border-radius:5px;margin-top:6px;background:white;color:#12333c}
+article,section{padding:clamp(14px,3vw,30px);background:white;border:1px solid #d5e2df;border-radius:12px;margin:20px 0}
+section .scroll{margin-bottom:0}a,summary,.pick{color:#00695c;font-weight:650}
+details{margin-bottom:16px;border-top:1px solid #dde5e4;padding-top:12px}
+summary{cursor:pointer}details p,details small{margin-top:8px}
+strong{background:#d7f5e8;color:#035648;padding:8px 14px;border-radius:7px}
+strong.none{background:#ffedd5;color:#8b3d17}
+.scroll{overflow:auto;margin:20px 0}table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:right;padding:10px;border-bottom:1px solid #dde5e4;vertical-align:top}
+th:first-child{text-align:left;padding-left:0}tbody th{font-size:16px}
+i{display:block;height:5px;background:currentColor;margin-top:6px;border-radius:4px}
+.fp16 i,.fp16 th{color:#385dc0}.nf4 i,.nf4 th{color:#007a67}
+td small{font-weight:400;margin-top:4px}
+.delta{font-weight:600}.reasons{margin:6px 0 20px;color:#526168}
+footer{font-size:14px;color:#455c62}footer p{margin:10px 0}
+</style></head>
+<body><main>
+<small>QUANTGRAN &nbsp; / &nbsp; GPU BENCHMARKS</small>
+<h1>Memory and decode speed</h1>
+<p>Choose limits for the measured workload. Each run is evaluated independently. Leave a field blank to remove its limit.</p>
+<form id="controls"><label>Prefer<select id="objective">
+<option value="speed">Speed</option><option value="memory">Memory</option></select></label></form>
+<noscript>Enable JavaScript to adjust limits. The tables show the saved results.</noscript>
+<div aria-live="polite"><section><h2>NF4 compared with FP16</h2>
+    <p>Each percentage uses the same model’s FP16 result. Select a model to inspect its measurements.</p>
+    <div class="scroll"><table><thead><tr><th>Model</th><th>Peak allocated</th>
+    <th>Decode speed</th><th>Forward KL</th><th>Selection</th></tr></thead>
+    <tbody><tr><th><a href="#run-1">Qwen2.5-1.5B</a></th><td>-59.7%</td><td>-28.2%</td><td>0.24459</td><td class="pick">FP16</td></tr><tr><th><a href="#run-2">Pythia-1.4B</a></th><td>-59.8%</td><td>-28.0%</td><td>0.05222</td><td class="pick">FP16</td></tr><tr><th><a href="#run-3">Phi-2</a></th><td>-64.6%</td><td>-32.6%</td><td>0.05014</td><td class="pick">FP16</td></tr></tbody></table></div></section><article id="run-1">
+    <header><div><small>RUN 01 &nbsp; / &nbsp; Quadro RTX 8000</small>
+    <h2>Qwen2.5-1.5B</h2></div><strong>FP16</strong></header>
+    <p>40 prompt tokens · 32 cached steps ·
+    1 warmup · 3 timed trials · 77 scored positions</p>
+    <div class="scroll"><table>
+    <thead><tr><th>Format</th><th>Allocated<br>GiB</th><th>Reserved<br>GiB</th>
+    <th>Decode<br>tokens/s</th><th>Prefill<br>ms</th><th>Forward<br>KL</th>
+    <th>Next-token<br>accuracy</th><th>Mean<br>NLL</th></tr></thead>
+    <tbody><tr class="fp16"><th>FP16</th><td>2.897</td><td>3.096<i style="width:100.00%"></i></td><td>35.856<small>35.56–36.13</small><i style="width:100.00%"></i></td><td>33.393<small>33.22–33.87</small></td><td>0.0000</td><td>42.86%</td><td>2.399</td></tr><tr class="nf4"><th>NF4</th><td>1.167</td><td>1.186<i style="width:38.30%"></i></td><td>25.727<small>25.56–25.78</small><i style="width:71.75%"></i></td><td>44.975<small>44.92–45.35</small></td><td>0.2446</td><td>44.16%</td><td>2.625</td></tr></tbody></table></div>
+    <p class="delta">NF4 vs FP16 &nbsp; -59.7% peak allocated memory &nbsp; · &nbsp;
+    -28.2% decode throughput</p>
+    <div class="reasons"></div>
+    <details><summary>Four methods on 2 projections</summary>
+    <p>Only these weights were reconstructed. This check is excluded from the hardware selection.</p>
+    <small>model.layers.0.self_attn.q_proj.weight<br>model.layers.5.mlp.up_proj.weight</small><div class="scroll"><table>
+    <thead><tr><th>Metric</th><th>UNIFORM</th><th>NF4</th><th>GPTQ</th><th>AWQ</th></tr></thead>
+    <tbody><tr><th>Forward KL</th><td>0.0008752</td><td>0.0006342</td><td>0.0010117</td><td>0.0007612</td></tr><tr><th>Bits per weight</th><td>4.50000</td><td>4.50000</td><td>4.50000</td><td>4.50610</td></tr></tbody></table></div>
+    <small>Group size 64 · NF4 backend torch</small></details>
+    <small>20261225T043819_299894Z &nbsp; / &nbsp; snapshot 8faed761d45a263340a0528343f099c05c9a4323</small>
+    </article><article id="run-2">
+    <header><div><small>RUN 02 &nbsp; / &nbsp; Quadro RTX 8000</small>
+    <h2>Pythia-1.4B</h2></div><strong>FP16</strong></header>
+    <p>41 prompt tokens · 32 cached steps ·
+    1 warmup · 3 timed trials · 66 scored positions</p>
+    <div class="scroll"><table>
+    <thead><tr><th>Format</th><th>Allocated<br>GiB</th><th>Reserved<br>GiB</th>
+    <th>Decode<br>tokens/s</th><th>Prefill<br>ms</th><th>Forward<br>KL</th>
+    <th>Next-token<br>accuracy</th><th>Mean<br>NLL</th></tr></thead>
+    <tbody><tr class="fp16"><th>FP16</th><td>2.657</td><td>2.723<i style="width:100.00%"></i></td><td>70.523<small>70.22–71.49</small><i style="width:100.00%"></i></td><td>15.976<small>15.97–16.03</small></td><td>0.0000</td><td>30.30%</td><td>3.182</td></tr><tr class="nf4"><th>NF4</th><td>1.068</td><td>1.098<i style="width:40.32%"></i></td><td>50.809<small>50.59–51.00</small><i style="width:72.05%"></i></td><td>24.230<small>24.19–24.44</small></td><td>0.0522</td><td>31.82%</td><td>3.249</td></tr></tbody></table></div>
+    <p class="delta">NF4 vs FP16 &nbsp; -59.8% peak allocated memory &nbsp; · &nbsp;
+    -28.0% decode throughput</p>
+    <div class="reasons"></div>
+    <details><summary>Four methods on 2 projections</summary>
+    <p>Only these weights were reconstructed. This check is excluded from the hardware selection.</p>
+    <small>gpt_neox.layers.0.attention.query_key_value.weight<br>gpt_neox.layers.5.mlp.dense_h_to_4h.weight</small><div class="scroll"><table>
+    <thead><tr><th>Metric</th><th>UNIFORM</th><th>NF4</th><th>GPTQ</th><th>AWQ</th></tr></thead>
+    <tbody><tr><th>Forward KL</th><td>0.0016570</td><td>0.0008835</td><td>0.0014421</td><td>0.0015624</td></tr><tr><th>Bits per weight</th><td>4.50000</td><td>4.50000</td><td>4.50000</td><td>4.50446</td></tr></tbody></table></div>
+    <small>Group size 64 · NF4 backend torch</small></details>
+    <small>20261225T045714_868751Z &nbsp; / &nbsp; snapshot fedc38a16eea3bd36a96b906d78d11d2ce18ed79</small>
+    </article><article id="run-3">
+    <header><div><small>RUN 03 &nbsp; / &nbsp; Quadro RTX 8000</small>
+    <h2>Phi-2</h2></div><strong>FP16</strong></header>
+    <p>40 prompt tokens · 32 cached steps ·
+    1 warmup · 3 timed trials · 65 scored positions</p>
+    <div class="scroll"><table>
+    <thead><tr><th>Format</th><th>Allocated<br>GiB</th><th>Reserved<br>GiB</th>
+    <th>Decode<br>tokens/s</th><th>Prefill<br>ms</th><th>Forward<br>KL</th>
+    <th>Next-token<br>accuracy</th><th>Mean<br>NLL</th></tr></thead>
+    <tbody><tr class="fp16"><th>FP16</th><td>5.209</td><td>5.416<i style="width:100.00%"></i></td><td>45.450<small>45.24–45.50</small><i style="width:100.00%"></i></td><td>24.814<small>24.79–24.92</small></td><td>0.0000</td><td>36.92%</td><td>2.550</td></tr><tr class="nf4"><th>NF4</th><td>1.841</td><td>1.889<i style="width:34.87%"></i></td><td>30.638<small>30.62–30.76</small><i style="width:67.41%"></i></td><td>34.903<small>34.89–35.17</small></td><td>0.0501</td><td>38.46%</td><td>2.641</td></tr></tbody></table></div>
+    <p class="delta">NF4 vs FP16 &nbsp; -64.6% peak allocated memory &nbsp; · &nbsp;
+    -32.6% decode throughput</p>
+    <div class="reasons"></div>
+    <details><summary>Four methods on 2 projections</summary>
+    <p>Only these weights were reconstructed. This check is excluded from the hardware selection.</p>
+    <small>model.layers.0.self_attn.q_proj.weight<br>model.layers.5.mlp.fc1.weight</small><div class="scroll"><table>
+    <thead><tr><th>Metric</th><th>UNIFORM</th><th>NF4</th><th>GPTQ</th><th>AWQ</th></tr></thead>
+    <tbody><tr><th>Forward KL</th><td>0.0008204</td><td>0.0006972</td><td>0.0007003</td><td>0.0006986</td></tr><tr><th>Bits per weight</th><td>4.50000</td><td>4.50000</td><td>4.50000</td><td>4.50500</td></tr></tbody></table></div>
+    <small>Group size 64 · NF4 backend torch</small></details>
+    <small>20261225T045749_998922Z &nbsp; / &nbsp; snapshot 810d367871c1d460086d9f82db8696f2e0a0fcd0</small>
+    </article></div>
+<footer><p>Each row shows peak PyTorch memory during inference and median timings for one sequence.
+Small figures give the observed timing range. Bars compare formats within one column and run.</p>
+<p>The budget uses peak reserved memory. Allow extra space for loading, the CUDA context and other processes.
+A longer prompt, a larger batch or a different device needs a new measurement.</p>
+<p>Forward KL measures divergence from FP16. Accuracy is next-token agreement with the probe text.
+These short probes cannot establish general task accuracy. Only full-model measurements affect the selection.</p></footer>
+</main>
+<script type="application/json" id="data">{"rules": {"max_gib": ["reserved_gib", "max", "Reserved GiB"], "min_tokens_s": ["decode_tokens_s", "min", "Decode tokens/s"], "max_prefill_ms": ["prefill_ms", "max", "Prefill ms"], "max_kl": ["forward_kl", "max", "Forward KL"], "min_accuracy": ["next_token_accuracy", "min", "Next-token accuracy"]}, "reports": [{"run_id": "20261225T043819_299894Z", "manifest": {"mode": "run", "snapshot": "8faed761d45a263340a0528343f099c05c9a4323", "model": "qwen", "device": "cuda", "environment": {"python": "3.10.12", "packages": {"torch": "2.8.0+cu126", "transformers": "5.18.0", "accelerate": "1.15.0", "bitsandbytes": "0.50.2", "numpy": "2.2.6", "safetensors": "0.8.0"}, "cuda_build": "12.6", "cuda_available": true, "gpu": "Quadro RTX 8000", "capability": [7, 5], "free_bytes": 50580291584, "total_bytes": 50753241088}, "probe_names": ["prose", "code", "arithmetic", "dialogue"]}, "limits": {"max_gib": null, "min_tokens_s": null, "max_prefill_ms": null, "max_kl": null, "min_accuracy": null}, "objective": "speed", "selected": "fp16", "excluded": {}, "metrics": {"fp16": {"prompt_tokens": 40, "decode_steps": 32, "repeats": 3, "warmup_runs": 1, "prefill_ms": 33.392615616321564, "decode_tokens_s": 35.85607056641957, "raw_prefill_ms": [33.866945654153824, 33.392615616321564, 33.21925178170204], "raw_decode_tokens_s": [35.56458425731917, 36.13170085897106, 35.85607056641957], "allocated_before_forward_bytes": 3096867328, "peak_forward_allocated_bytes": 3110720000, "peak_forward_reserved_bytes": 3323985920, "linear4bit_modules": 0, "positions": 77, "forward_kl": 0.0, "next_token_accuracy": 0.42857142857142855, "mean_nll": 2.398526903214934, "reserved_gib": 3.095703125, "allocated_gib": 2.8970837593078613}, "nf4": {"prompt_tokens": 40, "decode_steps": 32, "repeats": 3, "warmup_runs": 1, "prefill_ms": 44.975485652685165, "decode_tokens_s": 25.727042370062915, "raw_prefill_ms": [44.922057539224625, 44.975485652685165, 45.35197466611862], "raw_decode_tokens_s": [25.78317312476038, 25.56147172338561, 25.727042370062915], "allocated_before_forward_bytes": 1222867456, "peak_forward_allocated_bytes": 1252891648, "peak_forward_reserved_bytes": 1272971264, "linear4bit_modules": 196, "positions": 77, "forward_kl": 0.24458679746827391, "next_token_accuracy": 0.44155844155844154, "mean_nll": 2.624815575709257, "reserved_gib": 1.185546875, "allocated_gib": 1.1668462753295898}}, "orders": {"speed": ["fp16", "nf4"], "memory": ["nf4", "fp16"]}, "projection_check": {"methods": {"uniform": {"kl": 0.000875204615097989, "bpw": 4.5}, "nf4": {"kl": 0.0006341831710339167, "bpw": 4.5}, "gptq": {"kl": 0.0010116873470018017, "bpw": 4.5}, "awq": {"kl": 0.0007611794499137219, "bpw": 4.5060975609756095}}, "layers": ["model.layers.0.self_attn.q_proj.weight", "model.layers.5.mlp.up_proj.weight"], "nf4_backend": "torch", "group": 64}}, {"run_id": "20261225T045714_868751Z", "manifest": {"mode": "run", "snapshot": "fedc38a16eea3bd36a96b906d78d11d2ce18ed79", "model": "pythia", "device": "cuda", "environment": {"python": "3.10.12", "packages": {"torch": "2.8.0+cu126", "transformers": "5.18.0", "accelerate": "1.15.0", "bitsandbytes": "0.50.2", "numpy": "2.2.6", "safetensors": "0.8.0"}, "cuda_build": "12.6", "cuda_available": true, "gpu": "Quadro RTX 8000", "capability": [7, 5], "free_bytes": 50580291584, "total_bytes": 50753241088}, "probe_names": ["prose", "code", "arithmetic", "dialogue"]}, "limits": {"max_gib": null, "min_tokens_s": null, "max_prefill_ms": null, "max_kl": null, "min_accuracy": null}, "objective": "speed", "selected": "fp16", "excluded": {}, "metrics": {"fp16": {"prompt_tokens": 41, "decode_steps": 32, "repeats": 3, "warmup_runs": 1, "prefill_ms": 15.976116061210632, "decode_tokens_s": 70.52278786371245, "raw_prefill_ms": [15.969805419445038, 16.03284478187561, 15.976116061210632], "raw_decode_tokens_s": [70.52278786371245, 71.49249860286864, 70.21744515436266], "allocated_before_forward_bytes": 2837816832, "peak_forward_allocated_bytes": 2853357568, "peak_forward_reserved_bytes": 2923429888, "linear4bit_modules": 0, "positions": 66, "forward_kl": 0.0, "next_token_accuracy": 0.30303030303030304, "mean_nll": 3.181954801401686, "reserved_gib": 2.72265625, "allocated_gib": 2.6573963165283203}, "nf4": {"prompt_tokens": 41, "decode_steps": 32, "repeats": 3, "warmup_runs": 1, "prefill_ms": 24.23037216067314, "decode_tokens_s": 50.808669560539165, "raw_prefill_ms": [24.23037216067314, 24.44128692150116, 24.191107600927353], "raw_decode_tokens_s": [50.59228492642162, 50.99515785119206, 50.808669560539165], "allocated_before_forward_bytes": 1102472704, "peak_forward_allocated_bytes": 1146654720, "peak_forward_reserved_bytes": 1178599424, "linear4bit_modules": 96, "positions": 66, "forward_kl": 0.05221593290709756, "next_token_accuracy": 0.3181818181818182, "mean_nll": 3.2488874216858137, "reserved_gib": 1.09765625, "allocated_gib": 1.0679054260253906}}, "orders": {"speed": ["fp16", "nf4"], "memory": ["nf4", "fp16"]}, "projection_check": {"methods": {"uniform": {"kl": 0.0016569551402389384, "bpw": 4.5}, "nf4": {"kl": 0.000883503596352378, "bpw": 4.5}, "gptq": {"kl": 0.0014421451580125095, "bpw": 4.5}, "awq": {"kl": 0.0015624176210463224, "bpw": 4.504464285714286}}, "layers": ["gpt_neox.layers.0.attention.query_key_value.weight", "gpt_neox.layers.5.mlp.dense_h_to_4h.weight"], "nf4_backend": "torch", "group": 64}}, {"run_id": "20261225T045749_998922Z", "manifest": {"mode": "run", "snapshot": "810d367871c1d460086d9f82db8696f2e0a0fcd0", "model": "phi", "device": "cuda", "environment": {"python": "3.10.12", "packages": {"torch": "2.8.0+cu126", "transformers": "5.18.0", "accelerate": "1.15.0", "bitsandbytes": "0.50.2", "numpy": "2.2.6", "safetensors": "0.8.0"}, "cuda_build": "12.6", "cuda_available": true, "gpu": "Quadro RTX 8000", "capability": [7, 5], "free_bytes": 50580291584, "total_bytes": 50753241088}, "probe_names": ["prose", "code", "arithmetic", "dialogue"]}, "limits": {"max_gib": null, "min_tokens_s": null, "max_prefill_ms": null, "max_kl": null, "min_accuracy": null}, "objective": "speed", "selected": "fp16", "excluded": {}, "metrics": {"fp16": {"prompt_tokens": 40, "decode_steps": 32, "repeats": 3, "warmup_runs": 1, "prefill_ms": 24.81435239315033, "decode_tokens_s": 45.45037677908495, "raw_prefill_ms": [24.81435239315033, 24.916112422943115, 24.789530783891678], "raw_decode_tokens_s": [45.23657784441736, 45.45037677908495, 45.50346506757409], "allocated_before_forward_bytes": 5567888896, "peak_forward_allocated_bytes": 5592740864, "peak_forward_reserved_bytes": 5815402496, "linear4bit_modules": 0, "positions": 65, "forward_kl": 0.0, "next_token_accuracy": 0.36923076923076925, "mean_nll": 2.549684884665342, "reserved_gib": 5.416015625, "allocated_gib": 5.208645820617676}, "nf4": {"prompt_tokens": 40, "decode_steps": 32, "repeats": 3, "warmup_runs": 1, "prefill_ms": 34.902848303318024, "decode_tokens_s": 30.637871109567975, "raw_prefill_ms": [34.889671951532364, 35.171009600162506, 34.902848303318024], "raw_decode_tokens_s": [30.637871109567975, 30.764917227756712, 30.61840961829164], "allocated_before_forward_bytes": 1952366080, "peak_forward_allocated_bytes": 1977218048, "peak_forward_reserved_bytes": 2027945984, "linear4bit_modules": 192, "positions": 65, "forward_kl": 0.050135330643922005, "next_token_accuracy": 0.38461538461538464, "mean_nll": 2.6412362729623737, "reserved_gib": 1.888671875, "allocated_gib": 1.8414278030395508}}, "orders": {"speed": ["fp16", "nf4"], "memory": ["nf4", "fp16"]}, "projection_check": {"methods": {"uniform": {"kl": 0.0008204258241545507, "bpw": 4.5}, "nf4": {"kl": 0.000697179423372393, "bpw": 4.5}, "gptq": {"kl": 0.0007002851985616228, "bpw": 4.5}, "awq": {"kl": 0.00069855779536428, "bpw": 4.505}}, "layers": ["model.layers.0.self_attn.q_proj.weight", "model.layers.5.mlp.fc1.weight"], "nf4_backend": "torch", "group": 64}}]}</script>
+<script>
+const {rules,reports}=JSON.parse(document.getElementById("data").textContent);
+const form=document.getElementById("controls"), objective=document.getElementById("objective");
+objective.value=reports[0].objective;
+const controls={};
+for(const [key,[,direction,title]] of Object.entries(rules)){
+  const label=document.createElement("label"), input=document.createElement("input");
+  label.textContent=(direction==="max"?"Max ":"Min ")+title.replace("Next-token accuracy","accuracy (0–1)").replace("Decode tokens/s","tokens/s");
+  input.type="number"; input.min=0; input.step="any"; input.placeholder="Any";
+  if(key==="min_accuracy")input.max=1;
+  input.value=reports[0].limits[key]??"";
+  controls[key]=input; label.append(input); form.append(label);
+}
+const picks=document.querySelectorAll(".pick");
+function update(){
+  document.querySelectorAll("article").forEach((card,index)=>{
+    const run=reports[index], reasons=[];
+    const eligible=run.orders[objective.value].filter(name=>{
+      const failed=[];
+      for(const [key,[metric,dir,title]] of Object.entries(rules)){
+        const input=controls[key], value=run.metrics[name][metric];
+        if(input.value==="")continue;
+        if(dir==="max"?value>input.valueAsNumber:value<input.valueAsNumber)failed.push(title);
+      }
+      if(failed.length)reasons.push(name.toUpperCase()+" fails "+failed.join(", "));
+      return !failed.length;
+    });
+    const badge=card.querySelector("strong"), valid=form.checkValidity();
+    badge.textContent=valid?(eligible.length?"Pick "+eligible[0].toUpperCase():"No match"):"Check limits";
+    if(picks[index])picks[index].textContent=badge.textContent.replace(/^Pick /,"");
+    badge.classList.toggle("none",!valid||!eligible.length);
+    card.querySelector(".reasons").textContent=valid?(reasons.join(" · ")||"Both formats meet the limits."):"Enter valid nonnegative limits.";
+  });
+}
+form.addEventListener("submit",event=>event.preventDefault());
+form.addEventListener("input",update);
+update();
+</script></body></html>

@@ -1,0 +1,26 @@
+{
+  "prompt_tokens": 40,
+  "decode_steps": 32,
+  "repeats": 3,
+  "warmup_runs": 1,
+  "prefill_ms": 34.902848303318024,
+  "decode_tokens_s": 30.637871109567975,
+  "raw_prefill_ms": [
+    34.889671951532364,
+    35.171009600162506,
+    34.902848303318024
+  ],
+  "raw_decode_tokens_s": [
+    30.637871109567975,
+    30.764917227756712,
+    30.61840961829164
+  ],
+  "allocated_before_forward_bytes": 1952366080,
+  "peak_forward_allocated_bytes": 1977218048,
+  "peak_forward_reserved_bytes": 2027945984,
+  "linear4bit_modules": 192,
+  "positions": 65,
+  "forward_kl": 0.050135330643922005,
+  "next_token_accuracy": 0.38461538461538464,
+  "mean_nll": 2.6412362729623737
+}

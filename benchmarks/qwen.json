@@ -1,0 +1,4043 @@
+{
+  "matrices": 168,
+  "weights": 357826560,
+  "rho_tensor": 36.84549586147144,
+  "rho_g64": 4.46383400718801,
+  "equivalent_bits": 6.877243238321587,
+  "tensor_int4_bpw": 4.000007512019231,
+  "g64_int4_bpw": 4.25,
+  "rows": [
+    {
+      "name": "model.layers.0.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        190,
+        2921
+      ],
+      "peak_value": -0.3046875,
+      "rho_tensor": 26.5531914893617,
+      "rho_g64": 4.4825447862680186,
+      "equivalent_bits": 6.408229787545168,
+      "tensor": {
+        "relative_mse": 0.4397412505335893,
+        "zero_fraction": 0.7870442096452067
+      },
+      "g64": {
+        "relative_mse": 0.013873561087957334,
+        "zero_fraction": 0.1662749096863252
+      }
+    },
+    {
+      "name": "model.layers.0.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1486,
+        646
+      ],
+      "peak_value": -0.4921875,
+      "rho_tensor": 33.88235294117647,
+      "rho_g64": 4.119006987393515,
+      "equivalent_bits": 6.872360492640882,
+      "tensor": {
+        "relative_mse": 0.613442547448824,
+        "zero_fraction": 0.8821631410068139
+      },
+      "g64": {
+        "relative_mse": 0.012322067834044725,
+        "zero_fraction": 0.15210809922756108
+      }
+    },
+    {
+      "name": "model.layers.0.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2751,
+        601
+      ],
+      "peak_value": 0.279296875,
+      "rho_tensor": 23.228426395939085,
+      "rho_g64": 4.204389533695092,
+      "equivalent_bits": 6.3101083233145925,
+      "tensor": {
+        "relative_mse": 0.3843927895987332,
+        "zero_fraction": 0.732297969043703
+      },
+      "g64": {
+        "relative_mse": 0.012517306739739779,
+        "zero_fraction": 0.15603752423049813
+      }
+    },
+    {
+      "name": "model.layers.0.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        124,
+        559
+      ],
+      "peak_value": -1.0234375,
+      "rho_tensor": 33.536,
+      "rho_g64": 3.9653172047934437,
+      "equivalent_bits": 6.91172313836072,
+      "tensor": {
+        "relative_mse": 0.199612947248785,
+        "zero_fraction": 0.7952444893973214
+      },
+      "g64": {
+        "relative_mse": 0.012111048212520018,
+        "zero_fraction": 0.14605712890625
+      }
+    },
+    {
+      "name": "model.layers.0.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        842,
+        83
+      ],
+      "peak_value": 0.5625,
+      "rho_tensor": 79.79220779220779,
+      "rho_g64": 4.245129820498761,
+      "equivalent_bits": 8.050645708312334,
+      "tensor": {
+        "relative_mse": 0.8602741149661697,
+        "zero_fraction": 0.9886113380899235
+      },
+      "g64": {
+        "relative_mse": 0.013048201236474967,
+        "zero_fraction": 0.1578693000637755
+      }
+    },
+    {
+      "name": "model.layers.0.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        95,
+        646
+      ],
+      "peak_value": -1.2265625,
+      "rho_tensor": 45.46606334841629,
+      "rho_g64": 4.9675959010948025,
+      "equivalent_bits": 7.023869651311131,
+      "tensor": {
+        "relative_mse": 0.34289055855616457,
+        "zero_fraction": 0.8857907665019132
+      },
+      "g64": {
+        "relative_mse": 0.015347791393510321,
+        "zero_fraction": 0.18177888831313777
+      }
+    },
+    {
+      "name": "model.layers.0.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        66,
+        692
+      ],
+      "peak_value": 0.12109375,
+      "rho_tensor": 17.714285714285715,
+      "rho_g64": 4.640577079172855,
+      "equivalent_bits": 5.792897750405162,
+      "tensor": {
+        "relative_mse": 0.18542537684411414,
+        "zero_fraction": 0.5985543387276786
+      },
+      "g64": {
+        "relative_mse": 0.014191667860794266,
+        "zero_fraction": 0.17504010881696427
+      }
+    },
+    {
+      "name": "model.layers.1.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3052
+      ],
+      "peak_value": -0.359375,
+      "rho_tensor": 32.71111111111111,
+      "rho_g64": 4.34289205224294,
+      "equivalent_bits": 6.747514217481475,
+      "tensor": {
+        "relative_mse": 0.6263986865163151,
+        "zero_fraction": 0.8718605901961937
+      },
+      "g64": {
+        "relative_mse": 0.01285708946352894,
+        "zero_fraction": 0.16044398716517858
+      }
+    },
+    {
+      "name": "model.layers.1.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1277,
+        62
+      ],
+      "peak_value": -0.412109375,
+      "rho_tensor": 27.559183673469388,
+      "rho_g64": 4.205410419441026,
+      "equivalent_bits": 6.55068152239126,
+      "tensor": {
+        "relative_mse": 0.48529741381705394,
+        "zero_fraction": 0.8079703194754464
+      },
+      "g64": {
+        "relative_mse": 0.012787165908093333,
+        "zero_fraction": 0.15553960585056392
+      }
+    },
+    {
+      "name": "model.layers.1.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3457,
+        285
+      ],
+      "peak_value": 0.2734375,
+      "rho_tensor": 24.347826086956523,
+      "rho_g64": 4.202069043217789,
+      "equivalent_bits": 6.377114349794319,
+      "tensor": {
+        "relative_mse": 0.4182198178470351,
+        "zero_fraction": 0.7553465420142152
+      },
+      "g64": {
+        "relative_mse": 0.012479288861283102,
+        "zero_fraction": 0.15570596106966636
+      }
+    },
+    {
+      "name": "model.layers.1.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        58,
+        591
+      ],
+      "peak_value": 0.28515625,
+      "rho_tensor": 12.166666666666666,
+      "rho_g64": 4.21795206194179,
+      "equivalent_bits": 5.4054119905942,
+      "tensor": {
+        "relative_mse": 0.08273465747228191,
+        "zero_fraction": 0.4465419224330357
+      },
+      "g64": {
+        "relative_mse": 0.012537975512252412,
+        "zero_fraction": 0.15593610491071427
+      }
+    },
+    {
+      "name": "model.layers.1.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        459,
+        663
+      ],
+      "peak_value": 0.2060546875,
+      "rho_tensor": 23.444444444444443,
+      "rho_g64": 4.07585384619727,
+      "equivalent_bits": 6.366819766469296,
+      "tensor": {
+        "relative_mse": 0.30027794848266876,
+        "zero_fraction": 0.71759033203125
+      },
+      "g64": {
+        "relative_mse": 0.011996236102146896,
+        "zero_fraction": 0.1539493482940051
+      }
+    },
+    {
+      "name": "model.layers.1.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        32,
+        285
+      ],
+      "peak_value": 0.345703125,
+      "rho_tensor": 21.293233082706767,
+      "rho_g64": 4.240670185528209,
+      "equivalent_bits": 6.175858565858653,
+      "tensor": {
+        "relative_mse": 0.22866614018872428,
+        "zero_fraction": 0.6691508390465561
+      },
+      "g64": {
+        "relative_mse": 0.01264600503526291,
+        "zero_fraction": 0.1579315808354592
+      }
+    },
+    {
+      "name": "model.layers.1.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        40,
+        255
+      ],
+      "peak_value": -0.08251953125,
+      "rho_tensor": 11.859649122807017,
+      "rho_g64": 5.024925702114371,
+      "equivalent_bits": 5.131025442845211,
+      "tensor": {
+        "relative_mse": 0.0870580886541643,
+        "zero_fraction": 0.43533761160714285
+      },
+      "g64": {
+        "relative_mse": 0.016126703580907925,
+        "zero_fraction": 0.19000244140625
+      }
+    },
+    {
+      "name": "model.layers.10.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        1973
+      ],
+      "peak_value": -0.455078125,
+      "rho_tensor": 44.11834319526627,
+      "rho_g64": 4.696474954446299,
+      "equivalent_bits": 7.060857795601432,
+      "tensor": {
+        "relative_mse": 0.7202424293818784,
+        "zero_fraction": 0.9316055183123825
+      },
+      "g64": {
+        "relative_mse": 0.01417083220810773,
+        "zero_fraction": 0.17299864345923402
+      }
+    },
+    {
+      "name": "model.layers.10.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4194,
+        179
+      ],
+      "peak_value": 0.5859375,
+      "rho_tensor": 46.15384615384615,
+      "rho_g64": 4.511624536315364,
+      "equivalent_bits": 7.18209410185661,
+      "tensor": {
+        "relative_mse": 0.7529798757366395,
+        "zero_fraction": 0.9475194027549342
+      },
+      "g64": {
+        "relative_mse": 0.013236048981931743,
+        "zero_fraction": 0.16749148261278196
+      }
+    },
+    {
+      "name": "model.layers.10.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2364,
+        285
+      ],
+      "peak_value": 0.4296875,
+      "rho_tensor": 36.8586387434555,
+      "rho_g64": 4.541192001747393,
+      "equivalent_bits": 6.853386489373923,
+      "tensor": {
+        "relative_mse": 0.6803400308405984,
+        "zero_fraction": 0.9046431233112077
+      },
+      "g64": {
+        "relative_mse": 0.013532446411166478,
+        "zero_fraction": 0.16933584571781016
+      }
+    },
+    {
+      "name": "model.layers.10.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        127,
+        709
+      ],
+      "peak_value": -0.1923828125,
+      "rho_tensor": 14.008888888888889,
+      "rho_g64": 4.5227369428563735,
+      "equivalent_bits": 5.503479324137286,
+      "tensor": {
+        "relative_mse": 0.10317771107477429,
+        "zero_fraction": 0.5004708426339286
+      },
+      "g64": {
+        "relative_mse": 0.01377115842451911,
+        "zero_fraction": 0.16822160993303573
+      }
+    },
+    {
+      "name": "model.layers.10.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        729
+      ],
+      "peak_value": 0.333984375,
+      "rho_tensor": 35.303225806451614,
+      "rho_g64": 4.123633605412039,
+      "equivalent_bits": 6.929041896327236,
+      "tensor": {
+        "relative_mse": 0.42657154628195,
+        "zero_fraction": 0.8358988859215561
+      },
+      "g64": {
+        "relative_mse": 0.012084393938641094,
+        "zero_fraction": 0.1532256457270408
+      }
+    },
+    {
+      "name": "model.layers.10.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        131,
+        285
+      ],
+      "peak_value": 0.3125,
+      "rho_tensor": 25.98984771573604,
+      "rho_g64": 4.4582620555747114,
+      "equivalent_bits": 6.385677526366724,
+      "tensor": {
+        "relative_mse": 0.3189007444410609,
+        "zero_fraction": 0.7517600546077806
+      },
+      "g64": {
+        "relative_mse": 0.013503957484684085,
+        "zero_fraction": 0.16539406289859693
+      }
+    },
+    {
+      "name": "model.layers.10.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        23,
+        585
+      ],
+      "peak_value": -0.1328125,
+      "rho_tensor": 11.216494845360824,
+      "rho_g64": 5.144482052261521,
+      "equivalent_bits": 5.023439327598482,
+      "tensor": {
+        "relative_mse": 0.07303867434201025,
+        "zero_fraction": 0.41802978515625
+      },
+      "g64": {
+        "relative_mse": 0.015173657390647447,
+        "zero_fraction": 0.19589669363839285
+      }
+    },
+    {
+      "name": "model.layers.11.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        848,
+        4063
+      ],
+      "peak_value": -0.59765625,
+      "rho_tensor": 56.60115606936416,
+      "rho_g64": 4.75752844284029,
+      "equivalent_bits": 7.397122452415749,
+      "tensor": {
+        "relative_mse": 0.8601136148043633,
+        "zero_fraction": 0.9748773789943609
+      },
+      "g64": {
+        "relative_mse": 0.01488387283171888,
+        "zero_fraction": 0.17719790810032895
+      }
+    },
+    {
+      "name": "model.layers.11.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3034,
+        620
+      ],
+      "peak_value": -0.494140625,
+      "rho_tensor": 41.94818652849741,
+      "rho_g64": 4.516603529215094,
+      "equivalent_bits": 7.044675163978071,
+      "tensor": {
+        "relative_mse": 0.7108616526512906,
+        "zero_fraction": 0.9306507540824718
+      },
+      "g64": {
+        "relative_mse": 0.013665574385847224,
+        "zero_fraction": 0.16739579967986373
+      }
+    },
+    {
+      "name": "model.layers.11.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4063,
+        848
+      ],
+      "peak_value": -0.6796875,
+      "rho_tensor": 58.61052631578947,
+      "rho_g64": 4.583524091029781,
+      "equivalent_bits": 7.500013787204562,
+      "tensor": {
+        "relative_mse": 0.9176145363854649,
+        "zero_fraction": 0.9862989841547227
+      },
+      "g64": {
+        "relative_mse": 0.013780184238482844,
+        "zero_fraction": 0.16955497569607614
+      }
+    },
+    {
+      "name": "model.layers.11.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        121,
+        466
+      ],
+      "peak_value": 0.234375,
+      "rho_tensor": 23.132530120481928,
+      "rho_g64": 5.648459589178977,
+      "equivalent_bits": 5.890815721285165,
+      "tensor": {
+        "relative_mse": 0.14664317404033342,
+        "zero_fraction": 0.6825212751116071
+      },
+      "g64": {
+        "relative_mse": 0.018657173136885072,
+        "zero_fraction": 0.21854945591517858
+      }
+    },
+    {
+      "name": "model.layers.11.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        745,
+        502
+      ],
+      "peak_value": -0.578125,
+      "rho_tensor": 68.14388489208633,
+      "rho_g64": 4.184685117339296,
+      "equivalent_bits": 7.845349416248222,
+      "tensor": {
+        "relative_mse": 0.6937116719486384,
+        "zero_fraction": 0.9742867606026786
+      },
+      "g64": {
+        "relative_mse": 0.012465557920351929,
+        "zero_fraction": 0.15500687579719388
+      }
+    },
+    {
+      "name": "model.layers.11.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        895,
+        848
+      ],
+      "peak_value": 0.2314453125,
+      "rho_tensor": 25.449664429530202,
+      "rho_g64": 5.177962328791482,
+      "equivalent_bits": 6.145880086609424,
+      "tensor": {
+        "relative_mse": 0.17535056724835188,
+        "zero_fraction": 0.7019366828762755
+      },
+      "g64": {
+        "relative_mse": 0.015102236395967262,
+        "zero_fraction": 0.20413768534757654
+      }
+    },
+    {
+      "name": "model.layers.11.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        33,
+        673
+      ],
+      "peak_value": -0.0908203125,
+      "rho_tensor": 8.804733727810651,
+      "rho_g64": 4.7782724899697575,
+      "equivalent_bits": 4.796870064770658,
+      "tensor": {
+        "relative_mse": 0.047717596884445254,
+        "zero_fraction": 0.3422328404017857
+      },
+      "g64": {
+        "relative_mse": 0.01361845427925459,
+        "zero_fraction": 0.1978759765625
+      }
+    },
+    {
+      "name": "model.layers.12.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3740
+      ],
+      "peak_value": -0.439453125,
+      "rho_tensor": 40.449438202247194,
+      "rho_g64": 4.641871928969474,
+      "equivalent_bits": 6.954155603742984,
+      "tensor": {
+        "relative_mse": 0.6766254412922106,
+        "zero_fraction": 0.912969374118891
+      },
+      "g64": {
+        "relative_mse": 0.014071804465467692,
+        "zero_fraction": 0.1721439218162594
+      }
+    },
+    {
+      "name": "model.layers.12.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1523,
+        351
+      ],
+      "peak_value": 0.3359375,
+      "rho_tensor": 28.081632653061224,
+      "rho_g64": 4.528726356772165,
+      "equivalent_bits": 6.472665014088868,
+      "tensor": {
+        "relative_mse": 0.42092820789245106,
+        "zero_fraction": 0.8010595794907189
+      },
+      "g64": {
+        "relative_mse": 0.013622399433468192,
+        "zero_fraction": 0.16703142438616073
+      }
+    },
+    {
+      "name": "model.layers.12.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1671,
+        848
+      ],
+      "peak_value": -0.384765625,
+      "rho_tensor": 32.0,
+      "rho_g64": 4.526000640557511,
+      "equivalent_bits": 6.65797771883638,
+      "tensor": {
+        "relative_mse": 0.5689662498106902,
+        "zero_fraction": 0.8581777013334116
+      },
+      "g64": {
+        "relative_mse": 0.013471099530498729,
+        "zero_fraction": 0.16787765617657424
+      }
+    },
+    {
+      "name": "model.layers.12.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        121,
+        53
+      ],
+      "peak_value": -0.1884765625,
+      "rho_tensor": 14.100456621004566,
+      "rho_g64": 4.506120336624416,
+      "equivalent_bits": 5.517543556720166,
+      "tensor": {
+        "relative_mse": 0.10629298569071395,
+        "zero_fraction": 0.5024762834821429
+      },
+      "g64": {
+        "relative_mse": 0.013640295634238908,
+        "zero_fraction": 0.16668701171875
+      }
+    },
+    {
+      "name": "model.layers.12.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        66
+      ],
+      "peak_value": -0.32421875,
+      "rho_tensor": 33.40880503144654,
+      "rho_g64": 4.136926292216546,
+      "equivalent_bits": 6.846249790291845,
+      "tensor": {
+        "relative_mse": 0.43682278455891926,
+        "zero_fraction": 0.8275333326690051
+      },
+      "g64": {
+        "relative_mse": 0.012248772140569549,
+        "zero_fraction": 0.1531745754942602
+      }
+    },
+    {
+      "name": "model.layers.12.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        548,
+        459
+      ],
+      "peak_value": 0.259765625,
+      "rho_tensor": 21.714285714285715,
+      "rho_g64": 4.372119603896493,
+      "equivalent_bits": 6.1605066317893336,
+      "tensor": {
+        "relative_mse": 0.2294661890130672,
+        "zero_fraction": 0.6794857102997449
+      },
+      "g64": {
+        "relative_mse": 0.013128413386363062,
+        "zero_fraction": 0.1621978136957908
+      }
+    },
+    {
+      "name": "model.layers.12.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        43,
+        848
+      ],
+      "peak_value": -0.134765625,
+      "rho_tensor": 11.621052631578948,
+      "rho_g64": 4.751073317013633,
+      "equivalent_bits": 5.179661751854164,
+      "tensor": {
+        "relative_mse": 0.08778060291169774,
+        "zero_fraction": 0.4268798828125
+      },
+      "g64": {
+        "relative_mse": 0.014263733526600068,
+        "zero_fraction": 0.18035888671875
+      }
+    },
+    {
+      "name": "model.layers.13.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        624,
+        4549
+      ],
+      "peak_value": 0.515625,
+      "rho_tensor": 46.93333333333333,
+      "rho_g64": 4.784281601341852,
+      "equivalent_bits": 7.122451443148437,
+      "tensor": {
+        "relative_mse": 0.7666238366088746,
+        "zero_fraction": 0.9464852469308036
+      },
+      "g64": {
+        "relative_mse": 0.014893420121438749,
+        "zero_fraction": 0.17718046948425753
+      }
+    },
+    {
+      "name": "model.layers.13.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1846,
+        620
+      ],
+      "peak_value": 0.439453125,
+      "rho_tensor": 38.095238095238095,
+      "rho_g64": 4.540940381108884,
+      "equivalent_bits": 6.900262739218078,
+      "tensor": {
+        "relative_mse": 0.6209334817553972,
+        "zero_fraction": 0.9052000117481203
+      },
+      "g64": {
+        "relative_mse": 0.013901447756051961,
+        "zero_fraction": 0.16774273635749531
+      }
+    },
+    {
+      "name": "model.layers.13.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4549,
+        624
+      ],
+      "peak_value": 0.4765625,
+      "rho_tensor": 39.23618090452261,
+      "rho_g64": 4.490445668962195,
+      "equivalent_bits": 6.9580056110098605,
+      "tensor": {
+        "relative_mse": 0.7077213900391515,
+        "zero_fraction": 0.9214830900493421
+      },
+      "g64": {
+        "relative_mse": 0.013655324456494143,
+        "zero_fraction": 0.16703716077302633
+      }
+    },
+    {
+      "name": "model.layers.13.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        26,
+        47
+      ],
+      "peak_value": 0.28515625,
+      "rho_tensor": 23.477386934673365,
+      "rho_g64": 5.868284806026561,
+      "equivalent_bits": 5.8582330414570905,
+      "tensor": {
+        "relative_mse": 0.21005504050058652,
+        "zero_fraction": 0.7009800502232143
+      },
+      "g64": {
+        "relative_mse": 0.016615986327935303,
+        "zero_fraction": 0.20586286272321427
+      }
+    },
+    {
+      "name": "model.layers.13.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        69
+      ],
+      "peak_value": -0.365234375,
+      "rho_tensor": 38.857142857142854,
+      "rho_g64": 4.0977413056863385,
+      "equivalent_bits": 7.074206366870004,
+      "tensor": {
+        "relative_mse": 0.5315442684525056,
+        "zero_fraction": 0.8727554009885204
+      },
+      "g64": {
+        "relative_mse": 0.012061719025011287,
+        "zero_fraction": 0.15158517020089285
+      }
+    },
+    {
+      "name": "model.layers.13.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        187,
+        478
+      ],
+      "peak_value": 0.44921875,
+      "rho_tensor": 42.7906976744186,
+      "rho_g64": 4.7425571324525935,
+      "equivalent_bits": 7.003578412556568,
+      "tensor": {
+        "relative_mse": 0.4567482878029898,
+        "zero_fraction": 0.8806326729910714
+      },
+      "g64": {
+        "relative_mse": 0.014962902312102566,
+        "zero_fraction": 0.18048967633928573
+      }
+    },
+    {
+      "name": "model.layers.13.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        105,
+        311
+      ],
+      "peak_value": -0.11474609375,
+      "rho_tensor": 10.386740331491712,
+      "rho_g64": 4.680940594272274,
+      "equivalent_bits": 5.047241805734308,
+      "tensor": {
+        "relative_mse": 0.06527023137535354,
+        "zero_fraction": 0.3939296177455357
+      },
+      "g64": {
+        "relative_mse": 0.013263792980291487,
+        "zero_fraction": 0.18578229631696427
+      }
+    },
+    {
+      "name": "model.layers.14.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        459,
+        3572
+      ],
+      "peak_value": -0.423828125,
+      "rho_tensor": 38.79329608938548,
+      "rho_g64": 4.764946883016157,
+      "equivalent_bits": 6.857725705508082,
+      "tensor": {
+        "relative_mse": 0.6424935980997453,
+        "zero_fraction": 0.9001529091282895
+      },
+      "g64": {
+        "relative_mse": 0.01441978591701839,
+        "zero_fraction": 0.1756991049400846
+      }
+    },
+    {
+      "name": "model.layers.14.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        826,
+        842
+      ],
+      "peak_value": -0.474609375,
+      "rho_tensor": 39.673469387755105,
+      "rho_g64": 4.634075998133617,
+      "equivalent_bits": 6.92905074570491,
+      "tensor": {
+        "relative_mse": 0.6462654617628178,
+        "zero_fraction": 0.9160957049606437
+      },
+      "g64": {
+        "relative_mse": 0.014265529763963431,
+        "zero_fraction": 0.16963322001292294
+      }
+    },
+    {
+      "name": "model.layers.14.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        999,
+        256
+      ],
+      "peak_value": 0.474609375,
+      "rho_tensor": 38.88,
+      "rho_g64": 4.508734892181626,
+      "equivalent_bits": 6.939293126505104,
+      "tensor": {
+        "relative_mse": 0.7117078672264935,
+        "zero_fraction": 0.9194432308799342
+      },
+      "g64": {
+        "relative_mse": 0.013629934368018804,
+        "zero_fraction": 0.16716313182859494
+      }
+    },
+    {
+      "name": "model.layers.14.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        59,
+        53
+      ],
+      "peak_value": 0.1865234375,
+      "rho_tensor": 14.907317073170733,
+      "rho_g64": 4.628617834137669,
+      "equivalent_bits": 5.557335982389763,
+      "tensor": {
+        "relative_mse": 0.1180381974034462,
+        "zero_fraction": 0.5243879045758929
+      },
+      "g64": {
+        "relative_mse": 0.014455794433699234,
+        "zero_fraction": 0.17246791294642858
+      }
+    },
+    {
+      "name": "model.layers.14.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        114
+      ],
+      "peak_value": 0.37890625,
+      "rho_tensor": 37.853658536585364,
+      "rho_g64": 4.168950557357776,
+      "equivalent_bits": 7.01255319481679,
+      "tensor": {
+        "relative_mse": 0.5258310401138466,
+        "zero_fraction": 0.8713092414700255
+      },
+      "g64": {
+        "relative_mse": 0.012222477152594714,
+        "zero_fraction": 0.15440648915816327
+      }
+    },
+    {
+      "name": "model.layers.14.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        487,
+        459
+      ],
+      "peak_value": 0.25,
+      "rho_tensor": 22.021505376344088,
+      "rho_g64": 4.81730125288856,
+      "equivalent_bits": 6.044365963618505,
+      "tensor": {
+        "relative_mse": 0.21832803482257163,
+        "zero_fraction": 0.6807985889668368
+      },
+      "g64": {
+        "relative_mse": 0.01464165996595053,
+        "zero_fraction": 0.18082474689094388
+      }
+    },
+    {
+      "name": "model.layers.14.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        97,
+        785
+      ],
+      "peak_value": -0.134765625,
+      "rho_tensor": 11.74468085106383,
+      "rho_g64": 5.704531727643584,
+      "equivalent_bits": 4.9459666739847234,
+      "tensor": {
+        "relative_mse": 0.07161093952989635,
+        "zero_fraction": 0.43511962890625
+      },
+      "g64": {
+        "relative_mse": 0.01603033070143367,
+        "zero_fraction": 0.22219412667410715
+      }
+    },
+    {
+      "name": "model.layers.15.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        459,
+        2733
+      ],
+      "peak_value": 0.435546875,
+      "rho_tensor": 39.425414364640886,
+      "rho_g64": 4.879038918682413,
+      "equivalent_bits": 6.84709464826722,
+      "tensor": {
+        "relative_mse": 0.629992831384492,
+        "zero_fraction": 0.8991490414268092
+      },
+      "g64": {
+        "relative_mse": 0.014893439008002095,
+        "zero_fraction": 0.18039972979323307
+      }
+    },
+    {
+      "name": "model.layers.15.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1461,
+        351
+      ],
+      "peak_value": -0.48046875,
+      "rho_tensor": 40.36923076923077,
+      "rho_g64": 4.727838641416917,
+      "equivalent_bits": 6.925295922013682,
+      "tensor": {
+        "relative_mse": 0.6601331161829381,
+        "zero_fraction": 0.9171723100475799
+      },
+      "g64": {
+        "relative_mse": 0.014212319776594913,
+        "zero_fraction": 0.17343736232671522
+      }
+    },
+    {
+      "name": "model.layers.15.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4592,
+        825
+      ],
+      "peak_value": -0.7578125,
+      "rho_tensor": 61.46534653465346,
+      "rho_g64": 4.6255550685987705,
+      "equivalent_bits": 7.554856939624141,
+      "tensor": {
+        "relative_mse": 0.92756347495602,
+        "zero_fraction": 0.9881096173049813
+      },
+      "g64": {
+        "relative_mse": 0.013836282470972763,
+        "zero_fraction": 0.17191400743068608
+      }
+    },
+    {
+      "name": "model.layers.15.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        93,
+        427
+      ],
+      "peak_value": -0.189453125,
+      "rho_tensor": 14.10909090909091,
+      "rho_g64": 4.4649296114501515,
+      "equivalent_bits": 5.531061014488296,
+      "tensor": {
+        "relative_mse": 0.1004273314558801,
+        "zero_fraction": 0.5032261439732143
+      },
+      "g64": {
+        "relative_mse": 0.01359688913416636,
+        "zero_fraction": 0.16685267857142858
+      }
+    },
+    {
+      "name": "model.layers.15.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        502,
+        29
+      ],
+      "peak_value": 0.380859375,
+      "rho_tensor": 41.87919463087248,
+      "rho_g64": 4.160697010482735,
+      "equivalent_bits": 7.159023496873954,
+      "tensor": {
+        "relative_mse": 0.5054752034589013,
+        "zero_fraction": 0.8888749103156888
+      },
+      "g64": {
+        "relative_mse": 0.012040977303451173,
+        "zero_fraction": 0.15442268215880103
+      }
+    },
+    {
+      "name": "model.layers.15.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        231,
+        459
+      ],
+      "peak_value": -0.2109375,
+      "rho_tensor": 18.285714285714285,
+      "rho_g64": 4.557033055549903,
+      "equivalent_bits": 5.8623745712923565,
+      "tensor": {
+        "relative_mse": 0.16628595301545057,
+        "zero_fraction": 0.6062111367984694
+      },
+      "g64": {
+        "relative_mse": 0.013759427005531554,
+        "zero_fraction": 0.17062440210459184
+      }
+    },
+    {
+      "name": "model.layers.15.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        42,
+        156
+      ],
+      "peak_value": -0.1298828125,
+      "rho_tensor": 10.64,
+      "rho_g64": 4.710669836100939,
+      "equivalent_bits": 5.07132633916515,
+      "tensor": {
+        "relative_mse": 0.07177213393415485,
+        "zero_fraction": 0.39590018136160715
+      },
+      "g64": {
+        "relative_mse": 0.01435683396504006,
+        "zero_fraction": 0.17770821707589285
+      }
+    },
+    {
+      "name": "model.layers.16.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        802,
+        3270
+      ],
+      "peak_value": -0.443359375,
+      "rho_tensor": 39.47826086956522,
+      "rho_g64": 4.929458605330921,
+      "equivalent_bits": 6.834420032011225,
+      "tensor": {
+        "relative_mse": 0.7017654872314149,
+        "zero_fraction": 0.9192204296140742
+      },
+      "g64": {
+        "relative_mse": 0.015614835384372923,
+        "zero_fraction": 0.18268556523143797
+      }
+    },
+    {
+      "name": "model.layers.16.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        676,
+        289
+      ],
+      "peak_value": -0.41796875,
+      "rho_tensor": 33.24271844660194,
+      "rho_g64": 4.839824400974235,
+      "equivalent_bits": 6.6170649954432434,
+      "tensor": {
+        "relative_mse": 0.5208139390703648,
+        "zero_fraction": 0.856557057316142
+      },
+      "g64": {
+        "relative_mse": 0.014602087267262486,
+        "zero_fraction": 0.1783256817581062
+      }
+    },
+    {
+      "name": "model.layers.16.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3270,
+        802
+      ],
+      "peak_value": 0.3828125,
+      "rho_tensor": 32.16410256410256,
+      "rho_g64": 4.735156541799096,
+      "equivalent_bits": 6.601349338395952,
+      "tensor": {
+        "relative_mse": 0.5587324270373127,
+        "zero_fraction": 0.8560366522996945
+      },
+      "g64": {
+        "relative_mse": 0.014222313011129707,
+        "zero_fraction": 0.17541297396322839
+      }
+    },
+    {
+      "name": "model.layers.16.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        24,
+        470
+      ],
+      "peak_value": 0.2158203125,
+      "rho_tensor": 19.113513513513514,
+      "rho_g64": 5.918151533452976,
+      "equivalent_bits": 5.56117319796873,
+      "tensor": {
+        "relative_mse": 0.14098825205041038,
+        "zero_fraction": 0.6158708844866071
+      },
+      "g64": {
+        "relative_mse": 0.01807768045670434,
+        "zero_fraction": 0.23544747488839285
+      }
+    },
+    {
+      "name": "model.layers.16.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        869
+      ],
+      "peak_value": 0.314453125,
+      "rho_tensor": 31.224242424242423,
+      "rho_g64": 3.9819145738707595,
+      "equivalent_bits": 6.804533866977369,
+      "tensor": {
+        "relative_mse": 0.35951284906843206,
+        "zero_fraction": 0.8186496033960459
+      },
+      "g64": {
+        "relative_mse": 0.011343632678247775,
+        "zero_fraction": 0.1473625338807398
+      }
+    },
+    {
+      "name": "model.layers.16.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        629,
+        825
+      ],
+      "peak_value": 0.396484375,
+      "rho_tensor": 37.12,
+      "rho_g64": 5.081712938105958,
+      "equivalent_bits": 6.704107400360373,
+      "tensor": {
+        "relative_mse": 0.2995371473617049,
+        "zero_fraction": 0.8072385204081632
+      },
+      "g64": {
+        "relative_mse": 0.014141911111717302,
+        "zero_fraction": 0.20692163584183673
+      }
+    },
+    {
+      "name": "model.layers.16.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        99,
+        837
+      ],
+      "peak_value": -0.19140625,
+      "rho_tensor": 28.0,
+      "rho_g64": 12.076479756695786,
+      "equivalent_bits": 5.106842015557409,
+      "tensor": {
+        "relative_mse": 0.15377992074983796,
+        "zero_fraction": 0.7590593610491071
+      },
+      "g64": {
+        "relative_mse": 0.030275236333823535,
+        "zero_fraction": 0.40921456473214285
+      }
+    },
+    {
+      "name": "model.layers.17.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        4050
+      ],
+      "peak_value": 0.359375,
+      "rho_tensor": 31.655913978494624,
+      "rho_g64": 4.493767989961422,
+      "equivalent_bits": 6.652796884075226,
+      "tensor": {
+        "relative_mse": 0.5728998125576898,
+        "zero_fraction": 0.8549715199864897
+      },
+      "g64": {
+        "relative_mse": 0.013583823190865733,
+        "zero_fraction": 0.16673152608082706
+      }
+    },
+    {
+      "name": "model.layers.17.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        142,
+        190
+      ],
+      "peak_value": -0.48046875,
+      "rho_tensor": 35.142857142857146,
+      "rho_g64": 4.448253142292419,
+      "equivalent_bits": 6.815129847071735,
+      "tensor": {
+        "relative_mse": 0.6097390806841869,
+        "zero_fraction": 0.8874598911830357
+      },
+      "g64": {
+        "relative_mse": 0.01373302292086925,
+        "zero_fraction": 0.16473365726327538
+      }
+    },
+    {
+      "name": "model.layers.17.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1685,
+        459
+      ],
+      "peak_value": 0.228515625,
+      "rho_tensor": 19.00507614213198,
+      "rho_g64": 4.305461483464464,
+      "equivalent_bits": 5.995450622972276,
+      "tensor": {
+        "relative_mse": 0.25202189123781504,
+        "zero_fraction": 0.6351846106966635
+      },
+      "g64": {
+        "relative_mse": 0.012742771505755871,
+        "zero_fraction": 0.16046142578125
+      }
+    },
+    {
+      "name": "model.layers.17.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        122,
+        712
+      ],
+      "peak_value": -0.205078125,
+      "rho_tensor": 16.8,
+      "rho_g64": 4.56161394372136,
+      "equivalent_bits": 5.743102863023395,
+      "tensor": {
+        "relative_mse": 0.14423182372533544,
+        "zero_fraction": 0.5735648018973214
+      },
+      "g64": {
+        "relative_mse": 0.014229635637057113,
+        "zero_fraction": 0.16983468191964285
+      }
+    },
+    {
+      "name": "model.layers.17.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        803
+      ],
+      "peak_value": 0.275390625,
+      "rho_tensor": 24.38918918918919,
+      "rho_g64": 4.183640918694041,
+      "equivalent_bits": 6.385693149732345,
+      "tensor": {
+        "relative_mse": 0.32866584781139224,
+        "zero_fraction": 0.736640774473852
+      },
+      "g64": {
+        "relative_mse": 0.012391742650440464,
+        "zero_fraction": 0.1578082649075255
+      }
+    },
+    {
+      "name": "model.layers.17.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        835,
+        285
+      ],
+      "peak_value": 0.2734375,
+      "rho_tensor": 22.974358974358974,
+      "rho_g64": 4.714691387974086,
+      "equivalent_bits": 6.133830917222012,
+      "tensor": {
+        "relative_mse": 0.2395020383804173,
+        "zero_fraction": 0.6991826271524235
+      },
+      "g64": {
+        "relative_mse": 0.013935687349351562,
+        "zero_fraction": 0.1790173588966837
+      }
+    },
+    {
+      "name": "model.layers.17.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        101,
+        578
+      ],
+      "peak_value": -0.158203125,
+      "rho_tensor": 12.831683168316832,
+      "rho_g64": 5.2403323861855275,
+      "equivalent_bits": 5.18114026565237,
+      "tensor": {
+        "relative_mse": 0.09797264183876701,
+        "zero_fraction": 0.4668491908482143
+      },
+      "g64": {
+        "relative_mse": 0.016221443347967643,
+        "zero_fraction": 0.20347377232142858
+      }
+    },
+    {
+      "name": "model.layers.18.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3878
+      ],
+      "peak_value": 0.451171875,
+      "rho_tensor": 38.30051813471503,
+      "rho_g64": 4.31270931641814,
+      "equivalent_bits": 6.981074931866299,
+      "tensor": {
+        "relative_mse": 0.7160634035257022,
+        "zero_fraction": 0.9148947350064615
+      },
+      "g64": {
+        "relative_mse": 0.012810586240967828,
+        "zero_fraction": 0.15947430832941728
+      }
+    },
+    {
+      "name": "model.layers.18.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2385,
+        531
+      ],
+      "peak_value": -0.400390625,
+      "rho_tensor": 29.818181818181817,
+      "rho_g64": 4.243326454257225,
+      "equivalent_bits": 6.649314793802461,
+      "tensor": {
+        "relative_mse": 0.528781266967484,
+        "zero_fraction": 0.8373059724506579
+      },
+      "g64": {
+        "relative_mse": 0.012916177631615587,
+        "zero_fraction": 0.15666485549812031
+      }
+    },
+    {
+      "name": "model.layers.18.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        173,
+        285
+      ],
+      "peak_value": 0.333984375,
+      "rho_tensor": 26.307692307692307,
+      "rho_g64": 4.1938122196743555,
+      "equivalent_bits": 6.488992021519467,
+      "tensor": {
+        "relative_mse": 0.4703505207863181,
+        "zero_fraction": 0.7890960004992951
+      },
+      "g64": {
+        "relative_mse": 0.012416716817021188,
+        "zero_fraction": 0.15557150016153665
+      }
+    },
+    {
+      "name": "model.layers.18.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        5,
+        825
+      ],
+      "peak_value": 0.2412109375,
+      "rho_tensor": 18.128440366972477,
+      "rho_g64": 5.143358216644954,
+      "equivalent_bits": 5.6821472659251135,
+      "tensor": {
+        "relative_mse": 0.18295513940921623,
+        "zero_fraction": 0.6072736467633929
+      },
+      "g64": {
+        "relative_mse": 0.016952133960033262,
+        "zero_fraction": 0.19182477678571427
+      }
+    },
+    {
+      "name": "model.layers.18.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        853
+      ],
+      "peak_value": -0.2490234375,
+      "rho_tensor": 21.58730158730159,
+      "rho_g64": 4.151072742788577,
+      "equivalent_bits": 6.225078461202388,
+      "tensor": {
+        "relative_mse": 0.25956225802748134,
+        "zero_fraction": 0.6818050462372449
+      },
+      "g64": {
+        "relative_mse": 0.012212087478977212,
+        "zero_fraction": 0.15432801538584184
+      }
+    },
+    {
+      "name": "model.layers.18.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        195,
+        322
+      ],
+      "peak_value": 0.38671875,
+      "rho_tensor": 33.702127659574465,
+      "rho_g64": 4.872403543292532,
+      "equivalent_bits": 6.6269818484660075,
+      "tensor": {
+        "relative_mse": 0.44217632360965214,
+        "zero_fraction": 0.8452098612882653
+      },
+      "g64": {
+        "relative_mse": 0.016086461662396693,
+        "zero_fraction": 0.18046850087691327
+      }
+    },
+    {
+      "name": "model.layers.18.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        30,
+        420
+      ],
+      "peak_value": 0.12060546875,
+      "rho_tensor": 8.032520325203253,
+      "rho_g64": 4.688501126646486,
+      "equivalent_bits": 4.699625923385132,
+      "tensor": {
+        "relative_mse": 0.04055907737392295,
+        "zero_fraction": 0.31815883091517855
+      },
+      "g64": {
+        "relative_mse": 0.013298874491694024,
+        "zero_fraction": 0.19024658203125
+      }
+    },
+    {
+      "name": "model.layers.19.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        624,
+        4041
+      ],
+      "peak_value": 0.31640625,
+      "rho_tensor": 27.0,
+      "rho_g64": 4.646115263923024,
+      "equivalent_bits": 6.381253803585454,
+      "tensor": {
+        "relative_mse": 0.41234924996250216,
+        "zero_fraction": 0.7802043714021382
+      },
+      "g64": {
+        "relative_mse": 0.013752781686967521,
+        "zero_fraction": 0.17184746534304512
+      }
+    },
+    {
+      "name": "model.layers.19.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        612,
+        190
+      ],
+      "peak_value": 0.58203125,
+      "rho_tensor": 45.19431279620853,
+      "rho_g64": 4.555303678095292,
+      "equivalent_bits": 7.13850239781636,
+      "tensor": {
+        "relative_mse": 0.7687338210547225,
+        "zero_fraction": 0.9481504053101504
+      },
+      "g64": {
+        "relative_mse": 0.013879114729117115,
+        "zero_fraction": 0.16715487143150845
+      }
+    },
+    {
+      "name": "model.layers.19.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4041,
+        624
+      ],
+      "peak_value": -0.423828125,
+      "rho_tensor": 33.38461538461539,
+      "rho_g64": 4.446379679322445,
+      "equivalent_bits": 6.743027059469662,
+      "tensor": {
+        "relative_mse": 0.622545636701773,
+        "zero_fraction": 0.8760635261248825
+      },
+      "g64": {
+        "relative_mse": 0.013227483287987141,
+        "zero_fraction": 0.16470015676398025
+      }
+    },
+    {
+      "name": "model.layers.19.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        52,
+        351
+      ],
+      "peak_value": -0.18359375,
+      "rho_tensor": 13.79816513761468,
+      "rho_g64": 4.562797505186707,
+      "equivalent_bits": 5.470433216920273,
+      "tensor": {
+        "relative_mse": 0.11831283214311732,
+        "zero_fraction": 0.49387904575892855
+      },
+      "g64": {
+        "relative_mse": 0.014508178275776974,
+        "zero_fraction": 0.16850934709821427
+      }
+    },
+    {
+      "name": "model.layers.19.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        459,
+        233
+      ],
+      "peak_value": 0.28125,
+      "rho_tensor": 27.105882352941176,
+      "rho_g64": 4.18040126806938,
+      "equivalent_bits": 6.535688101193324,
+      "tensor": {
+        "relative_mse": 0.36160273160884465,
+        "zero_fraction": 0.777702487244898
+      },
+      "g64": {
+        "relative_mse": 0.012297665360780873,
+        "zero_fraction": 0.15449741908482142
+      }
+    },
+    {
+      "name": "model.layers.19.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        101,
+        459
+      ],
+      "peak_value": 0.2294921875,
+      "rho_tensor": 19.086294416243653,
+      "rho_g64": 4.444841265610979,
+      "equivalent_bits": 5.9569037064730574,
+      "tensor": {
+        "relative_mse": 0.17808102597893677,
+        "zero_fraction": 0.6223941725127551
+      },
+      "g64": {
+        "relative_mse": 0.01320383443135439,
+        "zero_fraction": 0.16530562420280612
+      }
+    },
+    {
+      "name": "model.layers.19.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        9,
+        470
+      ],
+      "peak_value": 0.1416015625,
+      "rho_tensor": 9.872340425531915,
+      "rho_g64": 4.525225903477852,
+      "equivalent_bits": 5.024263505577778,
+      "tensor": {
+        "relative_mse": 0.065900552367981,
+        "zero_fraction": 0.3704746791294643
+      },
+      "g64": {
+        "relative_mse": 0.013207313838469,
+        "zero_fraction": 0.17255510602678573
+      }
+    },
+    {
+      "name": "model.layers.2.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        62,
+        813
+      ],
+      "peak_value": -0.44140625,
+      "rho_tensor": 40.62921348314607,
+      "rho_g64": 4.359752289911411,
+      "equivalent_bits": 7.049502148805695,
+      "tensor": {
+        "relative_mse": 0.7777892663723812,
+        "zero_fraction": 0.9348211073337641
+      },
+      "g64": {
+        "relative_mse": 0.012855259004446708,
+        "zero_fraction": 0.1609288265830592
+      }
+    },
+    {
+      "name": "model.layers.2.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        813,
+        53
+      ],
+      "peak_value": 0.453125,
+      "rho_tensor": 29.46031746031746,
+      "rho_g64": 4.245638893440185,
+      "equivalent_bits": 6.631474467162355,
+      "tensor": {
+        "relative_mse": 0.5453547157474493,
+        "zero_fraction": 0.8330371828007519
+      },
+      "g64": {
+        "relative_mse": 0.012427004983644272,
+        "zero_fraction": 0.15671212332589285
+      }
+    },
+    {
+      "name": "model.layers.2.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        813,
+        459
+      ],
+      "peak_value": 0.63671875,
+      "rho_tensor": 56.69565217391305,
+      "rho_g64": 4.271577829669222,
+      "equivalent_bits": 7.553197064509954,
+      "tensor": {
+        "relative_mse": 0.9363245914856924,
+        "zero_fraction": 0.9903197324365601
+      },
+      "g64": {
+        "relative_mse": 0.012654111294094631,
+        "zero_fraction": 0.15885087780486373
+      }
+    },
+    {
+      "name": "model.layers.2.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        93,
+        173
+      ],
+      "peak_value": -0.259765625,
+      "rho_tensor": 12.444444444444445,
+      "rho_g64": 4.5649524675751065,
+      "equivalent_bits": 5.327873355058889,
+      "tensor": {
+        "relative_mse": 0.0830926332410627,
+        "zero_fraction": 0.4574061802455357
+      },
+      "g64": {
+        "relative_mse": 0.013713340156240256,
+        "zero_fraction": 0.17031424386160715
+      }
+    },
+    {
+      "name": "model.layers.2.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        589
+      ],
+      "peak_value": 0.5390625,
+      "rho_tensor": 63.539568345323744,
+      "rho_g64": 4.15260623297504,
+      "equivalent_bits": 7.756328287344259,
+      "tensor": {
+        "relative_mse": 0.8209886819945101,
+        "zero_fraction": 0.9813855229591837
+      },
+      "g64": {
+        "relative_mse": 0.01236455292394846,
+        "zero_fraction": 0.15448620854591838
+      }
+    },
+    {
+      "name": "model.layers.2.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        624,
+        116
+      ],
+      "peak_value": 0.34765625,
+      "rho_tensor": 25.542600896860986,
+      "rho_g64": 4.68539902688282,
+      "equivalent_bits": 6.291335431718496,
+      "tensor": {
+        "relative_mse": 0.27089274028959914,
+        "zero_fraction": 0.7339203503667092
+      },
+      "g64": {
+        "relative_mse": 0.014632745535637324,
+        "zero_fraction": 0.1771252690529337
+      }
+    },
+    {
+      "name": "model.layers.2.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        85,
+        769
+      ],
+      "peak_value": 0.095703125,
+      "rho_tensor": 15.076923076923077,
+      "rho_g64": 6.0226164653839325,
+      "equivalent_bits": 5.211299582366188,
+      "tensor": {
+        "relative_mse": 0.1229548278676711,
+        "zero_fraction": 0.5319911411830357
+      },
+      "g64": {
+        "relative_mse": 0.019248612060057742,
+        "zero_fraction": 0.22585623604910715
+      }
+    },
+    {
+      "name": "model.layers.20.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3487
+      ],
+      "peak_value": 0.361328125,
+      "rho_tensor": 30.358974358974358,
+      "rho_g64": 4.584181015364048,
+      "equivalent_bits": 6.565531976981414,
+      "tensor": {
+        "relative_mse": 0.4937397389851843,
+        "zero_fraction": 0.8239654311560151
+      },
+      "g64": {
+        "relative_mse": 0.01342452939917937,
+        "zero_fraction": 0.16941707295582706
+      }
+    },
+    {
+      "name": "model.layers.20.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3570,
+        463
+      ],
+      "peak_value": 0.5390625,
+      "rho_tensor": 42.25837320574163,
+      "rho_g64": 4.5130752771634075,
+      "equivalent_bits": 7.056254009983795,
+      "tensor": {
+        "relative_mse": 0.7332305036909075,
+        "zero_fraction": 0.9349294103177866
+      },
+      "g64": {
+        "relative_mse": 0.013815745981504656,
+        "zero_fraction": 0.16682032534950658
+      }
+    },
+    {
+      "name": "model.layers.20.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1237,
+        712
+      ],
+      "peak_value": 0.423828125,
+      "rho_tensor": 32.75471698113208,
+      "rho_g64": 4.455005640008395,
+      "equivalent_bits": 6.7133213824638185,
+      "tensor": {
+        "relative_mse": 0.6016874214170385,
+        "zero_fraction": 0.8673194368979088
+      },
+      "g64": {
+        "relative_mse": 0.01322534259604493,
+        "zero_fraction": 0.16494865704299813
+      }
+    },
+    {
+      "name": "model.layers.20.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        90,
+        777
+      ],
+      "peak_value": -0.189453125,
+      "rho_tensor": 16.778378378378378,
+      "rho_g64": 4.956513705290002,
+      "equivalent_bits": 5.6261948740687435,
+      "tensor": {
+        "relative_mse": 0.13165850396847886,
+        "zero_fraction": 0.56964111328125
+      },
+      "g64": {
+        "relative_mse": 0.014925196214278827,
+        "zero_fraction": 0.19430106026785715
+      }
+    },
+    {
+      "name": "model.layers.20.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        886
+      ],
+      "peak_value": -0.3828125,
+      "rho_tensor": 32.0,
+      "rho_g64": 4.147901183930987,
+      "equivalent_bits": 6.781444046718244,
+      "tensor": {
+        "relative_mse": 0.4498684048984685,
+        "zero_fraction": 0.8294465979751275
+      },
+      "g64": {
+        "relative_mse": 0.012148194642206896,
+        "zero_fraction": 0.15538305165816327
+      }
+    },
+    {
+      "name": "model.layers.20.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        834,
+        526
+      ],
+      "peak_value": -0.220703125,
+      "rho_tensor": 20.90173410404624,
+      "rho_g64": 5.1709869095663334,
+      "equivalent_bits": 5.872573631746931,
+      "tensor": {
+        "relative_mse": 0.15615759771915028,
+        "zero_fraction": 0.6422368263711735
+      },
+      "g64": {
+        "relative_mse": 0.014381580250793329,
+        "zero_fraction": 0.20866549744897958
+      }
+    },
+    {
+      "name": "model.layers.20.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        110,
+        769
+      ],
+      "peak_value": 0.2314453125,
+      "rho_tensor": 18.679802955665025,
+      "rho_g64": 7.6589851770055954,
+      "equivalent_bits": 5.175730400025495,
+      "tensor": {
+        "relative_mse": 0.14271360248457976,
+        "zero_fraction": 0.6165248325892857
+      },
+      "g64": {
+        "relative_mse": 0.025731858740960373,
+        "zero_fraction": 0.29069301060267855
+      }
+    },
+    {
+      "name": "model.layers.21.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        62,
+        567
+      ],
+      "peak_value": 0.625,
+      "rho_tensor": 49.951219512195124,
+      "rho_g64": 4.234700101170783,
+      "equivalent_bits": 7.384910577803543,
+      "tensor": {
+        "relative_mse": 0.8880165545574582,
+        "zero_fraction": 0.9708460757606908
+      },
+      "g64": {
+        "relative_mse": 0.012542389068490926,
+        "zero_fraction": 0.15736905434974155
+      }
+    },
+    {
+      "name": "model.layers.21.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        567,
+        485
+      ],
+      "peak_value": 0.58203125,
+      "rho_tensor": 44.148148148148145,
+      "rho_g64": 4.227430365373417,
+      "equivalent_bits": 7.211456337804834,
+      "tensor": {
+        "relative_mse": 0.811905145676304,
+        "zero_fraction": 0.9550230556860902
+      },
+      "g64": {
+        "relative_mse": 0.012835428179346263,
+        "zero_fraction": 0.15635050149788535
+      }
+    },
+    {
+      "name": "model.layers.21.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        567,
+        127
+      ],
+      "peak_value": -0.7578125,
+      "rho_tensor": 56.43636363636364,
+      "rho_g64": 4.222880311299146,
+      "equivalent_bits": 7.563020339818909,
+      "tensor": {
+        "relative_mse": 0.9330556578887235,
+        "zero_fraction": 0.988861083984375
+      },
+      "g64": {
+        "relative_mse": 0.012422612656040097,
+        "zero_fraction": 0.15688054364426693
+      }
+    },
+    {
+      "name": "model.layers.21.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        90,
+        276
+      ],
+      "peak_value": 0.185546875,
+      "rho_tensor": 18.20359281437126,
+      "rho_g64": 5.336731262108196,
+      "equivalent_bits": 5.636740800057655,
+      "tensor": {
+        "relative_mse": 0.15220185893087068,
+        "zero_fraction": 0.6026436941964286
+      },
+      "g64": {
+        "relative_mse": 0.016561823231354682,
+        "zero_fraction": 0.21039690290178573
+      }
+    },
+    {
+      "name": "model.layers.21.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        612
+      ],
+      "peak_value": -0.3359375,
+      "rho_tensor": 26.33492822966507,
+      "rho_g64": 4.053118342132995,
+      "equivalent_bits": 6.538604598947561,
+      "tensor": {
+        "relative_mse": 0.3485055485919711,
+        "zero_fraction": 0.7561558314732143
+      },
+      "g64": {
+        "relative_mse": 0.01165316586855752,
+        "zero_fraction": 0.15196259167729592
+      }
+    },
+    {
+      "name": "model.layers.21.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        611,
+        800
+      ],
+      "peak_value": -0.2294921875,
+      "rho_tensor": 24.258064516129032,
+      "rho_g64": 5.3546407434679395,
+      "equivalent_bits": 6.031748757653742,
+      "tensor": {
+        "relative_mse": 0.16353565030365635,
+        "zero_fraction": 0.6843685227997449
+      },
+      "g64": {
+        "relative_mse": 0.01483091280716559,
+        "zero_fraction": 0.22204963528380103
+      }
+    },
+    {
+      "name": "model.layers.21.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        2,
+        463
+      ],
+      "peak_value": -0.298828125,
+      "rho_tensor": 18.0,
+      "rho_g64": 6.356708175666074,
+      "equivalent_bits": 5.380007647349579,
+      "tensor": {
+        "relative_mse": 0.1624237667658426,
+        "zero_fraction": 0.6012660435267857
+      },
+      "g64": {
+        "relative_mse": 0.02092158814243773,
+        "zero_fraction": 0.24822126116071427
+      }
+    },
+    {
+      "name": "model.layers.22.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3286
+      ],
+      "peak_value": 0.333984375,
+      "rho_tensor": 25.690140845070424,
+      "rho_g64": 4.23762118892586,
+      "equivalent_bits": 6.440845158324681,
+      "tensor": {
+        "relative_mse": 0.44170070785151977,
+        "zero_fraction": 0.7756166386425047
+      },
+      "g64": {
+        "relative_mse": 0.012734674483424477,
+        "zero_fraction": 0.15700743252173402
+      }
+    },
+    {
+      "name": "model.layers.22.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4226,
+        463
+      ],
+      "peak_value": -0.76171875,
+      "rho_tensor": 59.14691943127962,
+      "rho_g64": 4.227715041863064,
+      "equivalent_bits": 7.628364808218209,
+      "tensor": {
+        "relative_mse": 0.9380365250289221,
+        "zero_fraction": 0.9900776569108317
+      },
+      "g64": {
+        "relative_mse": 0.012985697573953736,
+        "zero_fraction": 0.15649184607025377
+      }
+    },
+    {
+      "name": "model.layers.22.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2693,
+        800
+      ],
+      "peak_value": -0.37109375,
+      "rho_tensor": 27.26457399103139,
+      "rho_g64": 4.259782486940515,
+      "equivalent_bits": 6.517377459596322,
+      "tensor": {
+        "relative_mse": 0.4928662498378584,
+        "zero_fraction": 0.803154278518562
+      },
+      "g64": {
+        "relative_mse": 0.012683949286164493,
+        "zero_fraction": 0.1579475116012688
+      }
+    },
+    {
+      "name": "model.layers.22.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        87,
+        212
+      ],
+      "peak_value": 0.1640625,
+      "rho_tensor": 16.59259259259259,
+      "rho_g64": 5.038092713444143,
+      "equivalent_bits": 5.588204426928475,
+      "tensor": {
+        "relative_mse": 0.12881158162736606,
+        "zero_fraction": 0.5665544782366071
+      },
+      "g64": {
+        "relative_mse": 0.01605954080551796,
+        "zero_fraction": 0.19672502790178573
+      }
+    },
+    {
+      "name": "model.layers.22.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        629,
+        520
+      ],
+      "peak_value": -0.28515625,
+      "rho_tensor": 20.857142857142858,
+      "rho_g64": 4.0304081457362475,
+      "equivalent_bits": 6.2181851824207754,
+      "tensor": {
+        "relative_mse": 0.28897874446843114,
+        "zero_fraction": 0.6776247608418368
+      },
+      "g64": {
+        "relative_mse": 0.011711313861298816,
+        "zero_fraction": 0.14865174585459184
+      }
+    },
+    {
+      "name": "model.layers.22.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        520,
+        459
+      ],
+      "peak_value": 0.2578125,
+      "rho_tensor": 25.44578313253012,
+      "rho_g64": 4.9989407810994075,
+      "equivalent_bits": 6.195018573095925,
+      "tensor": {
+        "relative_mse": 0.21227616015610665,
+        "zero_fraction": 0.7166685766103317
+      },
+      "g64": {
+        "relative_mse": 0.01434570343813331,
+        "zero_fraction": 0.2038150709502551
+      }
+    },
+    {
+      "name": "model.layers.22.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        2,
+        541
+      ],
+      "peak_value": -0.2119140625,
+      "rho_tensor": 14.113821138211382,
+      "rho_g64": 6.582006381885601,
+      "equivalent_bits": 5.000912795740407,
+      "tensor": {
+        "relative_mse": 0.09786156746177921,
+        "zero_fraction": 0.5036882672991071
+      },
+      "g64": {
+        "relative_mse": 0.02139643865008779,
+        "zero_fraction": 0.25278145926339285
+      }
+    },
+    {
+      "name": "model.layers.23.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        4391
+      ],
+      "peak_value": -0.52734375,
+      "rho_tensor": 46.7027027027027,
+      "rho_g64": 4.462438620663487,
+      "equivalent_bits": 7.214516307690879,
+      "tensor": {
+        "relative_mse": 0.8385056816408173,
+        "zero_fraction": 0.9612041272615132
+      },
+      "g64": {
+        "relative_mse": 0.013547490969948641,
+        "zero_fraction": 0.16788155691964285
+      }
+    },
+    {
+      "name": "model.layers.23.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2264,
+        179
+      ],
+      "peak_value": -0.357421875,
+      "rho_tensor": 27.11111111111111,
+      "rho_g64": 4.1779217060435645,
+      "equivalent_bits": 6.536797903916158,
+      "tensor": {
+        "relative_mse": 0.467338763898205,
+        "zero_fraction": 0.7985463536771616
+      },
+      "g64": {
+        "relative_mse": 0.012461639744480014,
+        "zero_fraction": 0.1547507379288064
+      }
+    },
+    {
+      "name": "model.layers.23.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2641,
+        800
+      ],
+      "peak_value": 0.296875,
+      "rho_tensor": 22.31192660550459,
+      "rho_g64": 4.176075682772517,
+      "equivalent_bits": 6.2630187131295605,
+      "tensor": {
+        "relative_mse": 0.3482057675061413,
+        "zero_fraction": 0.7115588654252819
+      },
+      "g64": {
+        "relative_mse": 0.01229776515060121,
+        "zero_fraction": 0.15541156969572367
+      }
+    },
+    {
+      "name": "model.layers.23.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        121,
+        276
+      ],
+      "peak_value": -0.20703125,
+      "rho_tensor": 21.333333333333332,
+      "rho_g64": 4.781867732521357,
+      "equivalent_bits": 6.010291132706896,
+      "tensor": {
+        "relative_mse": 0.18384805757858683,
+        "zero_fraction": 0.6578456333705357
+      },
+      "g64": {
+        "relative_mse": 0.015134633363286843,
+        "zero_fraction": 0.18476213727678573
+      }
+    },
+    {
+      "name": "model.layers.23.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        648,
+        96
+      ],
+      "peak_value": -0.921875,
+      "rho_tensor": 86.80459770114942,
+      "rho_g64": 4.312546142952411,
+      "equivalent_bits": 8.148717653214335,
+      "tensor": {
+        "relative_mse": 0.8222577654696213,
+        "zero_fraction": 0.9918275171396683
+      },
+      "g64": {
+        "relative_mse": 0.013519881820322212,
+        "zero_fraction": 0.1615264269770408
+      }
+    },
+    {
+      "name": "model.layers.23.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        64,
+        800
+      ],
+      "peak_value": -0.2421875,
+      "rho_tensor": 24.048484848484847,
+      "rho_g64": 4.821102875044866,
+      "equivalent_bits": 6.166602819683911,
+      "tensor": {
+        "relative_mse": 0.17705850399226844,
+        "zero_fraction": 0.6958917111766582
+      },
+      "g64": {
+        "relative_mse": 0.013516012026351795,
+        "zero_fraction": 0.19649334343112246
+      }
+    },
+    {
+      "name": "model.layers.23.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        67,
+        872
+      ],
+      "peak_value": -0.244140625,
+      "rho_tensor": 16.129032258064516,
+      "rho_g64": 5.176977326429458,
+      "equivalent_bits": 5.511513298498537,
+      "tensor": {
+        "relative_mse": 0.15258367913070864,
+        "zero_fraction": 0.55780029296875
+      },
+      "g64": {
+        "relative_mse": 0.016811987221017063,
+        "zero_fraction": 0.20148577008928573
+      }
+    },
+    {
+      "name": "model.layers.3.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        62,
+        2247
+      ],
+      "peak_value": -0.51171875,
+      "rho_tensor": 46.32044198895028,
+      "rho_g64": 4.382973091909539,
+      "equivalent_bits": 7.228393289056363,
+      "tensor": {
+        "relative_mse": 0.8521166886081275,
+        "zero_fraction": 0.9602110439673402
+      },
+      "g64": {
+        "relative_mse": 0.012935573527783188,
+        "zero_fraction": 0.16237990300458177
+      }
+    },
+    {
+      "name": "model.layers.3.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4572,
+        56
+      ],
+      "peak_value": -0.3125,
+      "rho_tensor": 21.333333333333332,
+      "rho_g64": 4.218624515222635,
+      "equivalent_bits": 6.185810413029034,
+      "tensor": {
+        "relative_mse": 0.3162285152269413,
+        "zero_fraction": 0.689989591899671
+      },
+      "g64": {
+        "relative_mse": 0.012457754812379002,
+        "zero_fraction": 0.15607905567140506
+      }
+    },
+    {
+      "name": "model.layers.3.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3697,
+        694
+      ],
+      "peak_value": 0.322265625,
+      "rho_tensor": 28.387096774193548,
+      "rho_g64": 4.261608616203603,
+      "equivalent_bits": 6.573733733394305,
+      "tensor": {
+        "relative_mse": 0.5221526887889132,
+        "zero_fraction": 0.8178047811178336
+      },
+      "g64": {
+        "relative_mse": 0.012603925438309259,
+        "zero_fraction": 0.15926389765918703
+      }
+    },
+    {
+      "name": "model.layers.3.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        71,
+        67
+      ],
+      "peak_value": 0.193359375,
+      "rho_tensor": 12.0,
+      "rho_g64": 4.505818480339479,
+      "equivalent_bits": 5.295911202840851,
+      "tensor": {
+        "relative_mse": 0.0705892621903816,
+        "zero_fraction": 0.44253976004464285
+      },
+      "g64": {
+        "relative_mse": 0.014093527114807245,
+        "zero_fraction": 0.17105538504464285
+      }
+    },
+    {
+      "name": "model.layers.3.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        56,
+        416
+      ],
+      "peak_value": -0.302734375,
+      "rho_tensor": 33.97260273972603,
+      "rho_g64": 4.272038550933507,
+      "equivalent_bits": 6.824416952414074,
+      "tensor": {
+        "relative_mse": 0.4580091053264297,
+        "zero_fraction": 0.8476039341517857
+      },
+      "g64": {
+        "relative_mse": 0.012729201394491728,
+        "zero_fraction": 0.15840242346938777
+      }
+    },
+    {
+      "name": "model.layers.3.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        346,
+        674
+      ],
+      "peak_value": 0.2578125,
+      "rho_tensor": 22.956521739130434,
+      "rho_g64": 4.676317791994156,
+      "equivalent_bits": 6.1441979371898325,
+      "tensor": {
+        "relative_mse": 0.18288291705071497,
+        "zero_fraction": 0.6712982800542092
+      },
+      "g64": {
+        "relative_mse": 0.01442364501916399,
+        "zero_fraction": 0.17974853515625
+      }
+    },
+    {
+      "name": "model.layers.3.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        70,
+        880
+      ],
+      "peak_value": 0.08642578125,
+      "rho_tensor": 8.74074074074074,
+      "rho_g64": 4.69022676481937,
+      "equivalent_bits": 4.812010497136953,
+      "tensor": {
+        "relative_mse": 0.048263679165567626,
+        "zero_fraction": 0.33990478515625
+      },
+      "g64": {
+        "relative_mse": 0.013555871266558068,
+        "zero_fraction": 0.18959263392857142
+      }
+    },
+    {
+      "name": "model.layers.4.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        624,
+        167
+      ],
+      "peak_value": 0.470703125,
+      "rho_tensor": 43.08379888268156,
+      "rho_g64": 4.721147372466715,
+      "equivalent_bits": 7.019700492158021,
+      "tensor": {
+        "relative_mse": 0.7744655411463741,
+        "zero_fraction": 0.9402188179188204
+      },
+      "g64": {
+        "relative_mse": 0.014118105517269258,
+        "zero_fraction": 0.17400985373590225
+      }
+    },
+    {
+      "name": "model.layers.4.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4040,
+        494
+      ],
+      "peak_value": 0.400390625,
+      "rho_tensor": 28.52173913043478,
+      "rho_g64": 4.356500406954554,
+      "equivalent_bits": 6.549317007835155,
+      "tensor": {
+        "relative_mse": 0.4734938105890698,
+        "zero_fraction": 0.8119203954710996
+      },
+      "g64": {
+        "relative_mse": 0.01285874424019844,
+        "zero_fraction": 0.16110573675399437
+      }
+    },
+    {
+      "name": "model.layers.4.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2614,
+        285
+      ],
+      "peak_value": 0.53125,
+      "rho_tensor": 46.05291005291005,
+      "rho_g64": 4.43142060044872,
+      "equivalent_bits": 7.204502815506298,
+      "tensor": {
+        "relative_mse": 0.8575111011992246,
+        "zero_fraction": 0.9629316975299577
+      },
+      "g64": {
+        "relative_mse": 0.013254941894898006,
+        "zero_fraction": 0.16423918071546054
+      }
+    },
+    {
+      "name": "model.layers.4.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        58,
+        801
+      ],
+      "peak_value": -0.181640625,
+      "rho_tensor": 11.716535433070867,
+      "rho_g64": 4.395182094573275,
+      "equivalent_bits": 5.297218967261972,
+      "tensor": {
+        "relative_mse": 0.07650753130092386,
+        "zero_fraction": 0.43229457310267855
+      },
+      "g64": {
+        "relative_mse": 0.01321594153262346,
+        "zero_fraction": 0.16341727120535715
+      }
+    },
+    {
+      "name": "model.layers.4.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        639
+      ],
+      "peak_value": 0.3203125,
+      "rho_tensor": 32.39506172839506,
+      "rho_g64": 4.151097481014552,
+      "equivalent_bits": 6.797734826861692,
+      "tensor": {
+        "relative_mse": 0.441316246938559,
+        "zero_fraction": 0.8324996014030612
+      },
+      "g64": {
+        "relative_mse": 0.012574309229075573,
+        "zero_fraction": 0.15371268136160715
+      }
+    },
+    {
+      "name": "model.layers.4.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        603,
+        42
+      ],
+      "peak_value": 0.212890625,
+      "rho_tensor": 16.452830188679247,
+      "rho_g64": 4.355199634182519,
+      "equivalent_bits": 5.778429876914456,
+      "tensor": {
+        "relative_mse": 0.14005201825471508,
+        "zero_fraction": 0.5657224071269132
+      },
+      "g64": {
+        "relative_mse": 0.012993150221782475,
+        "zero_fraction": 0.16209816446109693
+      }
+    },
+    {
+      "name": "model.layers.4.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        91,
+        891
+      ],
+      "peak_value": 0.1103515625,
+      "rho_tensor": 9.934065934065934,
+      "rho_g64": 4.6876597178340536,
+      "equivalent_bits": 4.98498722974176,
+      "tensor": {
+        "relative_mse": 0.06351181640850828,
+        "zero_fraction": 0.37322998046875
+      },
+      "g64": {
+        "relative_mse": 0.013935378160878495,
+        "zero_fraction": 0.17856270926339285
+      }
+    },
+    {
+      "name": "model.layers.5.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        624,
+        2325
+      ],
+      "peak_value": 0.55078125,
+      "rho_tensor": 53.082352941176474,
+      "rho_g64": 4.427123904807991,
+      "equivalent_bits": 7.408232891870263,
+      "tensor": {
+        "relative_mse": 0.8968236799134268,
+        "zero_fraction": 0.9762710915472275
+      },
+      "g64": {
+        "relative_mse": 0.013063719577564565,
+        "zero_fraction": 0.16350652938498592
+      }
+    },
+    {
+      "name": "model.layers.5.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1713,
+        547
+      ],
+      "peak_value": 0.30078125,
+      "rho_tensor": 19.870967741935484,
+      "rho_g64": 4.196250092984685,
+      "equivalent_bits": 6.093723904693458,
+      "tensor": {
+        "relative_mse": 0.2527712320035507,
+        "zero_fraction": 0.6545967733053336
+      },
+      "g64": {
+        "relative_mse": 0.012344662142946286,
+        "zero_fraction": 0.15526838947955826
+      }
+    },
+    {
+      "name": "model.layers.5.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        2325,
+        624
+      ],
+      "peak_value": 0.78515625,
+      "rho_tensor": 70.68131868131869,
+      "rho_g64": 4.260740318705362,
+      "equivalent_bits": 7.871878528719052,
+      "tensor": {
+        "relative_mse": 0.9862134100645862,
+        "zero_fraction": 0.9977947034333882
+      },
+      "g64": {
+        "relative_mse": 0.012611658247145406,
+        "zero_fraction": 0.15904201421522557
+      }
+    },
+    {
+      "name": "model.layers.5.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        25,
+        830
+      ],
+      "peak_value": -0.2099609375,
+      "rho_tensor": 14.891774891774892,
+      "rho_g64": 4.455892310974679,
+      "equivalent_bits": 5.6084714204572474,
+      "tensor": {
+        "relative_mse": 0.11273422026353011,
+        "zero_fraction": 0.5228794642857143
+      },
+      "g64": {
+        "relative_mse": 0.013754934066033571,
+        "zero_fraction": 0.16698346819196427
+      }
+    },
+    {
+      "name": "model.layers.5.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        182
+      ],
+      "peak_value": -0.30078125,
+      "rho_tensor": 28.988235294117647,
+      "rho_g64": 4.069103160379591,
+      "equivalent_bits": 6.6686837534010115,
+      "tensor": {
+        "relative_mse": 0.40354947429326665,
+        "zero_fraction": 0.793937838807398
+      },
+      "g64": {
+        "relative_mse": 0.01195738351038157,
+        "zero_fraction": 0.15001320352359693
+      }
+    },
+    {
+      "name": "model.layers.5.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        540,
+        694
+      ],
+      "peak_value": 0.25390625,
+      "rho_tensor": 21.01010101010101,
+      "rho_g64": 4.358359620633096,
+      "equivalent_bits": 6.118713103636865,
+      "tensor": {
+        "relative_mse": 0.20880304347786424,
+        "zero_fraction": 0.6630797094228317
+      },
+      "g64": {
+        "relative_mse": 0.01322194845580738,
+        "zero_fraction": 0.1613582688934949
+      }
+    },
+    {
+      "name": "model.layers.5.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        127,
+        316
+      ],
+      "peak_value": 0.09423828125,
+      "rho_tensor": 8.16931216931217,
+      "rho_g64": 4.673347231157442,
+      "equivalent_bits": 4.726444467137682,
+      "tensor": {
+        "relative_mse": 0.04348845433289731,
+        "zero_fraction": 0.318603515625
+      },
+      "g64": {
+        "relative_mse": 0.01358874379355619,
+        "zero_fraction": 0.18407331194196427
+      }
+    },
+    {
+      "name": "model.layers.6.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3856
+      ],
+      "peak_value": 0.423828125,
+      "rho_tensor": 37.73913043478261,
+      "rho_g64": 4.489656908307718,
+      "equivalent_bits": 6.903051697911687,
+      "tensor": {
+        "relative_mse": 0.6916367256786107,
+        "zero_fraction": 0.9076735417645677
+      },
+      "g64": {
+        "relative_mse": 0.013336472702902964,
+        "zero_fraction": 0.16596812771675282
+      }
+    },
+    {
+      "name": "model.layers.6.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        4111,
+        459
+      ],
+      "peak_value": 0.39453125,
+      "rho_tensor": 28.22707423580786,
+      "rho_g64": 4.353980238220823,
+      "equivalent_bits": 6.535473039966795,
+      "tensor": {
+        "relative_mse": 0.4896120758849959,
+        "zero_fraction": 0.8113038486107848
+      },
+      "g64": {
+        "relative_mse": 0.01292190421454243,
+        "zero_fraction": 0.16005919033423402
+      }
+    },
+    {
+      "name": "model.layers.6.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3322,
+        285
+      ],
+      "peak_value": -0.376953125,
+      "rho_tensor": 31.671794871794873,
+      "rho_g64": 4.350499634780161,
+      "equivalent_bits": 6.699336563331104,
+      "tensor": {
+        "relative_mse": 0.5988565512671845,
+        "zero_fraction": 0.859739375293703
+      },
+      "g64": {
+        "relative_mse": 0.012854341267450277,
+        "zero_fraction": 0.16201736335467576
+      }
+    },
+    {
+      "name": "model.layers.6.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        46,
+        480
+      ],
+      "peak_value": 0.1923828125,
+      "rho_tensor": 12.217054263565892,
+      "rho_g64": 4.6271154331400215,
+      "equivalent_bits": 5.284086408015637,
+      "tensor": {
+        "relative_mse": 0.07783908552560685,
+        "zero_fraction": 0.44906180245535715
+      },
+      "g64": {
+        "relative_mse": 0.0142403443389534,
+        "zero_fraction": 0.17464773995535715
+      }
+    },
+    {
+      "name": "model.layers.6.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        614
+      ],
+      "peak_value": -0.427734375,
+      "rho_tensor": 44.63694267515923,
+      "rho_g64": 4.1705862708569414,
+      "equivalent_bits": 7.2464002288745615,
+      "tensor": {
+        "relative_mse": 0.6310356801410213,
+        "zero_fraction": 0.9226958605707908
+      },
+      "g64": {
+        "relative_mse": 0.012380776044808929,
+        "zero_fraction": 0.15434669961734693
+      }
+    },
+    {
+      "name": "model.layers.6.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        857,
+        694
+      ],
+      "peak_value": 0.3828125,
+      "rho_tensor": 31.67676767676768,
+      "rho_g64": 4.470398543435023,
+      "equivalent_bits": 6.661101233768916,
+      "tensor": {
+        "relative_mse": 0.37415823926131414,
+        "zero_fraction": 0.8124240174585459
+      },
+      "g64": {
+        "relative_mse": 0.01346246629346682,
+        "zero_fraction": 0.16673932756696427
+      }
+    },
+    {
+      "name": "model.layers.6.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        90,
+        584
+      ],
+      "peak_value": 0.0869140625,
+      "rho_tensor": 8.736196319018404,
+      "rho_g64": 4.431123385402446,
+      "equivalent_bits": 4.887610436900415,
+      "tensor": {
+        "relative_mse": 0.049739886752231725,
+        "zero_fraction": 0.3309413364955357
+      },
+      "g64": {
+        "relative_mse": 0.013102375801949763,
+        "zero_fraction": 0.16847446986607142
+      }
+    },
+    {
+      "name": "model.layers.7.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        1946
+      ],
+      "peak_value": -0.416015625,
+      "rho_tensor": 37.45054945054945,
+      "rho_g64": 4.86231926723155,
+      "equivalent_bits": 6.7791386504936435,
+      "tensor": {
+        "relative_mse": 0.6499433955837196,
+        "zero_fraction": 0.9015977902519972
+      },
+      "g64": {
+        "relative_mse": 0.015199009339693108,
+        "zero_fraction": 0.17922354103031016
+      }
+    },
+    {
+      "name": "model.layers.7.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3299,
+        541
+      ],
+      "peak_value": -0.328125,
+      "rho_tensor": 24.660550458715598,
+      "rho_g64": 4.353846081650058,
+      "equivalent_bits": 6.345133363711876,
+      "tensor": {
+        "relative_mse": 0.38043461793826644,
+        "zero_fraction": 0.7549007100270206
+      },
+      "g64": {
+        "relative_mse": 0.01317565676920926,
+        "zero_fraction": 0.16037308542351975
+      }
+    },
+    {
+      "name": "model.layers.7.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3006,
+        502
+      ],
+      "peak_value": 0.578125,
+      "rho_tensor": 48.08121827411168,
+      "rho_g64": 4.352598807885513,
+      "equivalent_bits": 7.291417146460484,
+      "tensor": {
+        "relative_mse": 0.8650187650601538,
+        "zero_fraction": 0.9687057150933975
+      },
+      "g64": {
+        "relative_mse": 0.013150903752137271,
+        "zero_fraction": 0.16220345174459586
+      }
+    },
+    {
+      "name": "model.layers.7.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        85,
+        205
+      ],
+      "peak_value": 0.2470703125,
+      "rho_tensor": 15.8125,
+      "rho_g64": 4.980450754428496,
+      "equivalent_bits": 5.537569049075084,
+      "tensor": {
+        "relative_mse": 0.12961097801243146,
+        "zero_fraction": 0.5476335797991071
+      },
+      "g64": {
+        "relative_mse": 0.01592665537324129,
+        "zero_fraction": 0.18867710658482142
+      }
+    },
+    {
+      "name": "model.layers.7.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        291
+      ],
+      "peak_value": -0.4765625,
+      "rho_tensor": 47.32121212121212,
+      "rho_g64": 4.1445139259986,
+      "equivalent_bits": 7.338505852691463,
+      "tensor": {
+        "relative_mse": 0.7173334934421156,
+        "zero_fraction": 0.9358246472417092
+      },
+      "g64": {
+        "relative_mse": 0.012131437591210764,
+        "zero_fraction": 0.15391696229272958
+      }
+    },
+    {
+      "name": "model.layers.7.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        538,
+        781
+      ],
+      "peak_value": 0.255859375,
+      "rho_tensor": 19.961904761904762,
+      "rho_g64": 4.530647803778296,
+      "equivalent_bits": 5.9928499868442415,
+      "tensor": {
+        "relative_mse": 0.19955560334097905,
+        "zero_fraction": 0.6406710877710459
+      },
+      "g64": {
+        "relative_mse": 0.01408167923264284,
+        "zero_fraction": 0.17149882413903061
+      }
+    },
+    {
+      "name": "model.layers.7.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        99,
+        406
+      ],
+      "peak_value": -0.10302734375,
+      "rho_tensor": 8.931216931216932,
+      "rho_g64": 4.5775911038054415,
+      "equivalent_bits": 4.873568614146301,
+      "tensor": {
+        "relative_mse": 0.052586063971321255,
+        "zero_fraction": 0.34358433314732145
+      },
+      "g64": {
+        "relative_mse": 0.01316226051061809,
+        "zero_fraction": 0.17959158761160715
+      }
+    },
+    {
+      "name": "model.layers.8.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        722
+      ],
+      "peak_value": -0.34375,
+      "rho_tensor": 31.640449438202246,
+      "rho_g64": 4.606172218012611,
+      "equivalent_bits": 6.6171806701637825,
+      "tensor": {
+        "relative_mse": 0.506155900576217,
+        "zero_fraction": 0.8355843680245536
+      },
+      "g64": {
+        "relative_mse": 0.013498276724504642,
+        "zero_fraction": 0.16890079813792294
+      }
+    },
+    {
+      "name": "model.layers.8.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        3727,
+        843
+      ],
+      "peak_value": 0.322265625,
+      "rho_tensor": 24.444444444444443,
+      "rho_g64": 4.514654979403218,
+      "equivalent_bits": 6.281744970491202,
+      "tensor": {
+        "relative_mse": 0.34511821175834606,
+        "zero_fraction": 0.7394751068344689
+      },
+      "g64": {
+        "relative_mse": 0.012963004227962592,
+        "zero_fraction": 0.16764544723625469
+      }
+    },
+    {
+      "name": "model.layers.8.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        772,
+        624
+      ],
+      "peak_value": 0.384765625,
+      "rho_tensor": 32.49484536082474,
+      "rho_g64": 4.559696273837713,
+      "equivalent_bits": 6.669190102220203,
+      "tensor": {
+        "relative_mse": 0.5831489825671112,
+        "zero_fraction": 0.860793493744126
+      },
+      "g64": {
+        "relative_mse": 0.013291801187400757,
+        "zero_fraction": 0.17060679959175282
+      }
+    },
+    {
+      "name": "model.layers.8.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        31,
+        194
+      ],
+      "peak_value": -0.2275390625,
+      "rho_tensor": 12.344370860927153,
+      "rho_g64": 4.427556072079506,
+      "equivalent_bits": 5.358715874914052,
+      "tensor": {
+        "relative_mse": 0.08368668001381153,
+        "zero_fraction": 0.45302036830357145
+      },
+      "g64": {
+        "relative_mse": 0.013143241929853465,
+        "zero_fraction": 0.16910226004464285
+      }
+    },
+    {
+      "name": "model.layers.8.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        718,
+        460
+      ],
+      "peak_value": 0.333984375,
+      "rho_tensor": 36.972972972972975,
+      "rho_g64": 4.172703678586337,
+      "equivalent_bits": 6.977846082318605,
+      "tensor": {
+        "relative_mse": 0.4692602336477769,
+        "zero_fraction": 0.8588119818239796
+      },
+      "g64": {
+        "relative_mse": 0.012338324252091235,
+        "zero_fraction": 0.15436662946428573
+      }
+    },
+    {
+      "name": "model.layers.8.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        223,
+        5
+      ],
+      "peak_value": -1.6875,
+      "rho_tensor": 119.68831168831169,
+      "rho_g64": 4.371797554845796,
+      "equivalent_bits": 8.589775304198838,
+      "tensor": {
+        "relative_mse": 0.970684729212762,
+        "zero_fraction": 0.9989424724968112
+      },
+      "g64": {
+        "relative_mse": 0.013763840515509614,
+        "zero_fraction": 0.16591348453443877
+      }
+    },
+    {
+      "name": "model.layers.8.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        106,
+        784
+      ],
+      "peak_value": -0.146484375,
+      "rho_tensor": 15.286624203821656,
+      "rho_g64": 5.456387097736102,
+      "equivalent_bits": 5.365357504954888,
+      "tensor": {
+        "relative_mse": 0.13456749648018504,
+        "zero_fraction": 0.5352783203125
+      },
+      "g64": {
+        "relative_mse": 0.017342096785798983,
+        "zero_fraction": 0.20459856305803573
+      }
+    },
+    {
+      "name": "model.layers.9.mlp.down_proj.weight",
+      "shape": [
+        896,
+        4864
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        490,
+        3836
+      ],
+      "peak_value": 0.59375,
+      "rho_tensor": 55.58857142857143,
+      "rho_g64": 4.737846447773784,
+      "equivalent_bits": 7.377299765187305,
+      "tensor": {
+        "relative_mse": 0.8576404529015961,
+        "zero_fraction": 0.973821424900141
+      },
+      "g64": {
+        "relative_mse": 0.014887304686180563,
+        "zero_fraction": 0.17562522027725563
+      }
+    },
+    {
+      "name": "model.layers.9.mlp.gate_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        766,
+        354
+      ],
+      "peak_value": -0.447265625,
+      "rho_tensor": 35.23076923076923,
+      "rho_g64": 4.334948176725061,
+      "equivalent_bits": 6.855243302596874,
+      "tensor": {
+        "relative_mse": 0.6176847352702484,
+        "zero_fraction": 0.8888331821986607
+      },
+      "g64": {
+        "relative_mse": 0.013026977314166382,
+        "zero_fraction": 0.16007548167293234
+      }
+    },
+    {
+      "name": "model.layers.9.mlp.up_proj.weight",
+      "shape": [
+        4864,
+        896
+      ],
+      "weights": 4358144,
+      "peak_index": [
+        1208,
+        624
+      ],
+      "peak_value": -0.421875,
+      "rho_tensor": 35.628865979381445,
+      "rho_g64": 4.422953397710599,
+      "equivalent_bits": 6.8426804066809055,
+      "tensor": {
+        "relative_mse": 0.6614129508334794,
+        "zero_fraction": 0.8972633763363487
+      },
+      "g64": {
+        "relative_mse": 0.013483521467796513,
+        "zero_fraction": 0.16465243002525845
+      }
+    },
+    {
+      "name": "model.layers.9.self_attn.k_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        86,
+        303
+      ],
+      "peak_value": 0.259765625,
+      "rho_tensor": 20.363636363636363,
+      "rho_g64": 5.397537776954112,
+      "equivalent_bits": 5.776596115590223,
+      "tensor": {
+        "relative_mse": 0.1778455113100607,
+        "zero_fraction": 0.6484200613839286
+      },
+      "g64": {
+        "relative_mse": 0.016953448811530072,
+        "zero_fraction": 0.20819091796875
+      }
+    },
+    {
+      "name": "model.layers.9.self_attn.o_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        490,
+        89
+      ],
+      "peak_value": 0.4609375,
+      "rho_tensor": 50.68456375838926,
+      "rho_g64": 4.240598736930046,
+      "equivalent_bits": 7.403702839420593,
+      "tensor": {
+        "relative_mse": 0.7137139314220584,
+        "zero_fraction": 0.9392276686065051
+      },
+      "g64": {
+        "relative_mse": 0.012572488604644636,
+        "zero_fraction": 0.15790044044961735
+      }
+    },
+    {
+      "name": "model.layers.9.self_attn.q_proj.weight",
+      "shape": [
+        896,
+        896
+      ],
+      "weights": 802816,
+      "peak_index": [
+        479,
+        848
+      ],
+      "peak_value": -0.232421875,
+      "rho_tensor": 21.155555555555555,
+      "rho_g64": 4.949925559278214,
+      "equivalent_bits": 5.950346963415026,
+      "tensor": {
+        "relative_mse": 0.157284617865089,
+        "zero_fraction": 0.6469440070950255
+      },
+      "g64": {
+        "relative_mse": 0.013840228176406372,
+        "zero_fraction": 0.19522655253507654
+      }
+    },
+    {
+      "name": "model.layers.9.self_attn.v_proj.weight",
+      "shape": [
+        128,
+        896
+      ],
+      "weights": 114688,
+      "peak_index": [
+        47,
+        857
+      ],
+      "peak_value": 0.109375,
+      "rho_tensor": 10.298850574712644,
+      "rho_g64": 4.782786867965013,
+      "equivalent_bits": 5.006586234648085,
+      "tensor": {
+        "relative_mse": 0.06242418914463471,
+        "zero_fraction": 0.3942173549107143
+      },
+      "g64": {
+        "relative_mse": 0.01326941933817779,
+        "zero_fraction": 0.19891357421875
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four-bit comparison | Qwen2.5-0.5B-Instruct</title>
+<style>
+body{color:#15323a;background:#f5f7f4;font:16px/1.55 system-ui;margin:4vw auto;
+max-width:1100px;padding:0 4vw}h1{font-size:clamp(24px,4vw,42px);line-height:1.2;
+overflow-wrap:anywhere;letter-spacing:-.04em}b{color:#11675e}p{max-width:82ch}
+article{overflow:auto}table{width:100%;border-collapse:collapse;background:white;
+font:14px monospace;white-space:nowrap}th,td{padding:12px;text-align:right;
+border-bottom:1px solid #e0e4e2}th:first-child{text-align:left}
+thead{background:#15323a;color:white}td div{height:12px;background:#178478}
+.bar{min-width:140px}small{font-size:14px;color:#425c5f}
+</style><body><b>QUANTGRAN &nbsp; / &nbsp; FOUR-BIT COMPARISON</b>
+<h1>Qwen2.5-0.5B-Instruct</h1>
+<p>5,160,960 weights across 2 projections ·
+64 inputs per group · 77 evaluation positions</p>
+<h2>How much did predictions change?</h2>
+<p>Each trial replaces the selected projections together. All remaining parameters
+stay unchanged. Lower forward KL means closer predictions to the original model,
+which had perplexity 13.797 and next-token accuracy
+40.3% on the same inputs.</p>
+<article><table><thead><tr><th>Method</th><th>Bits / weight</th><th>Bytes</th>
+<th>Perplexity</th><th>Accuracy</th><th>KL (nats)</th><th class="bar">Relative KL</th></tr></thead>
+<tbody><tr><th>NF4</th><td>4.50000</td><td>2,903,040</td><td>14.069</td><td>40.3%</td><td>0.001581</td><td><div style="width:13.0686%"></div></td></tr><tr><th>AWQ</th><td>4.51111</td><td>2,910,208</td><td>13.680</td><td>40.3%</td><td>0.001627</td><td><div style="width:13.4525%"></div></td></tr><tr><th>UNIFORM</th><td>4.50000</td><td>2,903,040</td><td>14.097</td><td>41.6%</td><td>0.002145</td><td><div style="width:17.7354%"></div></td></tr><tr><th>GPTQ</th><td>4.50000</td><td>2,903,040</td><td>13.562</td><td>42.9%</td><td>0.012094</td><td><div style="width:100.0000%"></div></td></tr></tbody></table></article>
+<p><small>Bytes include packed codes, FP32 group scales and AWQ input scales for the
+selected weights. Inference uses reconstructed weights. The table excludes file headers,
+other model weights, cache and runtime memory.</small></p>
+<h2>Mean squared weight error</h2>
+<article><table><thead><tr><th>Projection</th><th>Calibration positions</th><th>UNIFORM</th><th>NF4</th><th>GPTQ</th><th>AWQ</th></tr></thead>
+<tbody><tr><th>model.layers.0.self_attn.q_proj.weight</th><td>85</td><td>6.84e-05</td><td>4.17e-05</td><td>9.98e-05</td><td>7.59e-05</td></tr><tr><th>model.layers.5.mlp.up_proj.weight</th><td>85</td><td>3.71e-06</td><td>2.56e-06</td><td>6.43e-06</td><td>3.7e-06</td></tr></tbody></table></article>
+<p><small>NF4 backend · bitsandbytes. Uniform and NF4 use no calibration.
+GPTQ and AWQ are local per-projection implementations. This comparison is specific to
+these samples and weights.</small></p></body></html>

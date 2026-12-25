@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantGran · GPU measurements</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f4;color:#152f36;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:4vw 20px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.05em;margin:10px 0}
+h2{font-size:28px;overflow-wrap:anywhere}small,label,th{font-size:13px;color:#47606a;font-weight:600}
+small{display:block;overflow-wrap:anywhere}main>small{letter-spacing:.16em;color:#126e66}
+form,header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+form{margin-top:28px;background:#12333c;padding:18px 22px;border-radius:12px}
+label{flex:1;color:#d3e4e5;min-width:132px}
+input,select{display:block;width:100%;font:inherit;font-size:16px;padding:9px;border:0;border-radius:5px;margin-top:6px;background:white;color:#12333c}
+article,section{padding:clamp(14px,3vw,30px);background:white;border:1px solid #d5e2df;border-radius:12px;margin:20px 0}
+section .scroll{margin-bottom:0}a,summary,.pick{color:#00695c;font-weight:650}
+details{margin-bottom:16px;border-top:1px solid #dde5e4;padding-top:12px}
+summary{cursor:pointer}details p,details small{margin-top:8px}
+strong{background:#d7f5e8;color:#035648;padding:8px 14px;border-radius:7px}
+strong.none{background:#ffedd5;color:#8b3d17}
+.scroll{overflow:auto;margin:20px 0}table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:right;padding:10px;border-bottom:1px solid #dde5e4;vertical-align:top}
+th:first-child{text-align:left;padding-left:0}tbody th{font-size:16px}
+i{display:block;height:5px;background:currentColor;margin-top:6px;border-radius:4px}
+.fp16 i,.fp16 th{color:#385dc0}.nf4 i,.nf4 th{color:#007a67}
+td small{font-weight:400;margin-top:4px}
+.delta{font-weight:600}.reasons{margin:6px 0 20px;color:#526168}
+footer{font-size:14px;color:#455c62}footer p{margin:10px 0}
+</style></head>
+<body><main>
+<small>QUANTGRAN &nbsp; / &nbsp; GPU BENCHMARKS</small>
+<h1>Memory and decode speed</h1>
+<p>Choose limits for the measured workload. Each run is evaluated independently. Leave a field blank to remove its limit.</p>
+<form id="controls"><label>Prefer<select id="objective">
+<option value="speed">Speed</option><option value="memory">Memory</option></select></label></form>
+<noscript>Enable JavaScript to adjust limits. The tables show the saved results.</noscript>
+<div aria-live="polite"><!--RUNS--></div>
+<footer><p>Each row shows peak PyTorch memory during inference and median timings for one sequence.
+Small figures give the observed timing range. Bars compare formats within one column and run.</p>
+<p>The budget uses peak reserved memory. Allow extra space for loading, the CUDA context and other processes.
+A longer prompt, a larger batch or a different device needs a new measurement.</p>
+<p>Forward KL measures divergence from FP16. Accuracy is next-token agreement with the probe text.
+These short probes cannot establish general task accuracy. Only full-model measurements affect the selection.</p></footer>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const {rules,reports}=JSON.parse(document.getElementById("data").textContent);
+const form=document.getElementById("controls"), objective=document.getElementById("objective");
+objective.value=reports[0].objective;
+const controls={};
+for(const [key,[,direction,title]] of Object.entries(rules)){
+  const label=document.createElement("label"), input=document.createElement("input");
+  label.textContent=(direction==="max"?"Max ":"Min ")+title.replace("Next-token accuracy","accuracy (0–1)").replace("Decode tokens/s","tokens/s");
+  input.type="number"; input.min=0; input.step="any"; input.placeholder="Any";
+  if(key==="min_accuracy")input.max=1;
+  input.value=reports[0].limits[key]??"";
+  controls[key]=input; label.append(input); form.append(label);
+}
+const picks=document.querySelectorAll(".pick");
+function update(){
+  document.querySelectorAll("article").forEach((card,index)=>{
+    const run=reports[index], reasons=[];
+    const eligible=run.orders[objective.value].filter(name=>{
+      const failed=[];
+      for(const [key,[metric,dir,title]] of Object.entries(rules)){
+        const input=controls[key], value=run.metrics[name][metric];
+        if(input.value==="")continue;
+        if(dir==="max"?value>input.valueAsNumber:value<input.valueAsNumber)failed.push(title);
+      }
+      if(failed.length)reasons.push(name.toUpperCase()+" fails "+failed.join(", "));
+      return !failed.length;
+    });
+    const badge=card.querySelector("strong"), valid=form.checkValidity();
+    badge.textContent=valid?(eligible.length?"Pick "+eligible[0].toUpperCase():"No match"):"Check limits";
+    if(picks[index])picks[index].textContent=badge.textContent.replace(/^Pick /,"");
+    badge.classList.toggle("none",!valid||!eligible.length);
+    card.querySelector(".reasons").textContent=valid?(reasons.join(" · ")||"Both formats meet the limits."):"Enter valid nonnegative limits.";
+  });
+}
+form.addEventListener("submit",event=>event.preventDefault());
+form.addEventListener("input",update);
+update();
+</script></body></html>

@@ -1,0 +1,189 @@
+{
+  "baseline": {
+    "positions": 77,
+    "kl": 0.0,
+    "perplexity": 13.797289021562971,
+    "next_token_accuracy": 0.4025974025974026,
+    "samples": [
+      {
+        "positions": 43,
+        "nll_sum": 100.65847214146994,
+        "kl_sum": 0.0,
+        "correct": 21
+      },
+      {
+        "positions": 34,
+        "nll_sum": 101.42588149523031,
+        "kl_sum": 0.0,
+        "correct": 10
+      }
+    ]
+  },
+  "results": {
+    "uniform": {
+      "positions": 77,
+      "kl": 0.0021449499992604835,
+      "perplexity": 14.09726003127116,
+      "next_token_accuracy": 0.4155844155844156,
+      "samples": [
+        {
+          "positions": 43,
+          "nll_sum": 101.32702552811499,
+          "kl_sum": 0.10492554976890564,
+          "correct": 21
+        },
+        {
+          "positions": 34,
+          "nll_sum": 102.413469466648,
+          "kl_sum": 0.06023560017415158,
+          "correct": 11
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 2903040
+    },
+    "nf4": {
+      "positions": 77,
+      "kl": 0.0015805352277961364,
+      "perplexity": 14.06913964998616,
+      "next_token_accuracy": 0.4025974025974026,
+      "samples": [
+        {
+          "positions": 43,
+          "nll_sum": 101.23829303915893,
+          "kl_sum": 0.06829477850123528,
+          "correct": 21
+        },
+        {
+          "positions": 34,
+          "nll_sum": 102.34845351044612,
+          "kl_sum": 0.05340643403906722,
+          "correct": 10
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 2903040
+    },
+    "gptq": {
+      "positions": 77,
+      "kl": 0.012094185868110138,
+      "perplexity": 13.561977864930498,
+      "next_token_accuracy": 0.42857142857142855,
+      "samples": [
+        {
+          "positions": 43,
+          "nll_sum": 99.01922861061892,
+          "kl_sum": 0.6566423439337099,
+          "correct": 21
+        },
+        {
+          "positions": 34,
+          "nll_sum": 101.7405715627204,
+          "kl_sum": 0.2746099679107708,
+          "correct": 12
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 2903040
+    },
+    "awq": {
+      "positions": 77,
+      "kl": 0.0016269691432735799,
+      "perplexity": 13.679789979342113,
+      "next_token_accuracy": 0.4025974025974026,
+      "samples": [
+        {
+          "positions": 43,
+          "nll_sum": 100.90279512388989,
+          "kl_sum": 0.08392471649559113,
+          "correct": 21
+        },
+        {
+          "positions": 34,
+          "nll_sum": 100.5230109721849,
+          "kl_sum": 0.041351907536474525,
+          "correct": 10
+        }
+      ],
+      "bpw": 4.511111111111111,
+      "payload_bytes": 2910208
+    }
+  },
+  "group": 64,
+  "selected_weights": 5160960,
+  "projections": {
+    "model.layers.0.self_attn.q_proj.weight": {
+      "shape": [
+        896,
+        896
+      ],
+      "calibration_positions": 85,
+      "methods": {
+        "uniform": {
+          "payload_bytes": 451584,
+          "bpw": 4.5,
+          "mse": 6.83637335896492e-05
+        },
+        "nf4": {
+          "payload_bytes": 451584,
+          "bpw": 4.5,
+          "mse": 4.172343324171379e-05
+        },
+        "gptq": {
+          "payload_bytes": 451584,
+          "bpw": 4.5,
+          "mse": 9.983694326365367e-05
+        },
+        "awq": {
+          "payload_bytes": 455168,
+          "bpw": 4.535714285714286,
+          "mse": 7.590754103148356e-05
+        }
+      }
+    },
+    "model.layers.5.mlp.up_proj.weight": {
+      "shape": [
+        4864,
+        896
+      ],
+      "calibration_positions": 85,
+      "methods": {
+        "uniform": {
+          "payload_bytes": 2451456,
+          "bpw": 4.5,
+          "mse": 3.7093304854352027e-06
+        },
+        "nf4": {
+          "payload_bytes": 2451456,
+          "bpw": 4.5,
+          "mse": 2.559498170739971e-06
+        },
+        "gptq": {
+          "payload_bytes": 2451456,
+          "bpw": 4.5,
+          "mse": 6.430896519304952e-06
+        },
+        "awq": {
+          "payload_bytes": 2455040,
+          "bpw": 4.506578947368421,
+          "mse": 3.696798330565798e-06
+        }
+      }
+    }
+  },
+  "nf4_backend": "bitsandbytes",
+  "checkpoint_folder": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "torch": "2.14.1+cpu",
+  "dtype": "float32",
+  "transformers": "5.21.0",
+  "device": "cpu",
+  "bitsandbytes": "0.51.0",
+  "calibration": [
+    "prose",
+    "code"
+  ],
+  "evaluation": [
+    "arithmetic",
+    "dialogue"
+  ]
+}

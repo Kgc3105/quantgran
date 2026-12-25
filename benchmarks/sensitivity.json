@@ -1,0 +1,157 @@
+{
+  "checkpoint_folder": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "calibration": [
+    "prose",
+    "code"
+  ],
+  "evaluation": [
+    "arithmetic",
+    "dialogue"
+  ],
+  "rows": [
+    {
+      "name": "model.layers.5.mlp.up_proj.weight",
+      "trial": "g64",
+      "kl": 0.002136945928628782,
+      "mse": 3.7093304854352027e-06,
+      "positions": 77,
+      "fisher_score": 0.002103529858154708
+    },
+    {
+      "name": "model.layers.5.mlp.up_proj.weight",
+      "trial": "learned",
+      "kl": 0.006758220707676142,
+      "mse": 3.57673911821621e-06,
+      "positions": 77,
+      "fisher_score": 0.0016672727494481533
+    },
+    {
+      "name": "model.layers.5.mlp.up_proj.weight",
+      "trial": "top100",
+      "kl": 0.0018767519425990935,
+      "mse": 3.0453845738520613e-06,
+      "positions": 77,
+      "fisher_score": 0.0013731883121378922
+    },
+    {
+      "name": "model.layers.21.mlp.down_proj.weight",
+      "trial": "g64",
+      "kl": 0.1410471519136124,
+      "mse": 4.912215445074253e-06,
+      "positions": 77,
+      "fisher_score": 0.002948023797673728
+    },
+    {
+      "name": "model.layers.21.mlp.down_proj.weight",
+      "trial": "learned",
+      "kl": 0.31320722508087134,
+      "mse": 4.848757725994801e-06,
+      "positions": 77,
+      "fisher_score": 0.04047654128412133
+    },
+    {
+      "name": "model.layers.21.mlp.down_proj.weight",
+      "trial": "top100",
+      "kl": 0.1745919430469768,
+      "mse": 4.106954747840064e-06,
+      "positions": 77,
+      "fisher_score": 0.004542257834274127
+    },
+    {
+      "name": "model.layers.22.self_attn.o_proj.weight",
+      "trial": "g64",
+      "kl": 0.00042407069797931006,
+      "mse": 5.454456186271273e-06,
+      "positions": 77,
+      "fisher_score": 8.007825231597802e-05
+    },
+    {
+      "name": "model.layers.22.self_attn.o_proj.weight",
+      "trial": "learned",
+      "kl": 0.0004014178591118064,
+      "mse": 6.525693606818095e-06,
+      "positions": 77,
+      "fisher_score": 8.590759778143415e-05
+    },
+    {
+      "name": "model.layers.22.self_attn.o_proj.weight",
+      "trial": "top100",
+      "kl": 0.0003476745206656818,
+      "mse": 5.785530902358005e-06,
+      "positions": 77,
+      "fisher_score": 8.136214405916096e-05
+    },
+    {
+      "name": "model.layers.6.self_attn.o_proj.weight",
+      "trial": "g64",
+      "kl": 0.0005603513876433638,
+      "mse": 3.778108293772675e-06,
+      "positions": 77,
+      "fisher_score": 0.0004513240388304355
+    },
+    {
+      "name": "model.layers.6.self_attn.o_proj.weight",
+      "trial": "learned",
+      "kl": 0.0008382399136413718,
+      "mse": 6.014920018060366e-06,
+      "positions": 77,
+      "fisher_score": 0.0006533722697123476
+    },
+    {
+      "name": "model.layers.6.self_attn.o_proj.weight",
+      "trial": "top100",
+      "kl": 0.0007947278334865649,
+      "mse": 5.34970240551047e-06,
+      "positions": 77,
+      "fisher_score": 0.0005847945110516436
+    },
+    {
+      "name": "model.layers.11.self_attn.k_proj.weight",
+      "trial": "g64",
+      "kl": 0.00042796394855370445,
+      "mse": 1.0225964615528937e-05,
+      "positions": 77,
+      "fisher_score": 0.0003844937035407292
+    },
+    {
+      "name": "model.layers.11.self_attn.k_proj.weight",
+      "trial": "learned",
+      "kl": 0.0018746976171781487,
+      "mse": 1.0590106285235379e-05,
+      "positions": 77,
+      "fisher_score": 0.000623327584358011
+    },
+    {
+      "name": "model.layers.11.self_attn.k_proj.weight",
+      "trial": "top100",
+      "kl": 0.0014800570755499516,
+      "mse": 1.0193741218245123e-05,
+      "positions": 77,
+      "fisher_score": 0.0006226920163592253
+    },
+    {
+      "name": "model.layers.8.self_attn.q_proj.weight",
+      "trial": "g64",
+      "kl": 0.00022198270435058569,
+      "mse": 9.129874342761468e-06,
+      "positions": 77,
+      "fisher_score": 0.00013563584545402048
+    },
+    {
+      "name": "model.layers.8.self_attn.q_proj.weight",
+      "trial": "learned",
+      "kl": 0.0004933786337819547,
+      "mse": 1.2656320905080065e-05,
+      "positions": 77,
+      "fisher_score": 0.00019244848554677755
+    },
+    {
+      "name": "model.layers.8.self_attn.q_proj.weight",
+      "trial": "top100",
+      "kl": 0.0004864722432278358,
+      "mse": 1.0704459782573394e-05,
+      "positions": 77,
+      "fisher_score": 0.00019185548895086422
+    }
+  ]
+}

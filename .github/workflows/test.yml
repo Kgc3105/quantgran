@@ -1,0 +1,32 @@
+name: Test wheel
+'on': [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - run: python -m pip install dist/*.whl
+      - if: matrix.python == '3.12'
+        run: python -m pip install bitsandbytes
+      - name: Test installed package from outside the checkout
+        run: |
+          cd "$RUNNER_TEMP"
+          quantgran --demo --max-relative-mse 0.01 --html demo.html --json demo.json
+          quantgran-hardware "$GITHUB_WORKSPACE/benchmarks/gpu" --max-gib 2 --html gpu.html
+          quantgran-compare --help
+          quantgran-hardware --help
+          python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v

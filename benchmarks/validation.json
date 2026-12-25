@@ -1,0 +1,81 @@
+{
+  "checkpoint_folder": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "torch": "2.14.1+cpu",
+  "transformers": "5.21.0",
+  "python": "3.11.9",
+  "device": "cpu",
+  "dtype": "float32",
+  "positions": {
+    "prose": 39,
+    "code": 46,
+    "arithmetic": 43,
+    "dialogue": 34
+  },
+  "predicted_bits": 6.877243238321587,
+  "kl_nats": {
+    "g64": {
+      "prose": 0.5293169021606445,
+      "code": 0.25690558552742004,
+      "arithmetic": 0.32346758246421814,
+      "dialogue": 0.38056680560112,
+      "pooled": 0.3661073676229995
+    },
+    "4": {
+      "prose": 16.06960105895996,
+      "code": 19.616331100463867,
+      "arithmetic": 17.82517433166504,
+      "dialogue": 15.583334922790527,
+      "pooled": 17.44062688615587
+    },
+    "5": {
+      "prose": 6.353135585784912,
+      "code": 10.627545356750488,
+      "arithmetic": 9.392268180847168,
+      "dialogue": 8.650213241577148,
+      "pooled": 8.855642939791267
+    },
+    "6": {
+      "prose": 1.035072922706604,
+      "code": 0.8873438835144043,
+      "arithmetic": 1.0433348417282104,
+      "dialogue": 1.1567606925964355,
+      "pooled": 1.0208575578383456
+    },
+    "7": {
+      "prose": 0.4173811376094818,
+      "code": 0.29483211040496826,
+      "arithmetic": 0.33322781324386597,
+      "dialogue": 0.4421290159225464,
+      "pooled": 0.3654402713348836
+    },
+    "8": {
+      "prose": 0.24445483088493347,
+      "code": 0.17521609365940094,
+      "arithmetic": 0.19069018959999084,
+      "dialogue": 0.18353423476219177,
+      "pooled": 0.1977377830096233
+    }
+  },
+  "crossings": {
+    "prose": {
+      "first_pass": 6,
+      "interpolated": 5.987595689037013
+    },
+    "code": {
+      "first_pass": 7,
+      "interpolated": 6.495882756626113
+    },
+    "arithmetic": {
+      "first_pass": 7,
+      "interpolated": 6.418741766982726
+    },
+    "dialogue": {
+      "first_pass": 7,
+      "interpolated": 6.435204724717633
+    },
+    "pooled": {
+      "first_pass": 7,
+      "interpolated": 6.323494542933491
+    }
+  }
+}

@@ -1,0 +1,69 @@
+# QuantGran
+
+Which weights lose precision at four bits? How much memory does NF4 save on your hardware? QuantGran helps you answer both questions with a CPU checkpoint scanner, PyTorch evaluation tools and offline HTML reports.
+
+## Get started
+
+Use Python 3.10 or newer. Install QuantGran and try the built-in demo.
+
+```sh
+python -m pip install quantgran
+python -m quantgran --demo --max-relative-mse 0.01 --json scan.json --html scan.html
+```
+
+From a checkout, install with `python -m pip install .`. The demo runs on CPU without downloading a model. Open `scan.html` in a browser or read `scan.json` in a notebook.
+
+If PowerShell cannot find a command, use `python -m quantgran`, `python -m quantgran.compare_cli` or `python -m quantgran.hardware_cli` with the same arguments.
+
+The demo tests two matrices. The regular one first meets the error limit at 4 bits. The matrix with an outlier passes at 2 bits because the single large weight dominates the denominator. Check the fraction of weights rounded to zero alongside the error score.
+
+### Scan local weights
+
+```sh
+quantgran ./checkpoint --max-relative-mse 0.01 --html layers.html --json layers.json
+```
+
+Pass one safetensors file or a directory of shards from one checkpoint. The scanner selects dense floating-point matrices under numbered transformer blocks and groups 64 consecutive inputs per row. Input widths must be divisible by 64. Use `--pattern` to select other names and `--codebook` to fit a learned grid.
+
+### Use Python
+
+```python
+import torch
+from quantgran import inspect_matrix, minimum_bits
+
+weight = torch.linspace(-1, 1, 256).reshape(2, 128)
+stats = inspect_matrix(weight)
+print(stats["g64"]["zero_fraction"])
+print(minimum_bits(weight, max_relative_mse=0.01))  # 4
+```
+
+`minimum_bits` tests integer widths from 2 through 8 by default. It returns the smallest width meeting your relative squared weight error limit, or `None` if none passes. Check held-out predictions before choosing a deployment format.
+
+## Choose a workflow
+
+| Goal | Tool | Dependencies |
+| --- | --- | --- |
+| Compare tensor and group scales, outliers and learned grids | `quantgran`, `analyze` | Base |
+| Measure changes in predictions and estimate diagonal Fisher information | `layer_sensitivity`, `empirical_fisher` | Base and a loaded model |
+| Compare uniform INT4, NF4, GPTQ and AWQ on selected projections | `quantgran-compare` | `compare` extra for local Transformers models |
+| Compare loaded models, measure throughput and score text | `compare_models`, `measure_throughput`, `window_perplexity` | Base and loaded models |
+| Select a measured format under memory, throughput and KL limits | `quantgran-hardware` | Base and benchmark JSON |
+| Experiment with Qwen2.5-1.5B NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported CUDA hardware |
+
+Install extras from the checkout with `python -m pip install ".[compare,nf4]"` or `python -m pip install ".[gpu]"`. The projection comparison measures interventions on selected matrices. Full-model export and general-purpose inference serving are outside its scope.
+
+## Reproduce a recommendation
+
+The source archive includes measured FP16 and NF4 runs for Qwen2.5-1.5B, Pythia-1.4B and Phi-2 on one Quadro RTX 8000. Run this from the source directory without a GPU.
+
+```sh
+quantgran-hardware benchmarks/gpu --max-gib 2 --min-tokens-s 30 --max-kl 0.10 --html hardware.html
+```
+
+These limits select NF4 for Pythia and Phi. Neither measured Qwen configuration meets all three requirements. Use your own measurements for deployment decisions.
+
+See the [user guide](https://github.com/Kgc3105/quantgran/blob/main/docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and three command-line tools. Tests, examples and [benchmark data](https://github.com/Kgc3105/quantgran/tree/main/benchmarks) ship in the source distribution.
+
+## License
+
+QuantGran is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0). Model checkpoints and datasets used in the examples have their own terms and are distributed separately.

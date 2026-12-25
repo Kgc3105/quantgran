@@ -1,0 +1,187 @@
+{
+  "baseline": {
+    "positions": 65,
+    "kl": 0.0,
+    "perplexity": 12.803068703659582,
+    "next_token_accuracy": 0.36923076923076925,
+    "samples": [
+      {
+        "positions": 31,
+        "nll_sum": 90.56412199660946,
+        "kl_sum": 0.0,
+        "correct": 12
+      },
+      {
+        "positions": 34,
+        "nll_sum": 75.16539550663776,
+        "kl_sum": 0.0,
+        "correct": 12
+      }
+    ]
+  },
+  "results": {
+    "uniform": {
+      "positions": 65,
+      "kl": 0.0008204258241545507,
+      "perplexity": 12.714860416967078,
+      "next_token_accuracy": 0.36923076923076925,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 90.24815482168349,
+          "kl_sum": 0.01969735970723315,
+          "correct": 12
+        },
+        {
+          "positions": 34,
+          "nll_sum": 75.03198754265132,
+          "kl_sum": 0.03363031886281264,
+          "correct": 12
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 18432000
+    },
+    "nf4": {
+      "positions": 65,
+      "kl": 0.000697179423372393,
+      "perplexity": 12.798676368625452,
+      "next_token_accuracy": 0.36923076923076925,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 90.9084865663161,
+          "kl_sum": 0.014361565838784595,
+          "correct": 12
+        },
+        {
+          "positions": 34,
+          "nll_sum": 74.79872763071404,
+          "kl_sum": 0.030955096680420954,
+          "correct": 12
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 18432000
+    },
+    "gptq": {
+      "positions": 65,
+      "kl": 0.0007002851985616228,
+      "perplexity": 12.658473052068944,
+      "next_token_accuracy": 0.35384615384615387,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 89.76208639065756,
+          "kl_sum": 0.02172748308386949,
+          "correct": 12
+        },
+        {
+          "positions": 34,
+          "nll_sum": 75.22915544300382,
+          "kl_sum": 0.02379105482263599,
+          "correct": 11
+        }
+      ],
+      "bpw": 4.5,
+      "payload_bytes": 18432000
+    },
+    "awq": {
+      "positions": 65,
+      "kl": 0.00069855779536428,
+      "perplexity": 12.706890543298089,
+      "next_token_accuracy": 0.36923076923076925,
+      "samples": [
+        {
+          "positions": 31,
+          "nll_sum": 89.8133520025595,
+          "kl_sum": 0.020470113382378488,
+          "correct": 12
+        },
+        {
+          "positions": 34,
+          "nll_sum": 75.42603456912624,
+          "kl_sum": 0.02493614331629971,
+          "correct": 12
+        }
+      ],
+      "bpw": 4.505,
+      "payload_bytes": 18452480
+    }
+  },
+  "group": 64,
+  "selected_weights": 32768000,
+  "projections": {
+    "model.layers.0.self_attn.q_proj.weight": {
+      "shape": [
+        2560,
+        2560
+      ],
+      "calibration_positions": 96,
+      "methods": {
+        "uniform": {
+          "payload_bytes": 3686400,
+          "bpw": 4.5,
+          "mse": 2.025452340603806e-05
+        },
+        "nf4": {
+          "payload_bytes": 3686400,
+          "bpw": 4.5,
+          "mse": 1.3822715118294582e-05
+        },
+        "gptq": {
+          "payload_bytes": 3686400,
+          "bpw": 4.5,
+          "mse": 2.3998241886147298e-05
+        },
+        "awq": {
+          "payload_bytes": 3696640,
+          "bpw": 4.5125,
+          "mse": 2.3287082512979396e-05
+        }
+      }
+    },
+    "model.layers.5.mlp.fc1.weight": {
+      "shape": [
+        10240,
+        2560
+      ],
+      "calibration_positions": 96,
+      "methods": {
+        "uniform": {
+          "payload_bytes": 14745600,
+          "bpw": 4.5,
+          "mse": 1.1799991625593975e-05
+        },
+        "nf4": {
+          "payload_bytes": 14745600,
+          "bpw": 4.5,
+          "mse": 8.474978130834643e-06
+        },
+        "gptq": {
+          "payload_bytes": 14745600,
+          "bpw": 4.5,
+          "mse": 1.460290513932705e-05
+        },
+        "awq": {
+          "payload_bytes": 14755840,
+          "bpw": 4.503125,
+          "mse": 1.1706792065524496e-05
+        }
+      }
+    }
+  },
+  "nf4_backend": "torch",
+  "checkpoint_folder": "810d367871c1d460086d9f82db8696f2e0a0fcd0",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "model_type": "phi",
+  "calibration": [
+    "prose",
+    "code"
+  ],
+  "evaluation": [
+    "arithmetic",
+    "dialogue"
+  ]
+}

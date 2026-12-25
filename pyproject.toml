@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quantgran"
+dynamic = ["version"]
+description = "Analyze LLM quantization error, screen bit widths and compare memory, speed and output quality"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["torch>=2.2", "safetensors>=0.5", "numpy>=1.24"]
+keywords = ["quantization", "llm", "pytorch", "nf4", "safetensors"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Repository = "https://github.com/Kgc3105/quantgran"
+Documentation = "https://github.com/Kgc3105/quantgran/blob/main/docs/guide.md"
+Issues = "https://github.com/Kgc3105/quantgran/issues"
+Changelog = "https://github.com/Kgc3105/quantgran/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+benchmark = ["transformers>=5,<6", "pyarrow>=14"]
+nf4 = ["bitsandbytes>=0.48,<1"]
+compare = ["transformers>=5,<6"]
+gpu = ["transformers>=5.18,<6", "accelerate>=1", "bitsandbytes>=0.50.2,<1"]
+
+[project.scripts]
+quantgran = "quantgran.__main__:main"
+quantgran-compare = "quantgran.compare_cli:main"
+quantgran-hardware = "quantgran.hardware_cli:main"
+
+[tool.setuptools]
+packages = ["quantgran"]
+
+[tool.setuptools.dynamic]
+version = {attr = "quantgran._version.__version__"}
+
+[tool.setuptools.package-data]
+quantgran = ["hardware.html", "qwen_nf4.cu"]

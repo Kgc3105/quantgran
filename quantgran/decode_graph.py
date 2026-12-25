@@ -1,0 +1,133 @@
+"""Fixed-size greedy Qwen2 decode using a static KV cache and CUDA graph replay."""
+from contextlib import contextmanager, nullcontext
+
+import torch
+
+from .cuda_nf4 import qwen_nf4_decode
+
+
+class _DecodeState:
+    """Keep the same KV, position and token addresses across steps and prompts."""
+
+    def __init__(self, model, ids, max_steps):
+        from transformers import StaticCache
+
+        cfg = model.config
+        if (model.training or cfg.model_type != "qwen2" or set(cfg.layer_types) != {"full_attention"}
+                or cfg._attn_implementation not in ("sdpa", "eager")):
+            raise ValueError("Expected eval-mode Qwen2 with full attention and SDPA or eager attention")
+        if (ids.dtype != torch.long or ids.ndim != 2 or ids.size(0) != 1 or ids.size(1) < 2
+                or type(max_steps) is not int or max_steps < 1):
+            raise ValueError("Provide a [1, length >= 2] long prompt and positive max_steps")
+        self.model = model
+        self.device = ids.device
+        self.dtype = model.get_input_embeddings().weight.dtype
+        self.sdpa = cfg._attn_implementation == "sdpa"
+        self.length = ids.size(1)
+        self.max_steps = max_steps
+        capacity = self.length + max_steps
+        if capacity > cfg.max_position_embeddings:
+            raise ValueError("Prompt plus decode exceeds context length")
+        self.cache = StaticCache(config=cfg, max_cache_len=capacity)
+        self.indices = torch.arange(capacity, device=ids.device)
+        self.position = torch.empty((1, 1), dtype=torch.long, device=ids.device)
+        self.token = torch.empty_like(self.position)
+        self.steps = 0
+        self.graph = None
+        self.stats = None
+        self.closed = False
+        self.stream = torch.cuda.current_stream(ids.device) if ids.is_cuda else None
+
+    def _check(self):
+        if self.closed or (self.stream is not None and self.stream != torch.cuda.current_stream()):
+            raise RuntimeError("Use this decoder only inside its original stream and context")
+
+    def _forward(self, token, pos):
+        allowed = self.indices.view(1, 1, 1, -1) <= pos.view(1, 1, -1, 1)
+        mask = allowed if self.sdpa else (~allowed).to(self.dtype) * torch.finfo(self.dtype).min
+        result = self.model(input_ids=token, use_cache=True, past_key_values=self.cache,
+                            position_ids=pos, attention_mask={"full_attention": mask}, logits_to_keep=1)
+        logits = result.logits[:, -1]
+        self.token.copy_(logits.argmax(-1, keepdim=True))
+        return logits
+
+    def prefill(self, ids):
+        """Reset to another unpadded prompt of the same shape. Returns a borrowed token."""
+        self._check()
+        if ids.device != self.device or ids.dtype != torch.long or ids.shape != (1, self.length):
+            raise ValueError("Prompt must match capture shape, dtype and device")
+        self.cache.reset()
+        self.position.fill_(self.length)
+        self.steps = 0
+        self._forward(ids, self.indices[:self.length].view(1, -1))
+        return self.token
+
+    def _decode(self):
+        logits = self._forward(self.token, self.position)
+        self.position.add_(1)
+        return logits
+
+    def step(self, token=None):
+        """Consume one token, greedy by default. Returned storage is reused at each step."""
+        self._check()
+        if self.steps >= self.max_steps:
+            raise ValueError("Decode capacity reached. Start a new prefill.")
+        if token is not None:
+            if token.shape != (1, 1) or token.device != self.device or token.dtype != torch.long:
+                raise ValueError("Expected a [1, 1] long token on the decoder device")
+            self.token.copy_(token)
+        if self.graph is None:
+            self.logits = self._decode()
+        else:
+            self.graph.replay()
+        self.steps += 1
+        return self.token
+
+    def capture(self, ids):
+        for _ in range(3):
+            self.prefill(ids)
+            self.step()
+        self.prefill(ids)
+        self.graph = torch.cuda.CUDAGraph()
+        if self.stats:
+            before = (self.stats.fused_calls, self.stats.qkv_calls, self.stats.output_calls)
+        with torch.cuda.graph(self.graph, stream=self.stream):
+            self.logits = self._decode()
+        if self.stats:
+            self.capture_counts = tuple(v - u for v, u in zip(
+                (self.stats.fused_calls, self.stats.qkv_calls, self.stats.output_calls), before))
+        self.prefill(ids)
+
+
+@contextmanager
+def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
+    """Capture one greedy decode step for a single fixed-length Qwen2 prompt.
+
+    The yielded decoder starts prefilled. Its token and logits are reused on
+    replay. Clone any values you need to retain. No padding or EOS stopping.
+    Keep the model idle and unchanged for this context's entire lifetime.
+    """
+    if backend not in ("stock", "mlp", "attention"):
+        raise ValueError("Expected stock, mlp or attention")
+    if not ids.is_cuda or any(t.device != ids.device for t in model.parameters()):
+        raise ValueError("Use one CUDA device for the model and prompt")
+    with torch.cuda.device(ids.device), torch.inference_mode():
+        stream = torch.cuda.Stream(device=ids.device)
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            kernels = (nullcontext() if backend == "stock" else
+                       qwen_nf4_decode(model, custom_attention=backend == "attention"))
+            with kernels as stats:
+                state = _DecodeState(model, ids, max_steps)
+                state.stats = stats
+                try:
+                    state.capture(ids)
+                    if stats:
+                        expected = (28, 28, 28) if backend == "attention" else (28, 0, 0)
+                        if state.capture_counts != expected:
+                            raise RuntimeError(f"Unexpected captured kernels {state.capture_counts}")
+                    yield state
+                finally:
+                    state.closed = True
+                    stream.synchronize()
+                    state.graph = None
