@@ -6,6 +6,7 @@
 - Scan selected decoder layers, MLP, linear attention or full attention from local checkpoints or pinned Hugging Face revisions.
 - Compare storage limits with measured reconstruction error. Report coverage and retained weights separately.
 - Include Qwen3.5-4B CPU samples and a small, offline Transformers integration check.
+- Add experimental single-token NF4 MLP and attention projection kernels for Qwen3.5-4B. Compile for the current supported GPU and benchmark against stock bitsandbytes.
 
 ## 0.1.0
 

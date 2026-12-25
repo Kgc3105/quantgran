@@ -151,6 +151,8 @@ Quality uses 32 evenly spaced windows of 512 next-token predictions from the raw
 
 ## Experimental Qwen NF4 CUDA backend
 
+The 0.2.0 checkout selects the current GPU architecture at runtime. It requires NVIDIA compute capability 7.5 or newer and an NVRTC build supporting that target. The timings below apply only to the recorded Qwen2.5 runs. See [Qwen3.5 kernel checks](qwen35.md#benchmark-nf4-decode) to test the new path.
+
 Version 0.1.0a8 introduced an opt-in backend for Qwen2.5-1.5B on Linux CUDA devices with compute capability 7.5. One Quadro RTX 8000 run reported 15.7% and 16.0% higher median throughput than its paired stock NF4 measurements at 64 and 512 prompt tokens, using both MLP kernels. This preliminary result comes from console output. The archived three-model results above used stock bitsandbytes in a separate experiment.
 
 Each of the 28 decoder layers has two 1,536 to 8,960 projections in the MLP. During batch-one decoding, one CUDA kernel reads their packed weights, applies group scales, computes both dot products and writes the product of SiLU(gate) and up. A second optional kernel computes the 8,960 to 1,536 down projection. The implementation uses FP32 accumulation and FP16 activations. Differences in accumulation order and rounding can change generated tokens.

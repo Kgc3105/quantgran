@@ -30,7 +30,7 @@ python -m quantgran --model Qwen/Qwen3.5-4B --revision 851bf6e806efd8d0a36b00ddf
 
 Layer indices start at zero. The two filters intersect. For this revision, layer 0 uses linear attention and layer 3 uses full attention. To scan just the three layer 0 MLP matrices use `--layers 0 --components mlp`.
 
-A public ID uses HTTPS range requests and keeps no persistent weight cache. Scans transfer the requested tensors on every invocation. Without filters the 4B scan reads about 7.14 GB. A server that ignores range requests is rejected. For repeated scans, supply a local snapshot directory. Use `device="cuda"` or `--device cuda` to run the weight calculations on an available CUDA device. The library defaults to CPU. The experimental Qwen2.5 NF4 kernels do not run on Qwen3.5.
+A public ID uses HTTPS range requests and keeps no persistent weight cache. Scans transfer the requested tensors on every invocation. Without filters the 4B scan reads about 7.14 GB. A server that ignores range requests is rejected. For repeated scans, supply a local snapshot directory. Use `device="cuda"` or `--device cuda` to run the weight calculations on an available CUDA device. The library defaults to CPU.
 
 ```python
 from quantgran import plan_model, analyze_model
@@ -67,3 +67,39 @@ python -m examples.qwen35_smoke
 The offline check creates a randomly initialized two-layer Qwen3.5 text model. It saves and scans the checkpoint, compares uniform, NF4, GPTQ and AWQ, and runs diagonal empirical Fisher and per-projection KL checks. This tests API compatibility. It provides no evidence about pretrained model quality.
 
 For a full FP16 versus bitsandbytes NF4 benchmark on a CUDA machine with a complete local snapshot and GPU dependencies, use `python -m examples.gpu run --model /path/to/Qwen3.5-4B`. The text-only runner selects probes from the loaded decoder's parameter names, which may omit the checkpoint's `language_model` prefix. This GPU path remains unverified for Qwen3.5.
+
+## Benchmark NF4 decode
+
+The experimental backend targets single-token, batch-one decoding on Qwen3.5-4B text models. It fuses the MLP gate, up projection and SiLU product, adds an NF4 down projection and optionally groups the input projections of each attention type. The full-attention gate, rotary embeddings, convolution, recurrent state and cache logic stay with Transformers. Other Qwen3.5 sizes and Qwen4 are outside this kernel path.
+
+Use a CUDA-enabled PyTorch build, a compatible driver, bitsandbytes and an NVRTC installation that supports the GPU's exact compute capability. The minimum is 7.5. On a machine without a matching compiler or layout, use ordinary bitsandbytes inference. Compilation by itself does not establish performance. The 0.2.0 review build has been compiled offline for sm_75, sm_80, sm_86, sm_89, sm_90 and sm_120. It still needs GPU timing and validation.
+
+From a source checkout, run the checkpoint-free test first.
+
+```sh
+python -m pip install ".[gpu]"
+python -m examples.qwen35_kernels
+```
+
+This compares random packed NF4 projections with stock bitsandbytes. The test checks four vectors per projection, rejects relative L2 error above 0.005 and alternates which implementation runs first. Reported microseconds describe repeated projection calls. They cannot predict end-to-end tokens per second.
+
+With a local copy of the [4B checkpoint](https://huggingface.co/Qwen/Qwen3.5-4B), run the full test on a machine that can also fit FP16.
+
+```sh
+python -m examples.kernel_bench --qwen35 /path/to/Qwen3.5-4B --output results/qwen35.json
+```
+
+This uses 64- and 512-token prompts. Each candidate must pass 64 teacher-forced steps at each length, with mean forward KL at most 0.005 and top-1 agreement at least 95% relative to stock NF4. Timings exclude prefill and setup. The JSON preserves all trials and compares medians with stock runs before and after. Prefer stock unless improvements repeat on your workload. These checks measure agreement with NF4 and provide no guarantee of task quality. CUDA Graph replay remains limited to Qwen2.5.
+
+To use a tested configuration, load a Qwen3.5-4B `AutoModelForCausalLM` in evaluation mode on one GPU with FP16 compute, NF4 uint8 weights, block size 64, float32 scales and double quantization disabled. Use the current CUDA stream throughout.
+
+```python
+import torch
+from quantgran import qwen_nf4_decode
+
+with torch.inference_mode(), qwen_nf4_decode(model, custom_attention=True) as stats:
+    result = model.generate(input_ids=prompt_ids, max_new_tokens=64, do_sample=False)
+print(stats)
+```
+
+Set `custom_attention=False` to test just the MLP. Unsupported layouts and failed startup checks raise before installing replacements. Multi-token prefills use the original forwards. The context restores them on exit. Keep the model idle outside this call while the context is active.

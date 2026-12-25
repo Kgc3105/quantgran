@@ -90,7 +90,9 @@ def render(data):
         raise ValueError("Unexpected Qwen checkpoint")
     source = files("quantgran").joinpath("qwen_nf4.cu").read_text(encoding="utf-8").encode()
     if hashlib.sha256(source).hexdigest() != data["cuda_source_sha256"]:
-        raise ValueError("Use the CUDA source revision that produced these results")
+        archived = Path(__file__).resolve().parents[1] / "benchmarks/kernels/20261225T054358_608511Z/qwen_nf4.cu"
+        if not archived.is_file() or hashlib.sha256(archived.read_text(encoding="utf-8").encode()).hexdigest() != data["cuda_source_sha256"]:
+            raise ValueError("Use the CUDA source revision that produced these results")
     groups = {n: checked_rows(data, n) for n in ("64", "512")}
     if data["comparison"] != summarize(data) or data["optimization"] != compare_paths(data):
         raise ValueError("Inconsistent saved comparisons")

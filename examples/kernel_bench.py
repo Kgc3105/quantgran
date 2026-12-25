@@ -5,7 +5,7 @@ import gc
 import gzip
 import hashlib
 from importlib import resources
-from importlib.metadata import version
+from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
 from statistics import median
 import time
@@ -44,7 +44,7 @@ def compare_logits(candidate, reference, targets):
 def mlp_time(model):
     """Time a complete repeated MLP call, including any GPU idle time between launches."""
     layer = model.model.layers[5].mlp
-    x = torch.ones(1, 1, 1536, device="cuda", dtype=torch.float16)
+    x = torch.ones(1, 1, model.config.hidden_size, device="cuda", dtype=torch.float16)
     for _ in range(10):
         layer(x)
     samples = []
@@ -180,24 +180,34 @@ def compare_paths(data):
     return comparisons
 
 
-def run(corpus, steps, repeats, optimize=False):
+def run(corpus, steps, repeats, optimize=False, qwen35=None):
     from transformers import AutoTokenizer
 
-    if not torch.cuda.is_available() or torch.cuda.get_device_capability() != (7, 5):
-        raise RuntimeError("Use the sm_75 CUDA GPU for this experiment")
-    path = find_model("qwen")
-    if not path or path.name != MODELS["qwen"][1]:
+    if not torch.cuda.is_available() or torch.version.hip or torch.cuda.get_device_capability() < (7, 5):
+        raise RuntimeError("Use an NVIDIA CUDA GPU with compute capability 7.5 or newer")
+    if qwen35 and optimize:
+        raise ValueError("CUDA graph replay requires Qwen2.5. Omit --optimize for Qwen3.5.")
+    path = qwen35 or find_model("qwen")
+    if not path or (not qwen35 and path.name != MODELS["qwen"][1]):
         raise ValueError("Missing pinned Qwen snapshot")
-    text = gzip.decompress(corpus.read_bytes()).decode("utf-8")
+    if corpus is None:
+        from examples.validate import PROBES
+        text = "\n\n".join(PROBES.values()) * 8
+    else:
+        text = gzip.decompress(corpus.read_bytes()).decode("utf-8")
     tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
-    size = 577 if optimize else 512
+    size = 577 if optimize or qwen35 else 512
     ids = tokenizer.encode(text, add_special_tokens=False, verbose=False)[:size]
     if len(ids) != size:
         raise ValueError(f"Provide at least {size} test tokens")
     tokens = torch.tensor([ids], dtype=torch.long, device="cuda")
     source = resources.files("quantgran").joinpath("qwen_nf4.cu").read_bytes()
-    data = dict(model="qwen", snapshot=path.name, environment=environment(torch),
-                nvrtc=version("nvidia-cuda-nvrtc-cu12"),
+    try:
+        compiler = version("nvidia-cuda-nvrtc-cu12")
+    except PackageNotFoundError:
+        compiler = None
+    data = dict(model="qwen35-4b" if qwen35 else "qwen", snapshot=path.name, environment=environment(torch),
+                nvrtc=compiler,
                 text_sha256=hashlib.sha256(text.encode()).hexdigest(),
                 cuda_source_sha256=hashlib.sha256(source).hexdigest(), candidates={})
     model = load_model(path, "cuda")
@@ -215,9 +225,9 @@ def run(corpus, steps, repeats, optimize=False):
     reference = trace(model, tokens)
     data["stock_before"] = timings(model, tokens, "stock_before", steps, repeats)
     data["stock_mlp"] = mlp_time(model)
-    variants = [("gate_up_down", True), ("mlp_attention", True)] if optimize else [
+    variants = [("gate_up_down", True), ("mlp_attention", True)] if optimize or qwen35 else [
         ("gate_up", False), ("gate_up_down", True)]
-    if optimize:
+    if optimize or qwen35:
         references = {64: reference, 512: trace(model, tokens, 512)}
     for label, custom_down in variants:
         result = data["candidates"][label] = {}
@@ -227,7 +237,7 @@ def run(corpus, steps, repeats, optimize=False):
                 logits = trace(model, tokens)
                 quality = compare_logits(logits, reference, tokens[0, 65:129].cpu())
                 result["quality"] = quality
-                if optimize:
+                if optimize or qwen35:
                     long_check = compare_logits(trace(model, tokens, 512), references[512],
                                                 tokens[0, 513:577].cpu())
                     result["quality_512"] = long_check
@@ -253,7 +263,8 @@ def run(corpus, steps, repeats, optimize=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("corpus", type=Path)
+    parser.add_argument("corpus", type=Path, nargs="?", help="Optional gzipped text. Defaults to built-in sample text.")
+    parser.add_argument("--qwen35", type=Path, help="Complete local Qwen3.5-4B snapshot for eager decode")
     parser.add_argument("--steps", type=int, default=32)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--optimize", action="store_true", help="Compare attention fusion and CUDA graphs")
@@ -262,7 +273,9 @@ def main():
     if min(args.steps, args.repeats) < 1 or args.output.exists():
         parser.error("Use positive steps and repeats and a fresh output path")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    data = run(args.corpus, args.steps, args.repeats, args.optimize)
+    if args.qwen35 and (args.optimize or not args.qwen35.is_dir()):
+        parser.error("Supply a local Qwen3.5-4B directory without --optimize")
+    data = run(args.corpus, args.steps, args.repeats, args.optimize, args.qwen35)
     save(args.output, data)
     for row in data["comparison"]:
         print(f"{row['kernel']} L={row['prompt_tokens']}  vs stock {row['change_vs_stock_pct']:+.1f}%"

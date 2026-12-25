@@ -1,15 +1,22 @@
-"""Small NVRTC and CUDA driver bindings for the optional Linux decode experiment."""
+"""Small NVRTC and CUDA driver bindings for the optional NVIDIA decode experiment."""
 import ctypes as ct
+from contextlib import nullcontext
+import os
 from functools import lru_cache
 from importlib import resources
-from importlib.metadata import distribution
+from importlib.metadata import distribution, PackageNotFoundError
+from pathlib import Path
+import sys
 
 import torch
 
 P = ct.c_void_p
 # Grid size, output width, number of parameter tensors (apart from the codebook).
 SPECS = {"gate_up": (2240, 8960, 4), "down": (1536, 1536, 2),
-         "qkv": (512, 2048, 9), "attn_out": (384, 1536, 2)}
+         "qkv": (512, 2048, 9), "attn_out": (384, 1536, 2),
+         "gate_up35": (2304, 9216, 4), "down35": (2560, 2560, 2),
+         "qkv35": (2560, 10240, 6), "delta35": (3088, 12352, 8),
+         "out35": (640, 2560, 2)}
 
 
 def _check(status, op):
@@ -17,18 +24,53 @@ def _check(status, op):
         raise RuntimeError(f"{op} failed with CUDA status {status}")
 
 
-def compile_kernel(library=None):
-    """Compile directly to sm_75 machine code, without a driver, GPU or nvcc."""
+def _nvrtc_library():
+    win = sys.platform == "win32"
+    folders = [Path(torch.__file__).parent / "lib"]
+    for package in ("nvidia-cuda-nvrtc-cu12", "nvidia-cuda-nvrtc"):
+        try:
+            root = distribution(package).locate_file("nvidia")
+        except PackageNotFoundError:
+            continue
+        for name in ("cuda_nvrtc", "cu13"):
+            folders.append(root / name / ("bin" if win else "lib"))
+    for folder in folders:
+        for path in sorted(folder.glob("nvrtc64_*.dll" if win else "libnvrtc.so.*"), reverse=True):
+            if ".alt." not in path.name:
+                return path
+    raise RuntimeError("NVRTC not found. Install the CUDA runtime compiler matching your PyTorch build.")
+
+
+def _target(nvrtc, capability):
+    major, minor = capability
+    target = 10 * major + minor
+    count = ct.c_int()
+    _check(nvrtc.nvrtcGetNumSupportedArchs(ct.byref(count)), "nvrtcGetNumSupportedArchs")
+    supported = (ct.c_int * count.value)()
+    _check(nvrtc.nvrtcGetSupportedArchs(supported), "nvrtcGetSupportedArchs")
+    if target < 75 or target not in supported:
+        raise ValueError(f"Requires sm_75 or newer and NVRTC supporting sm_{target}. Use stock NF4.")
+    return f"--gpu-architecture=sm_{target}".encode()
+
+
+def compile_kernel(library=None, *, capability=(7, 5)):
+    """Compile native machine code for one architecture without nvcc."""
     if library is None:
-        library = distribution("nvidia-cuda-nvrtc-cu12").locate_file(
-            "nvidia/cuda_nvrtc/lib/libnvrtc.so.12")
+        library = _nvrtc_library()
+    folder = Path(library).resolve().parent
+    with os.add_dll_directory(str(folder)) if sys.platform == "win32" else nullcontext():
+        return _compile(library, capability)
+
+
+def _compile(library, capability):
     nvrtc = ct.CDLL(str(library))
+    target = _target(nvrtc, capability)
     source = resources.files("quantgran").joinpath("qwen_nf4.cu").read_bytes()
     program = P()
     _check(nvrtc.nvrtcCreateProgram(ct.byref(program), source, b"qwen_nf4.cu", 0, None, None),
            "nvrtcCreateProgram")
     try:
-        flags = (ct.c_char_p * 2)(b"--gpu-architecture=sm_75", b"--std=c++17")
+        flags = (ct.c_char_p * 2)(target, b"--std=c++17")
         status = nvrtc.nvrtcCompileProgram(program, len(flags), flags)
         size = ct.c_size_t()
         if status:
@@ -47,12 +89,12 @@ def compile_kernel(library=None):
 @lru_cache(maxsize=None)
 def load_kernels(device):
     """Retain the loaded module in the PyTorch device context for the process lifetime."""
-    if torch.cuda.get_device_capability(device) != (7, 5):
-        raise ValueError("This experimental kernel targets CUDA compute capability 7.5")
+    capability = torch.cuda.get_device_capability(device)
     with torch.cuda.device(device):
-        driver = ct.CDLL("libcuda.so.1")
+        driver = ct.CDLL("nvcuda.dll" if sys.platform == "win32" else "libcuda.so.1")
         module = P()
-        _check(driver.cuModuleLoadData(ct.byref(module), compile_kernel()), "cuModuleLoadData")
+        image = compile_kernel(capability=capability)
+        _check(driver.cuModuleLoadData(ct.byref(module), image), "cuModuleLoadData")
         functions = {}
         for name in SPECS:
             fn = P()

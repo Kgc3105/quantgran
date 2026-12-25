@@ -1,4 +1,4 @@
-// Qwen2.5-1.5B, one FP16 vector, bitsandbytes NF4, 64 weights per FP32 scale.
+// Qwen2.5-1.5B and Qwen3.5-4B, one FP16 vector, NF4, 64 weights per FP32 scale.
 // No toolkit headers required. Launch with 128 threads.
 using u32 = unsigned int;
 using f16 = unsigned short;
@@ -38,8 +38,9 @@ __device__ __forceinline__ float dot8(uint4 x, u32 w, float level) {
     return sum;
 }
 
-// Grid 2240 x 128. One warp computes one output for both projections.
-extern "C" __global__ void gate_up(
+// One warp computes one output for both projections.
+template<int Width>
+__device__ __forceinline__ void gate_pair(
     const uint4* __restrict__ input, f16* __restrict__ output,
     const float* __restrict__ table,
     const u32* __restrict__ gw, const float* __restrict__ gs,
@@ -49,8 +50,8 @@ extern "C" __global__ void gate_up(
     const float level = table[lane & 15];
     float gate = 0.f, up = 0.f;
     #pragma unroll 2
-    for (int k = lane; k < 1536 / 8; k += 32) {
-        int index = row * (1536 / 8) + k;
+    for (int k = lane; k < Width / 8; k += 32) {
+        int index = row * (Width / 8) + k;
         uint4 x = input[k];
         u32 g = gw[index], u = uw[index];
         gate = fmaf(dot8(x, g, level), gs[index >> 3], gate);
@@ -65,16 +66,27 @@ extern "C" __global__ void gate_up(
     }
 }
 
-// Grid 1536 x 128. Four warps cooperate on each long down-projection row.
-extern "C" __global__ void down(
+extern "C" __global__ void gate_up(const uint4* x, f16* y, const float* t,
+    const u32* g, const float* gs, const u32* u, const float* us) {
+    gate_pair<1536>(x, y, t, g, gs, u, us);
+}
+
+extern "C" __global__ void gate_up35(const uint4* x, f16* y, const float* t,
+    const u32* g, const float* gs, const u32* u, const float* us) {
+    gate_pair<2560>(x, y, t, g, gs, u, us);
+}
+
+// Four warps cooperate on each long down-projection row.
+template<int Width>
+__device__ __forceinline__ void down_row(
     const uint4* __restrict__ input, f16* __restrict__ output,
     const float* __restrict__ table,
     const u32* __restrict__ w, const float* __restrict__ s) {
     const int tid = threadIdx.x;
     const float level = table[tid & 15];
     float sum = 0.f;
-    for (int k = tid; k < 8960 / 8; k += 128) {
-        int index = blockIdx.x * (8960 / 8) + k;
+    for (int k = tid; k < Width / 8; k += 128) {
+        int index = blockIdx.x * (Width / 8) + k;
         sum = fmaf(dot8(input[k], w[index], level), s[index >> 3], sum);
     }
     __shared__ float partial[4];
@@ -85,16 +97,27 @@ extern "C" __global__ void down(
         output[blockIdx.x] = pack((partial[0] + partial[1]) + (partial[2] + partial[3]));
 }
 
-// One warp per 1536-wide attention row. The packed Q/K/V matrices stay
+extern "C" __global__ void down(const uint4* x, f16* y, const float* t,
+    const u32* w, const float* s) {
+    down_row<8960>(x, y, t, w, s);
+}
+
+extern "C" __global__ void down35(const uint4* x, f16* y, const float* t,
+    const u32* w, const float* s) {
+    down_row<9216>(x, y, t, w, s);
+}
+
+// One warp per attention row. The packed Q/K/V matrices stay
 // separate, so the model needs no duplicate weights or offline repacking.
+template<int Width = 1536>
 __device__ __forceinline__ float attention_row(
     const uint4* input, const u32* w, const float* s, int row, float level) {
     const int lane = threadIdx.x & 31;
     float sum = 0.f;
-    #pragma unroll
-    for (int i = 0; i < 6; ++i) {
+    #pragma unroll 2
+    for (int i = 0; i < Width / 256; ++i) {
         int k = lane + 32 * i;
-        int index = row * 192 + k;
+        int index = row * (Width / 8) + k;
         sum = fmaf(dot8(input[k], w[index], level), s[index >> 3], sum);
     }
     return reduce(sum);
@@ -121,4 +144,38 @@ extern "C" __global__ void attn_out(
     int row = blockIdx.x * 4 + (threadIdx.x >> 5);
     float y = attention_row(input, w, s, row, table[threadIdx.x & 15]);
     if (!(threadIdx.x & 31)) output[row] = pack(y);
+}
+
+// The 8192 query outputs include the Qwen3.5 output gate. HF applies it later.
+extern "C" __global__ void qkv35(const uint4* x, f16* y, const float* table,
+    const u32* q, const float* qs, const u32* k, const float* ks,
+    const u32* v, const float* vs) {
+    int r = blockIdx.x * 4 + (threadIdx.x >> 5);
+    int i = r < 8192 ? r : (r < 9216 ? r - 8192 : r - 9216);
+    const u32* w = r < 8192 ? q : (r < 9216 ? k : v);
+    const float* s = r < 8192 ? qs : (r < 9216 ? ks : vs);
+    float result = attention_row<2560>(x, w, s, i, table[threadIdx.x & 15]);
+    if (!(threadIdx.x & 31)) y[r] = pack(result);
+}
+
+// Linear attention input projections in HF call order: QKV, Z, B, A.
+extern "C" __global__ void delta35(const uint4* x, f16* y, const float* table,
+    const u32* qkv, const float* qs, const u32* z, const float* zs,
+    const u32* b, const float* bs, const u32* a, const float* ascale) {
+    int r = blockIdx.x * 4 + (threadIdx.x >> 5);
+    int i = r;
+    const u32* w = qkv;
+    const float* s = qs;
+    if (r >= 12320)      { i -= 12320; w = a; s = ascale; }
+    else if (r >= 12288) { i -= 12288; w = b; s = bs; }
+    else if (r >= 8192)  { i -= 8192; w = z; s = zs; }
+    float result = attention_row<2560>(x, w, s, i, table[threadIdx.x & 15]);
+    if (!(threadIdx.x & 31)) y[r] = pack(result);
+}
+
+extern "C" __global__ void out35(const uint4* x, f16* y, const float* table,
+    const u32* w, const float* s) {
+    int r = blockIdx.x * 4 + (threadIdx.x >> 5);
+    float result = attention_row<4096>(x, w, s, r, table[threadIdx.x & 15]);
+    if (!(threadIdx.x & 31)) y[r] = pack(result);
 }

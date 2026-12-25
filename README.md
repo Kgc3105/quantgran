@@ -71,7 +71,7 @@ print(minimum_bits(weight, max_relative_mse=0.01))  # 4
 | Compare uniform INT4, NF4, GPTQ and AWQ on selected projections | `quantgran-compare` | `compare` extra for local Transformers models |
 | Compare loaded models, measure throughput and score text | `compare_models`, `measure_throughput`, `window_perplexity` | Base and loaded models |
 | Select a measured format under memory, throughput and KL limits | `quantgran-hardware` | Base and benchmark JSON |
-| Experiment with Qwen2.5-1.5B NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported CUDA hardware |
+| Experiment with Qwen2.5-1.5B and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, plus `qwen_decode_graph` for Qwen2.5 only | `gpu` extra and supported NVIDIA hardware |
 
 Install extras from the checkout with `python -m pip install ".[compare,nf4]"` or `python -m pip install ".[gpu]"`. The projection comparison measures interventions on selected matrices. Full-model export and general-purpose inference serving are outside its scope.
 
