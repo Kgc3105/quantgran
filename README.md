@@ -19,7 +19,7 @@ The demo tests two matrices. The regular one first meets the error limit at 4 bi
 
 ### Plan Qwen3.5 weight storage
 
-The 0.2.0 checkout adds support for the dense Qwen3.5 checkpoints. Install this checkout with `python -m pip install .` to use these commands. Start with headers only.
+QuantGran 0.2.0 adds support for dense Qwen3.5 checkpoints. If you have an older version, run `python -m pip install --upgrade quantgran`. Start with headers only.
 
 ```sh
 python -m quantgran --model Qwen/Qwen3.5-4B --plan --memory-budget 4GB --html plan.html
@@ -73,7 +73,9 @@ print(minimum_bits(weight, max_relative_mse=0.01))  # 4
 | Select a measured format under memory, throughput and KL limits | `quantgran-hardware` | Base and benchmark JSON |
 | Experiment with Qwen2.5-1.5B and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported NVIDIA hardware |
 
-Install extras from the checkout with `python -m pip install ".[compare,nf4]"` or `python -m pip install ".[gpu]"`. The projection comparison measures interventions on selected matrices. Full-model export and general-purpose inference serving are outside its scope.
+Install extras with `python -m pip install "quantgran[compare,nf4]"` or `python -m pip install "quantgran[gpu]"`. The projection comparison measures interventions on selected matrices. Full-model export and general-purpose inference serving are outside its scope.
+
+In a [Qwen3.5-4B benchmark](https://github.com/Kgc3105/quantgran/blob/v0.2.0/docs/qwen35.md#benchmark-nf4-decode) on one Quadro RTX 8000, the experimental fused NF4 kernels delivered 75.86 tokens/s versus 61.51 for stock NF4 with CUDA Graphs on both paths. This batch-one result used a 64-token prompt and excludes setup and prefill. Measure your own workload before enabling the kernels.
 
 ## Reproduce a recommendation
 

@@ -1,6 +1,6 @@
 # Qwen3.5 storage and error analysis
 
-Use QuantGran 0.2.0 from this checkout. The CPU scanner needs only the base dependencies. Run the examples from the project root.
+Install with `python -m pip install quantgran==0.2.0`. The CPU scanner needs only the base dependencies. Run modules under `examples` from the root of the matching source checkout.
 
 ## Check a budget without fetching weights
 
@@ -72,7 +72,16 @@ For a full FP16 versus bitsandbytes NF4 benchmark on a CUDA machine with a compl
 
 The experimental backend targets single-token, batch-one decoding on Qwen3.5-4B text models. It fuses the MLP gate, up projection and SiLU product, adds an NF4 down projection and optionally groups the input projections of each attention type. The full-attention gate, rotary embeddings, convolution, recurrent state and cache logic stay with Transformers. Other Qwen3.5 sizes and Qwen4 are outside this kernel path.
 
-Use a CUDA-enabled PyTorch build, a compatible driver, bitsandbytes and an NVRTC installation that supports the GPU's exact compute capability. The minimum is 7.5. On a machine without a matching compiler or layout, use ordinary bitsandbytes inference. Compilation by itself does not establish performance. The 0.2.0 review build has been compiled offline for sm_75, sm_80, sm_86, sm_89, sm_90 and sm_120. It still needs GPU timing and validation.
+Use a CUDA-enabled PyTorch build, a compatible driver, bitsandbytes and an NVRTC installation that supports the GPU's exact compute capability. The minimum is 7.5. On a machine without a matching compiler or layout, use ordinary bitsandbytes inference. Offline compilation passed for sm_75, sm_80, sm_86, sm_89, sm_90 and sm_120. The measurements below cover only a Quadro RTX 8000 (sm_75).
+
+The [full-model run](../benchmarks/qwen35/decode.json) used batch size one and 32 cached decode steps per trial. Rates are median tokens per second over five trials after warmup. Eager stock NF4 pools ten trials taken before and after the custom kernels.
+
+| Prompt tokens | Eager stock NF4 | Eager fused NF4 | FP16 graph | Stock NF4 graph | Fused NF4 graph |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 15.47 | 21.03 | 45.64 | 61.51 | 75.86 |
+| 512 | 15.49 | 21.08 | 44.29 | 58.32 | 71.30 |
+
+With CUDA Graphs enabled on both paths, fusion improved NF4 throughput by 23.3% and 22.3% respectively. The fused graph matched eager stock NF4's top prediction at all 128 checked positions. Its setup took 0.86 and 1.17 seconds respectively. Both setup and prefill are excluded from the rates. To verify the saved measurements and rebuild the [HTML report](../benchmarks/qwen35/decode.html), run `python -m examples.kernel_report benchmarks/qwen35/decode.json decode.html`.
 
 From a source checkout, run the checkpoint-free test first.
 
