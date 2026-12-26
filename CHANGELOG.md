@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0.dev0 (unreleased)
+## 0.3.0
 
 - Add experimental Qwen3-14B NF4 projection and RMSNorm kernels, full-attention graph replay and a paired benchmark.
 - Add `qwen_inference` for fixed-length greedy requests. Automatic selection measures warm prefill and generation on the current device and rejects inaccurate candidates.

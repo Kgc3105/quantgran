@@ -1,6 +1,6 @@
 # Qwen3.5 storage and error analysis
 
-Install with `python -m pip install quantgran==0.2.0`. The CPU scanner needs only the base dependencies. Run modules under `examples` from the root of the matching source checkout.
+Install with `python -m pip install quantgran==0.3.0`. The CPU scanner needs only the base dependencies. Run modules under `examples` from the root of the matching source checkout.
 
 ## Check a budget without fetching weights
 
@@ -123,7 +123,7 @@ Set `custom_attention=False` to test just the MLP. Unsupported layouts and faile
 
 ## Automatic selection
 
-For the unreleased 0.3.0 development build, install this checkout with `python -m pip install ".[gpu]"`. Use a loaded eval-mode Qwen text model and unpadded token IDs of shape `[1, length]` on the embedding device. This example generates exactly 33 new tokens, including the first prediction from prefill.
+For GPU inference, install CUDA-enabled PyTorch and run `python -m pip install "quantgran[gpu]==0.3.0"`. Use a loaded eval-mode Qwen text model and unpadded token IDs of shape `[1, length]` on the embedding device. This example generates exactly 33 new tokens, including the first prediction from prefill.
 
 ```python
 from quantgran import qwen_inference

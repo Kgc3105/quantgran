@@ -19,7 +19,7 @@ The demo tests two matrices. The regular one first meets the error limit at 4 bi
 
 ### Plan Qwen3.5 weight storage
 
-QuantGran 0.2.0 adds support for dense Qwen3.5 checkpoints. If you have an older version, run `python -m pip install --upgrade quantgran`. Start with headers only.
+QuantGran supports dense Qwen3.5 checkpoints. If you have an older version, run `python -m pip install --upgrade quantgran`. Start with headers only.
 
 ```sh
 python -m quantgran --model Qwen/Qwen3.5-4B --plan --memory-budget 4GB --html plan.html
@@ -71,12 +71,24 @@ print(minimum_bits(weight, max_relative_mse=0.01))  # 4
 | Compare uniform INT4, NF4, GPTQ and AWQ on selected projections | `quantgran-compare` | `compare` extra for local Transformers models |
 | Compare loaded models, measure throughput and score text | `compare_models`, `measure_throughput`, `window_perplexity` | Base and loaded models |
 | Select a measured format under memory, throughput and KL limits | `quantgran-hardware` | Base and benchmark JSON |
-| Experiment with Qwen2.5-1.5B, [Qwen3-14B](docs/qwen14.md) and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported NVIDIA hardware |
-| Select a backend for repeated Qwen requests in this development checkout | [`qwen_inference`](docs/qwen35.md#automatic-selection) | PyTorch and Transformers, `gpu` extra for fused NF4 |
+| Experiment with Qwen2.5-1.5B, Qwen3-14B and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported NVIDIA hardware |
+| Select a backend for repeated Qwen requests | [`qwen_inference`](https://github.com/Kgc3105/quantgran/blob/v0.3.0/docs/qwen35.md#automatic-selection) | PyTorch and Transformers, `gpu` extra for fused NF4 |
 
 Install extras with `python -m pip install "quantgran[compare,nf4]"` or `python -m pip install "quantgran[gpu]"`. The projection comparison measures interventions on selected matrices. Full-model export and general-purpose inference serving are outside its scope.
 
-In a [Qwen3.5-4B benchmark](https://github.com/Kgc3105/quantgran/blob/v0.2.0/docs/qwen35.md#benchmark-nf4-decode) on one Quadro RTX 8000, the experimental fused NF4 kernels delivered 75.86 tokens/s versus 61.51 for stock NF4 with CUDA Graphs on both paths. This batch-one result used a 64-token prompt and excludes setup and prefill. Measure your own workload before enabling the kernels.
+## Experimental NF4 inference
+
+QuantGran 0.3.0 can time eligible backends on a loaded Qwen text model and reuse the fastest one that passes its numerical checks. Supply one unpadded prompt on the model's device. The session returns only new token IDs and generates a fixed number of tokens.
+
+```python
+from quantgran import qwen_inference
+
+with qwen_inference(model, prompt_ids, new_tokens=33) as session:
+    print(session.backend)
+    new_ids = session.generate(prompt_ids)
+```
+
+On one Quadro RTX 8000, the fused kernels reached **117.99 tokens/s** on [Qwen3.5-4B](https://github.com/Kgc3105/quantgran/blob/v0.3.0/docs/qwen35.md#paired-benchmark) and **41.39 tokens/s** on [Qwen3-14B](https://github.com/Kgc3105/quantgran/blob/v0.3.0/docs/qwen14.md#measured-decode-throughput). Stock NF4 reached 62.68 and 29.98 tokens/s respectively. These batch-one medians use CUDA Graphs, 64-token prompts and 32 cached steps. They exclude setup and prefill. Automatic tuning took 35–39 seconds on the 4B model, so reuse the session for prompts of the same length.
 
 ## Reproduce a recommendation
 

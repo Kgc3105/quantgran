@@ -1,6 +1,6 @@
 # Qwen3-14B inference
 
-The 0.3.0 development checkout adds support for [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18). This is the dense text model with 40 full-attention layers, 40 query heads and eight key/value heads. It has no DeltaNet layers.
+QuantGran 0.3.0 adds experimental support for [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18). This is the dense text model with 40 full-attention layers, 40 query heads and eight key/value heads. It has no DeltaNet layers.
 
 ## Measured decode throughput
 
