@@ -25,7 +25,7 @@ def gpu_check(*, targets=None, library=None):
     for row in rows:
         try:
             image = compile_kernel(library, capability=divmod(row["sm"], 10),
-                                   delta=True, qwen14=True, gqa=True)
+                                   delta=True, qwen14=True, gqa=True, moe=True)
             row.update(compiled=True, cubin_bytes=len(image))
         except (OSError, AttributeError, ValueError, RuntimeError) as exc:
             row.update(compiled=False, error=str(exc))

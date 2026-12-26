@@ -31,6 +31,13 @@ python -m quantgran --model Qwen/Qwen3.5-35B-A3B --layers 0 --experts 7 --html e
 
 QuantGran supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral. Use
 `profile_routing` to count expert selections and compare routing before and after quantization.
+Pass the profile to [mixed-precision allocation](docs/moe.md#allocate-precision-using-observed-traffic)
+to prioritize frequently used projections within a fixed byte budget.
+
+On a Quadro RTX 8000, the experimental [grouped MoE kernels](docs/moe-decode.md)
+ran one synthetic top-eight routed layer **2.06× faster with NF4** and
+**1.67–1.73× faster with mixed weights** than batched FP16 under CUDA Graph replay.
+These measurements exclude routing, attention and the rest of the model.
 
 ### Choose a precision for each projection
 

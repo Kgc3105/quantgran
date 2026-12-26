@@ -1,6 +1,6 @@
 # Mixture-of-experts checkpoints
 
-QuantGran 0.6.0 development builds support Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE
+QuantGran development builds support Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE
 and Mixtral. Use the base install for storage plans, selective scans, packing and
 restoration. For direct loading and routing profiles, run
 `python -m pip install ".[mixed]"` from the checkout.
@@ -64,9 +64,8 @@ never reduces the reported whole-checkpoint storage.
 
 Follow the [mixed-precision guide](mixed.md) with a complete local checkpoint.
 Every gate, up and down projection has its own candidate scores. Routers and
-shared-expert gating weights retain their original precision. The allocator
-uses reconstruction error and storage costs. It does not use measured traffic
-to rank experts. Restoration preserves the source tensor names and layout,
+shared-expert gating weights retain their original precision in the export.
+Restoration preserves the source tensor names and layout,
 including stacked projections. Allow RAM for at least the largest restored stack
 and space for the complete destination.
 
@@ -90,6 +89,61 @@ The original router can pick different experts after its inputs change.
 Check task quality separately. The profiler temporarily installs hooks and
 records aggregate counts. Keep both models idle during the measurement.
 
+## Allocate precision using observed traffic
+
+Collect a profile on the original eval-mode text decoder using representative
+calibration prompts. Reserve a separate set of prompts for evaluation. Use the
+same checkpoint revision, tokenizer and expert order for profiling and export.
+
+```python
+import json
+from pathlib import Path
+from quantgran import profile_routing, plan_mixed, export_mixed
+
+traffic = profile_routing(original, calibration_samples)
+Path("traffic.json").write_text(json.dumps(traffic), encoding="utf8")
+options = dict(memory_budget="24GiB", routing_profile=traffic)
+plan = plan_mixed("./checkpoint", **options)
+print(plan["payload_bytes"], plan["routing"])
+export_mixed("./checkpoint", "./packed", **options)
+```
+
+The CLI accepts the same JSON for both `plan` and `export`.
+
+```sh
+python -m quantgran.mixed_cli plan ./checkpoint --memory-budget 24GiB --routing-profile traffic.json --json plan.json
+```
+
+The planner starts with the cheapest choice satisfying each matrix's error limit.
+For each possible upgrade it multiplies the reduction in squared weight error
+per extra byte by the projection's estimated use per token. A routed expert
+selected `count` times has weight `(count + top_k / experts) / (tokens + 1)`.
+One uniformly distributed extra token gives even unseen experts a positive
+weight. Shared and dense projections have weight 1. The plan records each
+`routing_weight` and the weighted total. Without a profile all weights are 1.
+
+A profile requires a memory budget and counts for every routed layer. The
+planner checks token totals, expert counts, top-k and the model type when
+present. Histograms alone cannot identify a particular checkpoint or detect
+a change in expert order. They measure selection frequency, ignoring the
+router's mixing coefficients. Changes in workload or routing can affect quality.
+
+Run `python -m examples.routing_allocation --json traffic-test.json` offline.
+The [example results](../benchmarks/routing-allocation.json) use random tiny
+models, 128 calibration tokens and 120 held-out prediction positions per model.
+Both allocations used identical payload bytes within each row. KL compares the
+original next-token distributions to those from each packed model.
+
+| Random model | Payload bytes | Changed projections | Default KL | Profiled KL |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen2-MoE | 367,104 | 11 | 0.000655 | 0.000316 |
+| Qwen3-MoE | 307,200 | 3 | 0.000337 | 0.000330 |
+| Qwen3.5-MoE | 373,424 | 6 | 0.000232 | 0.000155 |
+| Mixtral | 446,976 | 7 | 0.000497 | 0.000223 |
+
+These small runs exercise the allocation and evaluation APIs. Measure quality
+on your own held-out data before choosing a deployment plan.
+
 ## Scope and verification
 
 - Supported inputs are floating-point safetensors with separate Qwen projections,
@@ -97,9 +151,11 @@ records aggregate counts. Keep both models idle during the measurement.
   `[experts, 2 * intermediate, hidden]` and `[experts, hidden, intermediate]`.
   The input dimension of each projection must be divisible by 64.
 - Packed inference uses the original router and evaluates the selected expert
-  projections in eager PyTorch. All packed weights still reside on the selected
-  device. CUDA Graph replay, fused MoE kernels and expert offloading are outside
-  this version. Qwen3.5 multimodal exports load the text decoder only.
+  projections in eager PyTorch by default. Supported Qwen layouts can use
+  [grouped CUDA experts](moe-decode.md) during single-token decoding.
+  All weights reside on the selected device. Full-model MoE CUDA Graph replay
+  and expert offloading remain unsupported. Qwen3.5 multimodal exports load
+  the text decoder only.
 - Run `python -m examples.moe_smoke --json checks.json` for an offline CPU test.
   The [recorded checks](../benchmarks/moe-smoke.json) cover tiny random models,
   export and restoration, four greedy tokens per model and routing on two prompts.

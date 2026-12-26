@@ -20,6 +20,7 @@ from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
 from .routing import profile_routing
+from .moe_cuda import moe_decode
 from .projections import compare_projections
 from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
@@ -34,7 +35,7 @@ __all__ = [
     "analyze_model", "plan_model", "ModelReport",
     "inference_options", "inference_session",
     "export_mixed", "load_mixed", "plan_mixed", "restore_mixed",
-    "profile_routing",
+    "profile_routing", "moe_decode",
 ]
 
 

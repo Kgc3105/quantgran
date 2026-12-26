@@ -19,6 +19,7 @@ def main(argv=None):
             command.add_argument("destination", type=Path)
         if action != "restore":
             command.add_argument("--memory-budget", help="Tensor payload budget, e.g. 6GiB")
+            command.add_argument("--routing-profile", type=Path, help="JSON from profile_routing on this MoE model")
             command.add_argument("--max-relative-mse", type=float, help="Maximum per-projection relative weight MSE")
             command.add_argument("--json", type=Path, help="Write the measured plan to a new file")
     args = parser.parse_args(argv)
@@ -36,6 +37,11 @@ def main(argv=None):
         if args.json and args.action == "export" and args.json.resolve() == args.destination.resolve():
             parser.error("Choose distinct report and checkpoint paths")
         opts = dict(memory_budget=args.memory_budget, max_relative_mse=args.max_relative_mse)
+        if args.routing_profile:
+            profile = json.loads(args.routing_profile.read_bytes())
+            if not isinstance(profile, dict):
+                parser.error("Expected a routing profile object")
+            opts["routing_profile"] = profile
         if args.action == "plan":
             report = plan_mixed(args.checkpoint, **opts)
         else:

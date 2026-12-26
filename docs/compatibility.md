@@ -10,7 +10,8 @@ Use the development checkout for these features. Install PyTorch first, then run
 | Qwen3.5 | Text projections | Hybrid text decoder | Qwen3.5-4B |
 | Llama | Yes | Full attention | Llama 3 8B layout |
 | Mistral | Yes | Graph must fit the attention window | Mistral 7B layout |
-| [Qwen2, Qwen3 and Qwen3.5 MoE, Mixtral](moe.md) | Yes, including individual experts | Eager only | None |
+| [Qwen3 and Qwen3.5 MoE](moe.md) | Yes, including individual experts | Eager session | [Top-eight grouped experts](moe-decode.md), opt-in |
+| [Qwen2-MoE and Mixtral](moe.md) | Yes, including individual experts | Eager only | None |
 
 `plan_model` and `analyze_model` accept local safetensors directories or public Hugging Face model IDs.
 Use local files for gated checkpoints. The scanner requires dense floating-point matrices with input widths
@@ -45,7 +46,9 @@ teacher-forced decode steps with eager inference, checks prefill and cache reset
 The selected path minimizes median warm request latency including prefill. Explicit backends bypass
 automatic comparison. On CPU or ROCm the automatic path uses eager PyTorch.
 
-Replay uses a single NVIDIA device and SDPA or eager attention. Fused execution additionally
+For MoE, `moe_decode` can accelerate supported layers inside an eager session.
+The following requirements apply to dense decoders. Replay uses a single NVIDIA
+device and SDPA or eager attention. Fused execution additionally
 needs compute capability 7.5 or higher, matching NVRTC, bitsandbytes NF4 with 64 weights per
 FP32 scale, FP16 compute, uint8 storage and no double quantization. The shared Llama and Mistral
 kernels expect 32 layers, 4096 hidden units, a 14336-wide SiLU MLP, 32 query heads and 8 KV

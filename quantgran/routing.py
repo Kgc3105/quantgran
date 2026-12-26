@@ -3,7 +3,7 @@ from contextlib import ExitStack
 
 import torch
 
-from ._moe import MOE_TEXT
+from ._moe import MOE_TEXT, expert_id
 
 
 def _routers(model):
@@ -83,4 +83,38 @@ def profile_routing(model, samples, *, reference=None):
         if baseline is not None:
             row["top_k_overlap"] = matches[layer] / (tokens * routers[layer].top_k)
         rows.append(row)
-    return dict(tokens=tokens, layers=rows)
+    return dict(model_type=model.config.model_type, tokens=tokens, layers=rows)
+
+
+def _routing_weights(profile, report, projections):
+    """Validate an observed route histogram and estimate each projection's use per token."""
+    if "moe" not in report or not isinstance(profile, dict):
+        raise ValueError("Routing-aware allocation requires an MoE checkpoint and a routing profile")
+    model_type = report["model_type"]
+    if model_type == "qwen3_5_moe":
+        model_type = "qwen3_5_moe_text"
+    if profile.get("model_type", model_type) != model_type:
+        raise ValueError("Routing profile model type differs from checkpoint")
+    tokens, rows = profile.get("tokens"), profile.get("layers")
+    if type(tokens) is not int or not 0 < tokens <= 2**63 - 1 or not isinstance(rows, list):
+        raise ValueError("Invalid routing profile tokens or layers")
+    experts = report["moe"]["experts_per_layer"]
+    k = report["moe"]["experts_per_token"]
+    layers = {layer for _, layer, component in projections if component == "experts"}
+    rates = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Expected a routing histogram per layer")
+        layer, counts = row.get("layer"), row.get("counts")
+        if (type(layer) is not int or layer not in layers or layer in rates
+                or type(row.get("top_k")) is not int or row["top_k"] != k
+                or not isinstance(counts, list) or len(counts) != experts
+                or any(type(n) is not int or not 0 <= n <= tokens for n in counts)
+                or sum(counts) != k * tokens):
+            raise ValueError(f"Incompatible routing histogram at layer {layer}")
+        # One synthetic token distributed evenly keeps unseen experts eligible.
+        rates[layer] = [(n + k / experts) / (tokens + 1) for n in counts]
+    if rates.keys() != layers:
+        raise ValueError("Missing routed layers in routing profile")
+    return {name: rates[layer][expert_id(name)] if component == "experts" else 1.
+            for name, layer, component in projections}

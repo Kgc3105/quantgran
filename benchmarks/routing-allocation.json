@@ -1,0 +1,220 @@
+{
+  "quantgran": "0.7.0.dev0",
+  "torch": "2.14.1+cpu",
+  "transformers": "5.18.0",
+  "scope": "Tiny random CPU models, 128 calibration tokens, 120 held-out prediction positions",
+  "seed": 704,
+  "results": [
+    {
+      "model_type": "qwen3_moe",
+      "budget_bytes": 307200,
+      "changed_projections": 3,
+      "profile": {
+        "model_type": "qwen3_moe",
+        "tokens": 128,
+        "layers": [
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              49,
+              64,
+              80,
+              63
+            ],
+            "experts_used": 4
+          }
+        ]
+      },
+      "measurements": {
+        "default": {
+          "payload_bytes": 307200,
+          "counts": {
+            "nf4": 17,
+            "int8": 6
+          },
+          "weighted_squared_error": 0.47249651237343987,
+          "kl": 0.0003372090666298165,
+          "top_k_overlap": 0.94140625
+        },
+        "profiled": {
+          "payload_bytes": 307200,
+          "counts": {
+            "int8": 5,
+            "nf4": 18
+          },
+          "weighted_squared_error": 0.4448897351493875,
+          "kl": 0.0003301933188289239,
+          "top_k_overlap": 0.94140625
+        }
+      }
+    },
+    {
+      "model_type": "qwen2_moe",
+      "budget_bytes": 367104,
+      "changed_projections": 11,
+      "profile": {
+        "model_type": "qwen2_moe",
+        "tokens": 128,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              66,
+              91,
+              56,
+              43
+            ],
+            "experts_used": 4
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              39,
+              63,
+              59,
+              95
+            ],
+            "experts_used": 4
+          }
+        ]
+      },
+      "measurements": {
+        "default": {
+          "payload_bytes": 367104,
+          "counts": {
+            "int8": 8,
+            "nf4": 30
+          },
+          "weighted_squared_error": 0.6913590950823512,
+          "kl": 0.0006552984665451779,
+          "top_k_overlap": 0.958984375
+        },
+        "profiled": {
+          "payload_bytes": 367104,
+          "counts": {
+            "nf4": 31,
+            "int8": 7
+          },
+          "weighted_squared_error": 0.6117454735206942,
+          "kl": 0.0003156367807185239,
+          "top_k_overlap": 0.96875
+        }
+      }
+    },
+    {
+      "model_type": "mixtral",
+      "budget_bytes": 446976,
+      "changed_projections": 7,
+      "profile": {
+        "model_type": "mixtral",
+        "tokens": 128,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              70,
+              71,
+              49,
+              66
+            ],
+            "experts_used": 4
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              41,
+              93,
+              73,
+              49
+            ],
+            "experts_used": 4
+          }
+        ]
+      },
+      "measurements": {
+        "default": {
+          "payload_bytes": 446976,
+          "counts": {
+            "nf4": 27,
+            "int8": 5
+          },
+          "weighted_squared_error": 0.8629540310492627,
+          "kl": 0.0004969142269996692,
+          "top_k_overlap": 0.970703125
+        },
+        "profiled": {
+          "payload_bytes": 446976,
+          "counts": {
+            "nf4": 26,
+            "int8": 6
+          },
+          "weighted_squared_error": 0.7725129025062141,
+          "kl": 0.00022317744994924848,
+          "top_k_overlap": 0.978515625
+        }
+      }
+    },
+    {
+      "model_type": "qwen3_5_moe_text",
+      "budget_bytes": 373424,
+      "changed_projections": 6,
+      "profile": {
+        "model_type": "qwen3_5_moe_text",
+        "tokens": 128,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              57,
+              76,
+              57,
+              66
+            ],
+            "experts_used": 4
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              84,
+              56,
+              57,
+              59
+            ],
+            "experts_used": 4
+          }
+        ]
+      },
+      "measurements": {
+        "default": {
+          "payload_bytes": 373424,
+          "counts": {
+            "nf4": 33,
+            "int8": 5,
+            "uniform": 1
+          },
+          "weighted_squared_error": 0.676122860043517,
+          "kl": 0.00023203150625370777,
+          "top_k_overlap": 0.982421875
+        },
+        "profiled": {
+          "payload_bytes": 373424,
+          "counts": {
+            "nf4": 33,
+            "int8": 5,
+            "uniform": 1
+          },
+          "weighted_squared_error": 0.6370184934517967,
+          "kl": 0.00015512192324945747,
+          "top_k_overlap": 0.984375
+        }
+      }
+    }
+  ]
+}

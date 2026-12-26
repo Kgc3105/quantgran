@@ -37,6 +37,10 @@ class MixedTests(unittest.TestCase):
         save_file(self.weights, self.file)
         self.minimum = 7 * (64 + 8) + 3 * 64 * 4
 
+    def test_dense_checkpoint_rejects_route_profile(self):
+        with self.assertRaisesRegex(ValueError, "MoE checkpoint"):
+            plan_mixed(self.source, memory_budget="1GB", routing_profile={})
+
     def test_automatic_formats_and_threshold(self):
         plan = plan_mixed(self.source, max_relative_mse=0.)
         self.assertEqual(plan["counts"], {"uniform": 1, "nf4": 1, "original": 5})

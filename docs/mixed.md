@@ -62,6 +62,8 @@ tokenizer assets, activations, temporary weights and KV caches are excluded.
 The planner starts with the cheapest passing choice for each projection,
 breaking equal costs by lower error. With a budget it then spends remaining
 bytes on the largest available reduction in total squared error per extra byte.
+For MoE checkpoints, an optional [routing profile](moe.md#allocate-precision-using-observed-traffic)
+weights these reductions by estimated expert use. Every matrix must still meet the error limit.
 This greedy rule can leave space unused and has no global optimality guarantee.
 It does not estimate language-model accuracy or latency.
 
@@ -90,10 +92,12 @@ print(compare_models(original, {"packed": packed}, [ids])["results"]["packed"])
 Use representative held-out prompts and the original tokenizer for a real
 evaluation. The example IDs above only exercise the API. `load_mixed` provides
 eager reference inference. It stores packed projections as buffers and
-reconstructs blocks during each forward pass. Expect overhead. The specialized
-bitsandbytes CUDA kernels target a different layout. Load directly onto the
-intended device, keep the original dtypes and avoid converting the model's
-FP32 scales to half precision.
+reconstructs blocks during each forward pass. Expect overhead.
+To use [grouped MoE decode](moe-decode.md), load on CUDA with
+`compute_dtype=torch.float16`. This converts the working model and leaves
+the files unchanged. It preserves FP32 scales and NF4 tables. Avoid calling
+`model.half()` on a packed model because it also converts those buffers.
+Evaluate any change of compute precision for overflow and quality loss.
 
 The packed directory contains `quantgran.json` with the plan and tensor map,
 `quantgran-*.safetensors` shards, the original config and recognized tokenizer

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 (in development)
+
+- Use observed expert counts to prioritize mixed-precision upgrades under a fixed budget.
+- Add opt-in `moe_decode` for single-token top-eight Qwen3 and Qwen3.5 expert layers with FP16 compute and mixed formats.
+- Add `load_mixed(..., compute_dtype=torch.float16)`, preserving FP32 scales and codebooks.
+- Record [synthetic expert timings](docs/moe-decode.md) with eager and CUDA Graph baselines and [offline allocation checks](docs/moe.md#allocate-precision-using-observed-traffic).
+
 ## 0.6.0 (in development)
 
 - Add MoE header plans and selective expert scans for Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral.

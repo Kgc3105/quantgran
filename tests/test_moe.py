@@ -11,7 +11,7 @@ from safetensors.torch import load_file, save_file
 import torch
 
 from quantgran import (analyze_model, export_mixed, inference_options, inference_session,
-                       plan_model, profile_routing, restore_mixed)
+                       plan_mixed, plan_model, profile_routing, restore_mixed)
 from quantgran.__main__ import main
 from quantgran._moe import RoutedExperts
 
@@ -37,6 +37,61 @@ class ExpertCheckpoint(unittest.TestCase):
     def save(self):
         (self.root / "config.json").write_text(json.dumps(self.cfg))
         save_file(self.weights, self.file)
+
+    def test_route_weighted_upgrades_under_fixed_budget(self):
+        for name, tensor in self.weights.items():
+            if name.startswith(self.prefix):
+                tensor[1:].copy_(tensor[0].clone().expand_as(tensor[1:]))
+            elif "self_attn" in name:
+                tensor.zero_()
+        self.save()
+        info = plan_model(self.root)
+        budget = info["retained_bytes"] + info["projection_weights"] * 9 // 16 + 2048
+        profile = dict(model_type="qwen3_moe", tokens=10,
+                       layers=[dict(layer=0, top_k=2, counts=[1, 9, 10])])
+        plain = plan_mixed(self.root, memory_budget=budget)
+        weighted = export_mixed(self.root, self.root / "packed", memory_budget=budget, routing_profile=profile)
+        for plan, index in ((plain, 0), (weighted, 2)):
+            self.assertEqual(plan["payload_bytes"], budget)
+            upgrades = [r for r in plan["rows"] if r["method"] == "int8"]
+            self.assertEqual(len(upgrades), 1)
+            self.assertIn(f".experts.{index}.", upgrades[0]["name"])
+        self.assertNotIn("routing", plain)
+        self.assertAlmostEqual(upgrades[0]["routing_weight"], (10 + 2 / 3) / 11)
+        self.assertAlmostEqual(weighted["routing"]["weighted_squared_error"],
+                               sum(r["routing_weight"] * r["squared_error"] for r in weighted["rows"]))
+        with self.assertRaisesRegex(ValueError, "infeasible"):
+            plan_mixed(self.root, memory_budget=budget, max_relative_mse=0., routing_profile=profile)
+
+    def test_cli_profile_keeps_unseen_experts_eligible(self):
+        from quantgran.mixed_cli import main as mixed
+        path, out = self.root / "traffic.json", self.root / "plan.json"
+        profile = dict(tokens=5, layers=[dict(layer=0, top_k=2, counts=[0, 5, 5])])
+        path.write_text(json.dumps(profile))
+        with contextlib.redirect_stdout(io.StringIO()):
+            mixed(["plan", str(self.root), "--memory-budget", "1GB",
+                   "--routing-profile", str(path), "--json", str(out)])
+        plan = json.loads(out.read_bytes())
+        self.assertEqual(plan["routing"]["tokens"], 5)
+        for row in plan["rows"]:
+            if ".experts.0." in row["name"]:
+                self.assertAlmostEqual(row["routing_weight"], 1/9)
+            elif ".self_attn." in row["name"]:
+                self.assertEqual(row["routing_weight"], 1.)
+
+    def test_reject_incompatible_routing_profiles(self):
+        layer = dict(layer=0, top_k=2, counts=[1, 9, 10])
+        profile = dict(tokens=10, layers=[layer])
+        invalid = [dict(profile, tokens=True), dict(profile, model_type="mixtral"),
+                   dict(profile, layers=[]), dict(profile, layers=[layer, layer])]
+        for change in (dict(top_k=1), dict(layer=1), dict(counts=[10, 10]),
+                       dict(counts=[0, 9, 10]), dict(counts=[0, 9, 11]), dict(counts=[True, 9, 10])):
+            invalid.append(dict(profile, layers=[dict(layer, **change)]))
+        for value in invalid:
+            with self.subTest(profile=value), self.assertRaisesRegex(ValueError, "routing|Routing"):
+                plan_mixed(self.root, memory_budget="1GB", routing_profile=value)
+        with self.assertRaisesRegex(ValueError, "memory budget"):
+            plan_mixed(self.root, max_relative_mse=.01, routing_profile=profile)
 
     def test_topk_changes_usage_only(self):
         a = plan_model(self.root)

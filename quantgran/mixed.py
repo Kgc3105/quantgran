@@ -17,6 +17,7 @@ from ._version import __version__
 from ._moe import MOE_TEXT, install_experts, mixtral_name
 from .packing import PackedWeight, _decode4, _NF4, pack_weight
 from .qwen35 import _budget, _prepare
+from .routing import _routing_weights
 
 _GROUP = 64
 _SHARD_BYTES = 128 << 20
@@ -77,7 +78,7 @@ def _measure(w):
             for m, loss in losses.items() if math.isfinite(loss)]
 
 
-def _allocate(options, retained, budget, limit):
+def _allocate(options, retained, budget, limit, weights=None):
     # Start with the cheapest passing choice for every matrix. At each iteration
     # spend remaining bytes on the largest marginal squared error reduction per byte.
     selected, heap = {}, []
@@ -88,6 +89,8 @@ def _allocate(options, retained, budget, limit):
         for row in options[name]:
             cost = row["bytes"] - current["bytes"]
             gain = current["squared_error"] - row["squared_error"]
+            if weights is not None:
+                gain *= weights[name]
             if cost > 0 and gain > 0:
                 heappush(heap, (-gain / cost, cost, name, current["method"], row["method"]))
 
@@ -122,7 +125,9 @@ def _weights(folder, tensors, names):
 
 
 @torch.no_grad()
-def _plan(checkpoint, memory_budget, max_relative_mse):
+def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile):
+    if routing_profile is not None and memory_budget is None:
+        raise ValueError("Routing-aware allocation requires a memory budget")
     if memory_budget is None and max_relative_mse is None:
         raise ValueError("Supply a memory_budget or max_relative_mse")
     budget = memory_budget if type(memory_budget) is int else _budget(memory_budget)
@@ -135,6 +140,7 @@ def _plan(checkpoint, memory_budget, max_relative_mse):
     if not folder.is_dir():
         raise ValueError("Use a local checkpoint directory")
     _, tensors, projections, report = _prepare(folder, None, None)
+    rates = None if routing_profile is None else _routing_weights(routing_profile, report, projections)
     retained = report["retained_bytes"]
     minimum = retained + sum(_sizes(tensors[n].shape, tensors[n].dtype, "uniform")
                              for n, _, _ in projections)
@@ -142,7 +148,7 @@ def _plan(checkpoint, memory_budget, max_relative_mse):
         raise ValueError(f"Budget is infeasible. Need at least {minimum} payload bytes.")
     names = (name for name, _, _ in projections)
     options = {name: _measure(weight) for name, weight in _weights(folder, tensors, names)}
-    total, chosen = _allocate(options, retained, budget, max_relative_mse)
+    total, chosen = _allocate(options, retained, budget, max_relative_mse, rates)
     rows = [dict(name=name, **choice, candidates=options[name]) for name, choice in chosen.items()]
     plan = dict(model_type=report["model_type"], checkpoint_bytes=report["checkpoint_bytes"],
                 retained_bytes=retained, payload_bytes=total, budget_bytes=budget,
@@ -150,12 +156,17 @@ def _plan(checkpoint, memory_budget, max_relative_mse):
                 counts=dict(Counter(r["method"] for r in rows)), rows=rows)
     if "moe" in report:
         plan["moe"] = report["moe"]
+    if rates is not None:
+        for row in rows:
+            row["routing_weight"] = rates[row["name"]]
+        plan["routing"] = dict(tokens=routing_profile["tokens"], uniform_prior_tokens=1,
+                               weighted_squared_error=sum(r["routing_weight"] * r["squared_error"] for r in rows))
     return plan, tensors
 
 
-def plan_mixed(checkpoint, *, memory_budget=None, max_relative_mse=None):
-    """Measure per-projection choices for a local checkpoint. The budget covers tensor bytes."""
-    return _plan(checkpoint, memory_budget, max_relative_mse)[0]
+def plan_mixed(checkpoint, *, memory_budget=None, max_relative_mse=None, routing_profile=None):
+    """Choose formats under a tensor budget. Optional profile_routing counts weight MoE upgrades."""
+    return _plan(checkpoint, memory_budget, max_relative_mse, routing_profile)[0]
 
 
 @contextmanager
@@ -214,11 +225,11 @@ def _save_shards(folder, items, packed):
 
 
 @torch.no_grad()
-def export_mixed(checkpoint, destination, *, memory_budget=None, max_relative_mse=None):
+def export_mixed(checkpoint, destination, *, memory_budget=None, max_relative_mse=None, routing_profile=None):
     """Plan and write a new QuantGran packed checkpoint. Return its measured plan."""
     folder = Path(checkpoint)
     with _destination(folder, destination) as out:
-        plan, tensors = _plan(folder, memory_budget, max_relative_mse)
+        plan, tensors = _plan(folder, memory_budget, max_relative_mse, routing_profile)
         choices = {row["name"]: row["method"] for row in plan["rows"]}
         entries = {}
 
@@ -395,13 +406,15 @@ class _MixedLinear(torch.nn.Module):
         return parts[0] if len(parts) == 1 else torch.cat(parts, dim=-1)
 
 
-def load_mixed(checkpoint, *, device="cpu"):
-    """Load the text decoder of a local export without constructing a full dense copy."""
+def load_mixed(checkpoint, *, device="cpu", compute_dtype=None):
+    """Load a text decoder. Optional FP16 compute keeps group scales and NF4 tables in FP32."""
     from accelerate import init_empty_weights
     from transformers import AutoConfig, AutoModelForCausalLM
 
     from .decode_graph import FAMILIES
 
+    if compute_dtype not in (None, torch.float16):
+        raise ValueError("Use compute_dtype=torch.float16 or leave it unset")
     folder = Path(checkpoint)
     meta = _read_manifest(folder)
     config = AutoConfig.from_pretrained(folder, trust_remote_code=False, local_files_only=True)
@@ -426,6 +439,8 @@ def load_mixed(checkpoint, *, device="cpu"):
         if config.model_type == "mixtral":
             name = mixtral_name(name)
         if method == "original":
+            if compute_dtype is not None and not name.endswith((".linear_attn.A_log", ".linear_attn.norm.weight")):
+                data = data.to(dtype=compute_dtype)
             state[name] = data
             continue
         module_name = name.removesuffix(".weight")
@@ -433,7 +448,7 @@ def load_mixed(checkpoint, *, device="cpu"):
         linear = model.get_submodule(module_name)
         if type(linear) is not torch.nn.Linear or list(linear.weight.shape) != shape:
             raise ValueError(f"Expected a matching linear projection at {name}")
-        setattr(model.get_submodule(parent), field, _MixedLinear(linear, method, data, scales, dtype))
+        setattr(model.get_submodule(parent), field, _MixedLinear(linear, method, data, scales, compute_dtype or dtype))
         state[module_name + ".codes"] = data
         state[module_name + ".scales"] = scales
     if config.tie_word_embeddings and "lm_head.weight" not in state:
