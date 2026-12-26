@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>QuantGran · Qwen decode measurements</title><style>
+    body{font:16px/1.6 system-ui;color:#173441;background:#f1f6f5;margin:3% auto;padding:0 16px;max-width:1120px}
+    section{background:white;padding:2%;margin:2em 0;border-radius:14px}div{overflow:auto}
+    h1,h2{margin:0;line-height:1.25}table{width:100%;white-space:nowrap;border-collapse:collapse}
+    th,td{text-align:right;padding:8px;border-bottom:1px solid #dde4eb;font-variant-numeric:tabular-nums}
+    th,footer{font-size:14px}td:first-child,th:first-child{text-align:left}
+    tbody th{background:#edf5f3}b{color:#00695c}i{display:block;height:5px;background:#008276;border-radius:4px}
+    tbody+tbody i{background:#4a68bf}tr:hover{background:#f2f8fa}footer{overflow-wrap:anywhere}
+    </style><main><b>QUANTGRAN &nbsp; / &nbsp; CUDA BENCHMARK</b>
+    <h1>Qwen3-14B · Single-request decode</h1>
+    <p>Quadro RTX 8000 · Batch size 1 · 32 cached steps per trial.
+    Rates are medians of 5 timed trials per path and prompt, except eager stock NF4
+    which pools two runs bracketing the custom kernels. All bars use the same scale.</p>
+    <section><h2>64 prompt tokens</h2>
+    <p>With replay, the combined NF4 kernels delivered <b>41.39 tokens/s</b>.
+    Throughput changed by +38.0% vs stock NF4, +142.9% vs FP16
+    and +16.4% vs the MLP kernels alone.</p>
+    <div><table><thead><tr><th>Path</th><th>Decode tok/s</th><th>Trial range</th>
+    <th>Prefill ms</th><th>Setup ms</th><th>Peak GiB</th><th>Top-1 match</th><th>Mean KL</th></tr></thead><tbody><tr><th colspan="8">CUDA graph replay</th></tr><tr><td>FP16</td><td><b>17.04</b>
+            <i style="width:41.165%"></i></td>
+            <td>17.02–17.05</td><td>87.68</td>
+            <td>895.3</td><td>27.553</td><td>100.0%</td><td>0.0000080</td></tr><tr><td>Stock NF4</td><td><b>29.98</b>
+            <i style="width:72.446%"></i></td>
+            <td>29.95–30.00</td><td>111.86</td>
+            <td>1010.1</td><td>9.922</td><td>100.0%</td><td>0.0000082</td></tr><tr><td>NF4 + MLP</td><td><b>35.57</b>
+            <i style="width:85.944%"></i></td>
+            <td>35.55–35.58</td><td>113.01</td>
+            <td>963.8</td><td>9.938</td><td>100.0%</td><td>0.0000088</td></tr><tr><td>NF4 + MLP + attention + RMSNorm</td><td><b>41.39</b>
+            <i style="width:100.000%"></i></td>
+            <td>41.37–41.43</td><td>110.92</td>
+            <td>1025.4</td><td>9.954</td><td>100.0%</td><td>0.0000083</td></tr></tbody><tbody><tr><th colspan="8">Eager execution</th></tr><tr><td>FP16</td><td><b>16.97</b>
+            <i style="width:41.009%"></i></td>
+            <td>16.97–16.99</td><td>88.40</td>
+            <td>—</td><td>27.538</td><td colspan="2">Reference</td></tr><tr><td>Stock NF4</td><td><b>15.22</b>
+            <i style="width:36.772%"></i></td>
+            <td>15.08–15.39</td><td>109.87</td>
+            <td>—</td><td>9.951</td><td colspan="2">Reference</td></tr><tr><td>NF4 + MLP</td><td><b>17.18</b>
+            <i style="width:41.521%"></i></td>
+            <td>17.14–17.22</td><td>109.86</td>
+            <td>—</td><td>9.904</td><td>100.0%</td><td>0.0000074</td></tr><tr><td>NF4 + MLP + attention + RMSNorm</td><td><b>28.52</b>
+            <i style="width:68.916%"></i></td>
+            <td>28.47–28.57</td><td>107.64</td>
+            <td>—</td><td>9.904</td><td>100.0%</td><td>0.0000090</td></tr></tbody></table></div></section><section><h2>512 prompt tokens</h2>
+    <p>With replay, the combined NF4 kernels delivered <b>35.62 tokens/s</b>.
+    Throughput changed by +32.6% vs stock NF4, +101.2% vs FP16
+    and +12.3% vs the MLP kernels alone.</p>
+    <div><table><thead><tr><th>Path</th><th>Decode tok/s</th><th>Trial range</th>
+    <th>Prefill ms</th><th>Setup ms</th><th>Peak GiB</th><th>Top-1 match</th><th>Mean KL</th></tr></thead><tbody><tr><th colspan="8">CUDA graph replay</th></tr><tr><td>FP16</td><td><b>17.70</b>
+            <i style="width:42.769%"></i></td>
+            <td>17.69–17.71</td><td>261.99</td>
+            <td>1653.7</td><td>27.706</td><td>100.0%</td><td>0.0000000</td></tr><tr><td>Stock NF4</td><td><b>26.87</b>
+            <i style="width:64.926%"></i></td>
+            <td>26.77–26.94</td><td>357.96</td>
+            <td>2116.1</td><td>10.215</td><td>100.0%</td><td>0.0000001</td></tr><tr><td>NF4 + MLP</td><td><b>31.71</b>
+            <i style="width:76.619%"></i></td>
+            <td>31.66–31.74</td><td>358.45</td>
+            <td>2091.5</td><td>10.231</td><td>100.0%</td><td>0.0000001</td></tr><tr><td>NF4 + MLP + attention + RMSNorm</td><td><b>35.62</b>
+            <i style="width:86.064%"></i></td>
+            <td>35.07–36.27</td><td>344.96</td>
+            <td>1995.1</td><td>10.244</td><td>100.0%</td><td>0.0000001</td></tr></tbody><tbody><tr><th colspan="8">Eager execution</th></tr><tr><td>FP16</td><td><b>15.93</b>
+            <i style="width:38.481%"></i></td>
+            <td>15.87–15.94</td><td>278.16</td>
+            <td>—</td><td>27.747</td><td colspan="2">Reference</td></tr><tr><td>Stock NF4</td><td><b>15.13</b>
+            <i style="width:36.564%"></i></td>
+            <td>14.98–15.33</td><td>388.90</td>
+            <td>—</td><td>10.226</td><td colspan="2">Reference</td></tr><tr><td>NF4 + MLP</td><td><b>17.13</b>
+            <i style="width:41.381%"></i></td>
+            <td>17.11–17.13</td><td>384.01</td>
+            <td>—</td><td>10.179</td><td>100.0%</td><td>0.0000000</td></tr><tr><td>NF4 + MLP + attention + RMSNorm</td><td><b>28.42</b>
+            <i style="width:68.662%"></i></td>
+            <td>28.30–28.51</td><td>378.88</td>
+            <td>—</td><td>10.180</td><td>100.0%</td><td>0.0000001</td></tr></tbody></table></div></section><footer><p>Setup includes graph preparation and warmup. Decode rates exclude setup and prefill.
+    Peak memory is the maximum allocation recorded by PyTorch. Graph and eager paths use different
+    cache layouts and masks. Compare rows within each group to isolate the effect of custom kernels.</p>
+    <p>Top-1 agreement and forward KL use 64 fixed cached positions per prompt against the corresponding
+    eager reference at the same precision. These checks do not measure task accuracy or NF4 quality relative to FP16.</p>
+    <p>torch 2.8.0+cu126 · transformers 5.18.0 · accelerate 1.15.0 · bitsandbytes 0.50.2 · numpy 2.2.6 · safetensors 0.8.0<br>Checkpoint 40c069824f4251a91eefaf281ebe4c544efd3e18<br>CUDA source SHA-256 a7ff0a44420f4faacc1407e45b8f08251fe072c61ac96c98aaffff33568b0e33</p>
+    </footer></main></html>

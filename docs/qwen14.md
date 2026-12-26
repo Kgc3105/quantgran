@@ -2,6 +2,17 @@
 
 The 0.3.0 development checkout adds support for [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18). This is the dense text model with 40 full-attention layers, 40 query heads and eight key/value heads. It has no DeltaNet layers.
 
+## Measured decode throughput
+
+On one Quadro RTX 8000, the combined NF4 kernels improved throughput over stock NF4 by **38.0% and 32.6%** with CUDA Graphs enabled for both paths. The [raw trials](../benchmarks/qwen14/decode.json) and [HTML report](../benchmarks/qwen14/decode.html) cover a single batch-one run. Values are median cached tokens per second.
+
+| Prompt tokens | FP16 | Stock NF4 | Fused NF4 | FP16 graph | Stock NF4 graph | Fused NF4 graph |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 16.97 | 15.22 | 28.52 | 17.04 | 29.98 | 41.39 |
+| 512 | 15.93 | 15.13 | 28.42 | 17.70 | 26.87 | 35.62 |
+
+Peak PyTorch allocations for the combined graph were 9.95 and 10.24 GiB, compared with 27.55 and 27.71 GiB for the FP16 graph. Prefill took 111 and 345 ms versus 88 and 262 ms for the FP16 graph. The combined graph took 1.03 and 2.00 seconds to prepare. Its top prediction matched eager stock NF4 at all 128 checked positions, and the repeated cache-reset checks passed.
+
 ## Reproduce the benchmark
 
 Install CUDA-enabled PyTorch, then install this checkout with `python -m pip install ".[gpu]"`. Use an NVIDIA GPU with compute capability 7.5 or newer, matching NVRTC, and sufficient free memory. The full comparison loads FP16 and NF4 sequentially. FP16 weights alone occupy about 27.51 GiB. The benchmark checks for at least 31 GiB free before loading FP16. Actual usage depends on the runtime.
