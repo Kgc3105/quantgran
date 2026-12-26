@@ -1,11 +1,11 @@
-"""Opt-in single-token NF4 projection fusion for Qwen2.5-1.5B and Qwen3.5-4B."""
+"""Opt-in single-token NF4 projection fusion for supported Qwen text models."""
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 import math
 
 import torch
 
-from ._cuda_driver import Launch
+from ._cuda_driver import Launch, PointerKernels
 from .packing import _NF4
 
 
@@ -183,6 +183,51 @@ def _attention35(block, table, stream, stats, x, linear_class, delta=None, rng=N
                                output_module=output, width=2560, out_input=4096)
 
 
+def _norm14(module, width, kernels, stream, stats):
+    w = module.weight
+    if (type(module).__name__ != "Qwen3RMSNorm" or module.variance_epsilon != 1e-6
+            or w.shape != (width,) or w.dtype != torch.float16 or not w.is_contiguous()
+            or w.device != stream.device or width not in (128, 5120)):
+        raise ValueError("Expected Qwen3 FP16 RMSNorm with eps=1e-6")
+    original = module.forward
+
+    def forward(x):
+        if (module.training or torch.is_grad_enabled() or x.dtype != torch.float16
+                or x.device != stream.device or not x.is_contiguous() or x.shape[-1] != width
+                or x.ndim not in (3, 4) or x.shape[0] != 1 or not 0 < x.numel() <= 5120*65536
+                or torch.cuda.current_device() != stream.device.index
+                or torch.cuda.current_stream(stream.device) != stream):
+            return original(x)
+        result = torch.empty_like(x)
+        kernels("rms14" if width == 5120 else "head_rms14", x.numel() // width, x, w, result)
+        stats.norm_calls += 1
+        return result
+    return module, forward
+
+
+def _attention14(block, table, stream, stats, x, linear_class, kernels):
+    attn = block.self_attn
+    inputs = (attn.q_proj, attn.k_proj, attn.v_proj)
+    sizes = (5120, 1024, 1024)
+    if (type(attn).__name__ != "Qwen3Attention" or attn.training
+            or any(not isinstance(m, linear_class) for m in (*inputs, attn.o_proj))):
+        raise ValueError("Expected Qwen3Attention with NF4 projections")
+    params = [t for m, n in zip(inputs, sizes) for t in _buffers(m, (n, 5120), stream.device)]
+    fused = Launch("qkv14", table, params)
+    out = Launch("out14", table, _buffers(attn.o_proj, (5120, 5120), stream.device))
+    parts = fused(x, stream.cuda_stream).split(sizes, -1)
+    errors = [_check_close(y, m(x)) for y, m in zip(parts, inputs)]
+    errors.append(_check_close(out(x, stream.cuda_stream), attn.o_proj(x)))
+    prepared = _attention_wrappers(attn, fused, out, stream, stats, sizes=sizes, width=5120, out_input=5120)
+    for norm, probe in ((block.input_layernorm, x), (block.post_attention_layernorm, x),
+                        (attn.q_norm, parts[0].view(1, 1, 40, 128)), (attn.k_norm, parts[1].view(1, 1, 8, 128))):
+        pair = _norm14(norm, probe.shape[-1], kernels, stream, stats)
+        errors.append(_check_close(pair[1](probe), norm(probe)))
+        prepared.append(pair)
+    stats.max_relative_error = max(stats.max_relative_error, *errors)
+    return prepared
+
+
 def _layout(model):
     cfg = model.config
     if not model.training and getattr(cfg, "hidden_act", None) == "silu":
@@ -191,17 +236,21 @@ def _layout(model):
             return "Qwen2MLP", ""
         if cfg.model_type == "qwen3_5_text" and dims == (2560, 9216, 32):
             return "Qwen3_5MLP", "35"
-    raise ValueError("Expected eval-mode Qwen2.5-1.5B or Qwen3.5-4B text decoder")
+        if (cfg.model_type == "qwen3" and dims == (5120, 17408, 40)
+                and (cfg.num_attention_heads, cfg.num_key_value_heads, cfg.head_dim) == (40, 8, 128)
+                and set(cfg.layer_types) == {"full_attention"} and not cfg.attention_bias):
+            return "Qwen3MLP", "14"
+    raise ValueError("Expected eval-mode Qwen2.5-1.5B, Qwen3-14B or Qwen3.5-4B text decoder")
 
 
 @contextmanager
 def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=False, _norm=False):
-    """Temporarily accelerate eligible Qwen2.5-1.5B or Qwen3.5-4B text calls.
+    """Temporarily accelerate eligible Qwen2.5-1.5B, Qwen3-14B or Qwen3.5-4B calls.
 
     Requires an idle, eval-mode, FP16-compute bitsandbytes NF4 model on the
     current NVIDIA GPU (sm_75 or newer and matching NVRTC). Do not move, train, modify, or share the
     model between threads inside this context. Use torch.inference_mode().
-    Multi-token prompts and other unsupported inputs use the original path.
+    Multi-token projections use their original path. Eligible RMSNorms also run at prefill.
     A failed startup check raises before modified forwards are installed.
     """
     mlp_class, suffix = _layout(model)
@@ -221,11 +270,12 @@ def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=F
     prepared = []
     kernels = None
     if _delta or _norm:
-        from ._cuda_driver import DeltaKernels
         from ._qwen_delta import norm_wrapper
-        if not suffix or not custom_attention:
+        if suffix != "35" or not custom_attention:
             raise ValueError("Additional fusions require Qwen3.5-4B and custom attention")
-        kernels = DeltaKernels(stream)
+        kernels = PointerKernels(stream)
+    if suffix == "14" and custom_attention:
+        kernels = PointerKernels(stream, qwen14=True)
     with torch.inference_mode():
         table = torch.tensor(_NF4, dtype=torch.float32, device=device)
         rng = torch.Generator(device=device).manual_seed(701)
@@ -247,7 +297,9 @@ def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=F
             stats.max_relative_error = max(stats.max_relative_error, *errors)
             prepared.append((mlp, _wrapper(mlp, gate, down, stream, stats, width)))
             if custom_attention:
-                if suffix:
+                if suffix == "14":
+                    prepared.extend(_attention14(block, table, stream, stats, x, Linear4bit, kernels))
+                elif suffix == "35":
                     prepared.extend(_attention35(block, table, stream, stats, x, Linear4bit,
                                                  kernels if _delta else None, rng))
                     if _norm:

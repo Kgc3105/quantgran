@@ -8,7 +8,7 @@ import torch
 
 from quantgran import qwen_nf4_decode
 from quantgran.cuda_nf4 import _attention_wrappers, _buffers, _check_close, _eligible, _install, _wrapper, DecodeStats, _layout
-from quantgran._cuda_driver import SPECS, _target
+from quantgran._cuda_driver import SPECS, QWEN14_SPECS, _target
 from quantgran.packing import PackedWeight, _NF4
 
 
@@ -97,6 +97,26 @@ class KernelTests(unittest.TestCase):
             self.assertEqual(SPECS[name], (sum(sizes)//4, sum(sizes), 2 * len(sizes)))
         self.assertEqual(SPECS["gate_up35"], (9216//4, 9216, 4))
         self.assertEqual(SPECS["down35"], (2560, 2560, 2))
+
+    def test_qwen14_layout_and_kernel_dimensions(self):
+        config = SimpleNamespace(model_type="qwen3", hidden_act="silu", hidden_size=5120,
+                                 intermediate_size=17408, num_hidden_layers=40, num_attention_heads=40,
+                                 num_key_value_heads=8, head_dim=128, attention_bias=False,
+                                 layer_types=["full_attention"] * 40)
+        model = SimpleNamespace(training=False, config=config)
+        self.assertEqual(_layout(model), ("Qwen3MLP", "14"))
+        for key, bad in (("num_attention_heads", 32), ("num_key_value_heads", 4), ("head_dim", 64),
+                         ("attention_bias", True), ("layer_types", ["sliding_attention"]),
+                         ("hidden_size", 4096), ("num_hidden_layers", 32), ("intermediate_size", 13824)):
+            with patch.object(config, key, bad), self.assertRaises(ValueError):
+                _layout(model)
+        source = files("quantgran").joinpath("qwen14.cu").read_text(encoding="utf-8")
+        for symbol in (*QWEN14_SPECS, "rms14", "head_rms14"):
+            self.assertIn(f"void {symbol}(", source)
+        self.assertEqual(QWEN14_SPECS["gate_up14"], (17408//4, 17408, 4))
+        self.assertEqual(QWEN14_SPECS["down14"], (5120, 5120, 2))
+        self.assertEqual(QWEN14_SPECS["qkv14"], (56*128//4, 56*128, 6))
+        self.assertEqual(QWEN14_SPECS["out14"], (5120//4, 5120, 2))
 
     def test_qwen35_delta_projection_sharing_and_grad_fallback(self):
         class Delta(torch.nn.Module):

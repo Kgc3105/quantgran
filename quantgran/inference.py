@@ -149,7 +149,7 @@ def qwen_inference(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
     Explicit backends skip tuning. Keep the model idle and call generate inside this
     context only. Prompts must contain one unpadded sequence. CPU uses eager PyTorch.
     """
-    if (model.training or model.config.model_type not in ("qwen2", "qwen3_5_text")
+    if (model.training or model.config.model_type not in ("qwen2", "qwen3", "qwen3_5_text")
             or prompt.ndim != 2 or prompt.size(0) != 1 or not prompt.size(1) or prompt.dtype != torch.long
             or prompt.device != model.get_input_embeddings().weight.device):
         raise ValueError("Expected an eval-mode Qwen model and [1, length] long IDs on its embedding device")

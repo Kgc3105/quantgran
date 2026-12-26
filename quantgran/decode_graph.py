@@ -15,10 +15,10 @@ class _DecodeState:
         cfg = model.config
         self.hybrid = cfg.model_type == "qwen3_5_text"
         expected = {"full_attention", "linear_attention"} if self.hybrid else {"full_attention"}
-        if (model.training or cfg.model_type not in ("qwen2", "qwen3_5_text")
+        if (model.training or cfg.model_type not in ("qwen2", "qwen3", "qwen3_5_text")
                 or set(cfg.layer_types) != expected
                 or cfg._attn_implementation not in ("sdpa", "eager")):
-            raise ValueError("Expected eval-mode Qwen2 or hybrid Qwen3.5 text with SDPA or eager attention")
+            raise ValueError("Expected eval-mode Qwen2, Qwen3 or hybrid Qwen3.5 text with SDPA or eager attention")
         if (ids.dtype != torch.long or ids.ndim != 2 or ids.size(0) != 1 or ids.size(1) < 2
                 or type(max_steps) is not int or max_steps < 1):
             raise ValueError("Provide a [1, length >= 2] long prompt and positive max_steps")
@@ -110,7 +110,7 @@ class _DecodeState:
 
 @contextmanager
 def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
-    """Capture one greedy decode step for a fixed-length Qwen2 or Qwen3.5 text prompt.
+    """Capture one greedy decode step for a fixed-length Qwen2, Qwen3 or Qwen3.5 text prompt.
 
     The yielded decoder starts prefilled. Its token and logits are reused on
     replay. Clone any values you need to retain. No padding or EOS stopping.
@@ -140,6 +140,8 @@ def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
                             raise RuntimeError(f"Unexpected captured kernels {state.capture_counts}")
                         if delta and (stats.delta_layers != 24 or state.extra_counts != (24, 64 if norm else 0)):
                             raise RuntimeError(f"Unexpected recurrent or RMSNorm counts {state.extra_counts}")
+                        if model.config.model_type == "qwen3" and backend == "attention" and state.extra_counts != (0, 160):
+                            raise RuntimeError(f"Unexpected Qwen3-14B RMSNorm counts {state.extra_counts}")
                     yield state
                 finally:
                     state.closed = True

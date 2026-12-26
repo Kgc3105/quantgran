@@ -15,6 +15,7 @@ from examples.gpu import MODELS
 LABELS = ("FP16", "Stock NF4", "NF4 + MLP", "NF4 + MLP + attention")
 GRAPHS = ("fp16_graph", "stock_graph", "mlp_graph", "attention_graph")
 QWEN35_REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+QWEN14_REVISION = "40c069824f4251a91eefaf281ebe4c544efd3e18"
 
 
 def checked_rows(data, n):
@@ -27,11 +28,18 @@ def checked_rows(data, n):
         checks.append(candidate["quality" if n == "64" else "quality_512"])
         groups.append([candidate["timings"][n]])
     hybrid = data["model"] == "qwen35-4b"
-    layers = 32 if hybrid else 28
+    qwen14 = data["model"] == "qwen3-14b"
+    layers = 40 if qwen14 else (32 if hybrid else 28)
     for name, counts in zip(GRAPHS, ([0, 0, 0], [0, 0, 0], [layers, 0, 0], [layers] * 3)):
         row = data["graphs"][name][n]
         if hybrid and row["quality"].get("reset_ok") is not True:
             raise ValueError(f"Missing or failed hybrid cache reset check for {name}")
+        if qwen14:
+            if any(row["quality"].get(key) is not True for key in ("prefill_top1", "reset_ok")):
+                raise ValueError(f"Failed prefill or cache reset check for {name}")
+            if name == "attention_graph" and (row.get("norm_calls") != 160 or
+                                              not 0 <= row.get("probe_relative_l2", 1) <= .005):
+                raise ValueError("Missing or failed Qwen3-14B kernel check")
         if row["captured_calls"] != counts:
             raise ValueError(f"Unexpected captured layer counts for {name}")
         groups.append([row])
@@ -59,7 +67,10 @@ def checked_rows(data, n):
                         or not math.isclose(median(raw), row[field])):
                     raise ValueError(f"Invalid raw samples or median for {field}")
         speeds = [x for r in group for x in r["raw_decode_tokens_s"]]
-        result.append(dict(label=LABELS[index % 4], tps=median(speeds), low=min(speeds), high=max(speeds),
+        label = LABELS[index % 4]
+        if qwen14 and index % 4 == 3:
+            label += " + RMSNorm"
+        result.append(dict(label=label, tps=median(speeds), low=min(speeds), high=max(speeds),
                            prefill=median([x for r in group for x in r["raw_prefill_ms"]]),
                            gib=max(r["peak_allocated_bytes"] for r in group) / 2**30,
                            setup=group[0].get("setup_ms"), quality=check))
@@ -91,12 +102,17 @@ def _section(n, rows, scale):
 
 
 def render(data):
-    hybrid = data["model"] == "qwen35-4b"
-    model_name = "Qwen3.5-4B" if hybrid else "Qwen2.5-1.5B"
-    revision = QWEN35_REVISION if hybrid else MODELS["qwen"][1]
-    if data["model"] not in ("qwen", "qwen35-4b") or data["snapshot"] != revision:
+    supported = {"qwen": ("Qwen2.5-1.5B", MODELS["qwen"][1]),
+                 "qwen35-4b": ("Qwen3.5-4B", QWEN35_REVISION),
+                 "qwen3-14b": ("Qwen3-14B", QWEN14_REVISION)}
+    if data["model"] not in supported or data["snapshot"] != supported[data["model"]][1]:
         raise ValueError("Unexpected Qwen checkpoint")
+    model_name = supported[data["model"]][0]
     source = files("quantgran").joinpath("qwen_nf4.cu").read_text(encoding="utf-8").encode()
+    if data["model"] == "qwen3-14b":
+        source += b"\n" + files("quantgran").joinpath("qwen14.cu").read_text(encoding="utf-8").encode()
+        if hashlib.sha256(source).hexdigest() != data["cuda_source_sha256"]:
+            raise ValueError("Use the matching Qwen3-14B CUDA source")
     if hashlib.sha256(source).hexdigest() != data["cuda_source_sha256"]:
         archived = Path(__file__).resolve().parents[1] / "benchmarks/kernels/20261225T054358_608511Z/qwen_nf4.cu"
         if not archived.is_file() or hashlib.sha256(archived.read_text(encoding="utf-8").encode()).hexdigest() != data["cuda_source_sha256"]:

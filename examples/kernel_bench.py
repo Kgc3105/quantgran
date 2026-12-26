@@ -104,7 +104,7 @@ def summarize(data):
 def graph_trial(model, ids, n, reference, backend, steps, repeats):
     """Measure warm steady-state replay. Time cold preparation separately."""
     prompt = ids[:, :n]
-    if model.config.model_type == "qwen3_5_text":
+    if model.config.model_type in ("qwen3", "qwen3_5_text"):
         with torch.inference_mode():
             expected = model(input_ids=prompt, use_cache=True, logits_to_keep=1).logits[:, -1].argmax(-1, keepdim=True)
     torch.cuda.synchronize()
@@ -115,7 +115,7 @@ def graph_trial(model, ids, n, reference, backend, steps, repeats):
         torch.cuda.synchronize()
         result = dict(setup_ms=1000 * (time.perf_counter() - start),
                       captured_calls=getattr(decoder, "capture_counts", (0, 0, 0)))
-        if backend in ("delta", "delta_norm"):
+        if backend in ("delta", "delta_norm") or (model.config.model_type == "qwen3" and backend == "attention"):
             result["delta_calls"], result["norm_calls"] = decoder.extra_counts
             result["probe_relative_l2"] = decoder.stats.max_relative_error
         first = decoder.token.clone()
@@ -124,7 +124,7 @@ def graph_trial(model, ids, n, reference, backend, steps, repeats):
             decoder.step(ids[:, i:i + 1])
             logits.append(decoder.logits[0].float().cpu())
         result["quality"] = compare_logits(torch.stack(logits), reference, ids[0, n + 1:n + 65].cpu())
-        if model.config.model_type == "qwen3_5_text":
+        if model.config.model_type in ("qwen3", "qwen3_5_text"):
             result["quality"]["prefill_top1"] = torch.equal(first, expected)
             result["quality"]["accepted"] &= result["quality"]["prefill_top1"]
             # A stale recurrent state can pass a single trace but break subsequent requests.
@@ -191,21 +191,31 @@ def compare_paths(data):
             changes = {base: 100 * (rates[key] / rates[base] - 1)
                        for base in ("gate_up_down", "stock", "fp16", "stock_graph", "fp16_graph")
                        if base in rates and base != key}
-            if data.get("model") == "qwen35-4b" and "mlp_attention" in rates and key.endswith("_graph"):
+            if data.get("model") in ("qwen35-4b", "qwen3-14b") and "mlp_attention" in rates and key.endswith("_graph"):
                 changes["mlp_attention"] = 100 * (rates[key] / rates["mlp_attention"] - 1)
             comparisons.append(dict(prompt_tokens=int(n), path=key, tokens_s=rates[key],
                                     change_pct=changes))
     return comparisons
 
 
-def run(corpus, steps, repeats, optimize=False, qwen35=None):
+def run(corpus, steps, repeats, optimize=False, qwen35=None, qwen14=None):
     from transformers import AutoTokenizer
 
     if not torch.cuda.is_available() or torch.version.hip or torch.cuda.get_device_capability() < (7, 5):
         raise RuntimeError("Use an NVIDIA CUDA GPU with compute capability 7.5 or newer")
-    path = qwen35 or find_model("qwen")
-    if not path or (not qwen35 and path.name != MODELS["qwen"][1]):
+    path = qwen14 or qwen35 or find_model("qwen")
+    if not path or (not qwen35 and not qwen14 and path.name != MODELS["qwen"][1]):
         raise ValueError("Missing pinned Qwen snapshot")
+    if qwen14:
+        from transformers import AutoConfig
+        from quantgran.cuda_nf4 import _layout
+        from types import SimpleNamespace
+        cfg = AutoConfig.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+        if _layout(SimpleNamespace(config=cfg, training=False))[1] != "14":
+            raise ValueError("Expected Qwen3-14B")
+        if torch.cuda.mem_get_info()[0] < 31 * 2**30:
+            raise RuntimeError("Insufficient free memory for the 14B FP16 baseline plus workspace")
+        optimize = True
     if corpus is None:
         from examples.validate import PROBES
         text = "\n\n".join(PROBES.values()) * 8
@@ -218,14 +228,18 @@ def run(corpus, steps, repeats, optimize=False, qwen35=None):
         raise ValueError(f"Provide at least {size} test tokens")
     tokens = torch.tensor([ids], dtype=torch.long, device="cuda")
     source = resources.files("quantgran").joinpath("qwen_nf4.cu").read_bytes()
+    if qwen14:
+        source += b"\n" + resources.files("quantgran").joinpath("qwen14.cu").read_bytes()
     try:
         compiler = version("nvidia-cuda-nvrtc-cu12")
     except PackageNotFoundError:
         compiler = None
-    data = dict(model="qwen35-4b" if qwen35 else "qwen", snapshot=path.name, environment=environment(torch),
+    label = "qwen3-14b" if qwen14 else ("qwen35-4b" if qwen35 else "qwen")
+    data = dict(model=label, snapshot=path.name, environment=environment(torch),
                 nvrtc=compiler,
                 text_sha256=hashlib.sha256(text.encode()).hexdigest(),
                 cuda_source_sha256=hashlib.sha256(source).hexdigest(), candidates={})
+    print(f"Loading {label} FP16 with {torch.cuda.mem_get_info()[0] / 2**30:.2f} GiB free", flush=True)
     model = load_model(path, "cuda")
     data["fp16"] = timings(model, tokens, "fp16", steps, repeats)
     data["fp16_mlp"] = mlp_time(model)
@@ -235,6 +249,7 @@ def run(corpus, steps, repeats, optimize=False, qwen35=None):
     del model
     gc.collect()
     torch.cuda.empty_cache()
+    print(f"Loading {label} NF4 with {torch.cuda.mem_get_info()[0] / 2**30:.2f} GiB free", flush=True)
     model = load_model(path, "cuda", nf4=True)
     if any(t.device != tokens.device for t in model.parameters()):
         raise RuntimeError("NF4 model must fit entirely on the current GPU")
@@ -280,7 +295,9 @@ def run(corpus, steps, repeats, optimize=False, qwen35=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path, nargs="?", help="Optional gzipped text. Defaults to built-in sample text.")
-    parser.add_argument("--qwen35", type=Path, help="Complete local Qwen3.5-4B snapshot")
+    family = parser.add_mutually_exclusive_group()
+    family.add_argument("--qwen35", type=Path, help="Complete local Qwen3.5-4B snapshot")
+    family.add_argument("--qwen14", type=Path, help="Local Qwen3-14B snapshot, includes graph replay")
     parser.add_argument("--steps", type=int, default=32)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--optimize", action="store_true", help="Compare attention fusion and CUDA graphs")
@@ -291,7 +308,11 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.qwen35 and not args.qwen35.is_dir():
         parser.error("Supply a local Qwen3.5-4B directory")
-    data = run(args.corpus, args.steps, args.repeats, args.optimize, args.qwen35)
+    if args.qwen14:
+        if not args.qwen14.is_dir():
+            parser.error("Supply a local Qwen3-14B directory")
+        args.optimize = True
+    data = run(args.corpus, args.steps, args.repeats, args.optimize, args.qwen35, args.qwen14)
     save(args.output, data)
     for row in data["comparison"]:
         print(f"{row['kernel']} L={row['prompt_tokens']}  vs stock {row['change_vs_stock_pct']:+.1f}%"

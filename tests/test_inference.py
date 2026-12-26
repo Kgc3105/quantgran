@@ -61,6 +61,8 @@ class InferenceTests(unittest.TestCase):
         device = SimpleNamespace(is_cuda=True, size=lambda i: 4, device="cuda")
         with patch("torch.cuda.get_device_capability", return_value=(7, 5)), patch("torch.version.hip", None):
             self.assertIn("delta_norm", _candidates(self.model, device))
+            with patch.object(self.model.config, "model_type", "qwen3"):
+                self.assertEqual(_candidates(self.model, device), ["eager", "stock", "mlp", "attention"])
             self.model.is_loaded_in_4bit = False
             self.assertEqual(_candidates(self.model, device), ["eager", "stock"])
 

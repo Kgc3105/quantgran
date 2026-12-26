@@ -17,6 +17,8 @@ SPECS = {"gate_up": (2240, 8960, 4), "down": (1536, 1536, 2),
          "gate_up35": (2304, 9216, 4), "down35": (2560, 2560, 2),
          "qkv35": (2560, 10240, 6), "delta35": (3088, 12352, 8),
          "out35": (640, 2560, 2)}
+QWEN14_SPECS = {"gate_up14": (4352, 17408, 4), "down14": (5120, 5120, 2),
+                "qkv14": (1792, 7168, 6), "out14": (1280, 5120, 2)}
 
 
 def _check(status, op):
@@ -53,21 +55,23 @@ def _target(nvrtc, capability):
     return f"--gpu-architecture=sm_{target}".encode()
 
 
-def compile_kernel(library=None, *, capability=(7, 5), delta=False):
+def compile_kernel(library=None, *, capability=(7, 5), delta=False, qwen14=False):
     """Compile native machine code for one architecture without nvcc."""
     if library is None:
         library = _nvrtc_library()
     folder = Path(library).resolve().parent
     with os.add_dll_directory(str(folder)) if sys.platform == "win32" else nullcontext():
-        return _compile(library, capability, delta)
+        return _compile(library, capability, delta, qwen14)
 
 
-def _compile(library, capability, delta):
+def _compile(library, capability, delta, qwen14):
     nvrtc = ct.CDLL(str(library))
     target = _target(nvrtc, capability)
     source = resources.files("quantgran").joinpath("qwen_nf4.cu").read_bytes()
     if delta:
         source += b"\n" + resources.files("quantgran").joinpath("qwen_delta.cu").read_bytes()
+    if qwen14:
+        source += b"\n" + resources.files("quantgran").joinpath("qwen14.cu").read_bytes()
     program = P()
     _check(nvrtc.nvrtcCreateProgram(ct.byref(program), source, b"qwen_nf4.cu", 0, None, None),
            "nvrtcCreateProgram")
@@ -89,16 +93,18 @@ def _compile(library, capability, delta):
 
 
 @lru_cache(maxsize=None)
-def load_kernels(device, delta=False):
+def load_kernels(device, delta=False, qwen14=False):
     """Retain the loaded module in the PyTorch device context for the process lifetime."""
     capability = torch.cuda.get_device_capability(device)
     with torch.cuda.device(device):
         driver = ct.CDLL("nvcuda.dll" if sys.platform == "win32" else "libcuda.so.1")
         module = P()
-        image = compile_kernel(capability=capability, delta=delta)
+        image = compile_kernel(capability=capability, delta=delta, qwen14=qwen14)
         _check(driver.cuModuleLoadData(ct.byref(module), image), "cuModuleLoadData")
         functions = {}
         names = ("prepare35", "recurrent35", "gated35", "rms35") if delta else SPECS
+        if qwen14:
+            names = (*QWEN14_SPECS, "rms14", "head_rms14")
         for name in names:
             fn = P()
             _check(driver.cuModuleGetFunction(ct.byref(fn), module, name.encode()), name)
@@ -106,11 +112,11 @@ def load_kernels(device, delta=False):
         return driver, module, functions
 
 
-class DeltaKernels:
+class PointerKernels:
     """Launch fixed-layout, pointer-only kernels on the owning stream."""
 
-    def __init__(self, stream):
-        driver, _, self.functions = load_kernels(stream.device, delta=True)
+    def __init__(self, stream, *, qwen14=False):
+        driver, _, self.functions = load_kernels(stream.device, delta=not qwen14, qwen14=qwen14)
         self.launch = driver.cuLaunchKernel
         self.stream = P(stream.cuda_stream)
 
@@ -124,10 +130,11 @@ class Launch:
     """Bind immutable weight arguments once. Build input/output arguments per call."""
 
     def __init__(self, name, table, weights):
-        driver, _, functions = load_kernels(table.device)
+        is14 = name in QWEN14_SPECS
+        driver, _, functions = load_kernels(table.device, delta=False, qwen14=is14)
         self.launch = driver.cuLaunchKernel
         self.fn = functions[name]
-        self.grid, self.width, count = SPECS[name]
+        self.grid, self.width, count = (QWEN14_SPECS if is14 else SPECS)[name]
         if len(weights) != count:
             raise ValueError(f"Wrong number of kernel parameters for {name}")
         self.tensors = (table, *weights)
