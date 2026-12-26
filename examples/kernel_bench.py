@@ -104,6 +104,9 @@ def summarize(data):
 def graph_trial(model, ids, n, reference, backend, steps, repeats):
     """Measure warm steady-state replay. Time cold preparation separately."""
     prompt = ids[:, :n]
+    if model.config.model_type == "qwen3_5_text":
+        with torch.inference_mode():
+            expected = model(input_ids=prompt, use_cache=True, logits_to_keep=1).logits[:, -1].argmax(-1, keepdim=True)
     torch.cuda.synchronize()
     torch.cuda.empty_cache()
     torch.cuda.reset_peak_memory_stats()
@@ -112,12 +115,18 @@ def graph_trial(model, ids, n, reference, backend, steps, repeats):
         torch.cuda.synchronize()
         result = dict(setup_ms=1000 * (time.perf_counter() - start),
                       captured_calls=getattr(decoder, "capture_counts", (0, 0, 0)))
+        if backend in ("delta", "delta_norm"):
+            result["delta_calls"], result["norm_calls"] = decoder.extra_counts
+            result["probe_relative_l2"] = decoder.stats.max_relative_error
+        first = decoder.token.clone()
         logits = []
         for i in range(n, n + 64):
             decoder.step(ids[:, i:i + 1])
             logits.append(decoder.logits[0].float().cpu())
         result["quality"] = compare_logits(torch.stack(logits), reference, ids[0, n + 1:n + 65].cpu())
         if model.config.model_type == "qwen3_5_text":
+            result["quality"]["prefill_top1"] = torch.equal(first, expected)
+            result["quality"]["accepted"] &= result["quality"]["prefill_top1"]
             # A stale recurrent state can pass a single trace but break subsequent requests.
             decoder.prefill(prompt)
             decoder.step(ids[:, n:n + 1])

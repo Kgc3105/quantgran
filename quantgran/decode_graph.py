@@ -97,10 +97,12 @@ class _DecodeState:
         self.prefill(ids)
         self.graph = torch.cuda.CUDAGraph()
         if self.stats:
+            extra = self.stats.delta_calls, self.stats.norm_calls
             before = (self.stats.fused_calls, self.stats.qkv_calls, self.stats.output_calls)
         with torch.cuda.graph(self.graph, stream=self.stream):
             self.logits = self._decode()
         if self.stats:
+            self.extra_counts = (self.stats.delta_calls - extra[0], self.stats.norm_calls - extra[1])
             self.capture_counts = tuple(v - u for v, u in zip(
                 (self.stats.fused_calls, self.stats.qkv_calls, self.stats.output_calls), before))
         self.prefill(ids)
@@ -114,8 +116,10 @@ def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
     replay. Clone any values you need to retain. No padding or EOS stopping.
     Keep the model idle and unchanged for this context's entire lifetime.
     """
-    if backend not in ("stock", "mlp", "attention"):
-        raise ValueError("Expected stock, mlp or attention")
+    if backend not in ("stock", "mlp", "attention", "delta", "delta_norm"):
+        raise ValueError("Expected stock, mlp, attention, delta or delta_norm")
+    delta = backend in ("delta", "delta_norm")
+    norm = backend == "delta_norm"
     if not ids.is_cuda or any(t.device != ids.device for t in model.parameters()):
         raise ValueError("Use one CUDA device for the model and prompt")
     with torch.cuda.device(ids.device), torch.inference_mode():
@@ -123,7 +127,7 @@ def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
         stream.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(stream):
             kernels = (nullcontext() if backend == "stock" else
-                       qwen_nf4_decode(model, custom_attention=backend == "attention"))
+                       qwen_nf4_decode(model, custom_attention=backend != "mlp", _delta=delta, _norm=norm))
             with kernels as stats:
                 state = _DecodeState(model, ids, max_steps)
                 state.stats = stats
@@ -131,9 +135,11 @@ def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
                     state.capture(ids)
                     if stats:
                         layers = stats.layers
-                        expected = (layers, layers, layers) if backend == "attention" else (layers, 0, 0)
+                        expected = (layers, 0, 0) if backend == "mlp" else (layers, layers, layers)
                         if state.capture_counts != expected:
                             raise RuntimeError(f"Unexpected captured kernels {state.capture_counts}")
+                        if delta and (stats.delta_layers != 24 or state.extra_counts != (24, 64 if norm else 0)):
+                            raise RuntimeError(f"Unexpected recurrent or RMSNorm counts {state.extra_counts}")
                     yield state
                 finally:
                     state.closed = True

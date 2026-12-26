@@ -1,0 +1,417 @@
+{
+  "version": "0.3.0.dev0",
+  "snapshot": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "environment": {
+    "python": "3.10.12",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "accelerate": "1.15.0",
+      "bitsandbytes": "0.50.2",
+      "numpy": "2.2.6",
+      "safetensors": "0.8.0"
+    },
+    "cuda_build": "12.6",
+    "cuda_available": true,
+    "gpu": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "free_bytes": 47166128128,
+    "total_bytes": 50753241088
+  },
+  "text_sha256": "9b42514a9670874c2c38dca68bb5a3b5a89e5b3a61654ae3b525d577b15d67bb",
+  "graphs": {
+    "64": {
+      "stock": {
+        "setup_ms": 1049.4310706853867,
+        "captured_calls": [
+          0,
+          0,
+          0
+        ],
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 6.153288720423454e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          62.77238942661714,
+          62.73265047605206,
+          62.672039556966446,
+          62.67539552598169,
+          62.67466705033486
+        ],
+        "decode_tokens_s": 62.67539552598169,
+        "raw_prefill_ms": [
+          83.48441496491432,
+          83.43225717544556,
+          83.27999338507652,
+          83.51092785596848,
+          84.71575379371643
+        ],
+        "prefill_ms": 83.48441496491432,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3423887872
+      },
+      "attention": {
+        "setup_ms": 1320.6532560288906,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 8.234520528016214e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          77.28821735303745,
+          77.30689483395936,
+          77.3008103760327,
+          77.29885779224448,
+          77.29800291574966
+        ],
+        "decode_tokens_s": 77.29885779224448,
+        "raw_prefill_ms": [
+          86.66535839438438,
+          84.10682529211044,
+          83.51165801286697,
+          83.77379179000854,
+          84.18034762144089
+        ],
+        "prefill_ms": 84.10682529211044,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3432450048
+      },
+      "delta": {
+        "setup_ms": 1371.9972595572472,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "delta_calls": 24,
+        "norm_calls": 0,
+        "probe_relative_l2": 0.0008154918323270977,
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 7.569042438846775e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          105.98072661038138,
+          106.07125219597874,
+          105.94520930862664,
+          105.93326358292136,
+          106.02789715195914
+        ],
+        "decode_tokens_s": 105.98072661038138,
+        "raw_prefill_ms": [
+          86.6277925670147,
+          86.15970611572266,
+          84.20790731906891,
+          85.43234691023827,
+          84.70041677355766
+        ],
+        "prefill_ms": 85.43234691023827,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3440994304
+      },
+      "delta_norm": {
+        "setup_ms": 739.936999976635,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "delta_calls": 24,
+        "norm_calls": 64,
+        "probe_relative_l2": 0.0008154918323270977,
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 9.820332031638836e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          117.98923105873821,
+          118.0156231068326,
+          117.95959318983185,
+          118.07388916813095,
+          117.87112953854474
+        ],
+        "decode_tokens_s": 117.98923105873821,
+        "raw_prefill_ms": [
+          77.9997780919075,
+          77.25483551621437,
+          77.43096351623535,
+          77.54185423254967,
+          77.19502970576286
+        ],
+        "prefill_ms": 77.43096351623535,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3449513984
+      },
+      "attention_after": {
+        "setup_ms": 862.9858829081059,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 8.234520528016214e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          77.09227023306302,
+          77.09890664121934,
+          77.1105817700166,
+          77.09487871514546,
+          77.09435838844567
+        ],
+        "decode_tokens_s": 77.09487871514546,
+        "raw_prefill_ms": [
+          84.80263501405716,
+          83.99028703570366,
+          84.06210318207741,
+          83.98102968931198,
+          84.54801514744759
+        ],
+        "prefill_ms": 84.06210318207741,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3458009088
+      }
+    },
+    "512": {
+      "stock": {
+        "setup_ms": 1187.932826578617,
+        "captured_calls": [
+          0,
+          0,
+          0
+        ],
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 4.546786833496057e-07,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          59.11869725624871,
+          59.04451034537122,
+          59.055120853925125,
+          58.83102890986307,
+          58.79105380604374
+        ],
+        "decode_tokens_s": 59.04451034537122,
+        "raw_prefill_ms": [
+          147.12383225560188,
+          146.82290703058243,
+          147.18255773186684,
+          147.31711521744728,
+          147.42853865027428
+        ],
+        "prefill_ms": 147.18255773186684,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3597689344
+      },
+      "attention": {
+        "setup_ms": 1158.2915373146534,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 1.0175796288873132e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          72.88231269913292,
+          72.91726351259496,
+          72.71137607259301,
+          72.77116504243833,
+          72.85172446009422
+        ],
+        "decode_tokens_s": 72.85172446009422,
+        "raw_prefill_ms": [
+          147.43873104453087,
+          147.52822369337082,
+          147.698063403368,
+          147.74421602487564,
+          147.1126563847065
+        ],
+        "prefill_ms": 147.52822369337082,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3606251520
+      },
+      "delta": {
+        "setup_ms": 1082.1054317057133,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "delta_calls": 24,
+        "norm_calls": 0,
+        "probe_relative_l2": 0.0008154918323270977,
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 7.28945267810864e-07,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          98.63770408902099,
+          98.53662241830077,
+          98.5956282090094,
+          98.45453616855215,
+          98.48451913610052
+        ],
+        "decode_tokens_s": 98.53662241830077,
+        "raw_prefill_ms": [
+          148.24434369802475,
+          148.46716076135635,
+          147.96601608395576,
+          149.03322234749794,
+          147.98442274332047
+        ],
+        "prefill_ms": 148.24434369802475,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3614795776
+      },
+      "delta_norm": {
+        "setup_ms": 1047.535426914692,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "delta_calls": 24,
+        "norm_calls": 64,
+        "probe_relative_l2": 0.0008154918323270977,
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 9.787079199902805e-07,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          108.80003129006332,
+          108.74786091075596,
+          108.64863908511634,
+          108.69067648073764,
+          108.79965232483386
+        ],
+        "decode_tokens_s": 108.74786091075596,
+        "raw_prefill_ms": [
+          143.85804161429405,
+          143.16345751285553,
+          143.05636286735535,
+          143.26860010623932,
+          143.26337352395058
+        ],
+        "prefill_ms": 143.26337352395058,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3622791168
+      },
+      "attention_after": {
+        "setup_ms": 1186.416894197464,
+        "captured_calls": [
+          32,
+          32,
+          32
+        ],
+        "quality": {
+          "positions": 64,
+          "kl_from_stock": 1.0175796288873132e-06,
+          "top1_agreement": 1.0,
+          "accepted": true,
+          "prefill_top1": true,
+          "reset_ok": true
+        },
+        "raw_decode_tokens_s": [
+          72.25609889648956,
+          71.96287819859208,
+          72.2100243963299,
+          71.85856046297677,
+          72.19846063977232
+        ],
+        "decode_tokens_s": 72.19846063977232,
+        "raw_prefill_ms": [
+          148.36708828806877,
+          148.66971969604492,
+          148.40224757790565,
+          150.09290724992752,
+          148.63436296582222
+        ],
+        "prefill_ms": 148.63436296582222,
+        "decode_steps": 32,
+        "peak_allocated_bytes": 3631810560
+      }
+    }
+  },
+  "comparison": [
+    {
+      "prompt_tokens": 64,
+      "backend": "delta",
+      "baseline_tps": 77.19939956152703,
+      "tokens_s": 105.98072661038138,
+      "change_pct": 37.281801687998836
+    },
+    {
+      "prompt_tokens": 64,
+      "backend": "delta_norm",
+      "baseline_tps": 77.19939956152703,
+      "tokens_s": 117.98923105873821,
+      "change_pct": 52.8369802471095
+    },
+    {
+      "prompt_tokens": 512,
+      "backend": "delta",
+      "baseline_tps": 72.48373748454128,
+      "tokens_s": 98.53662241830077,
+      "change_pct": 35.943076113198245
+    },
+    {
+      "prompt_tokens": 512,
+      "backend": "delta_norm",
+      "baseline_tps": 72.48373748454128,
+      "tokens_s": 108.74786091075596,
+      "change_pct": 50.03070300279258
+    }
+  ],
+  "sources": {
+    "qwen_nf4.cu": "8c7473ce9e64152183488dce7b812ceb101a8a10014426fab42529cc80d82d7c",
+    "qwen_delta.cu": "c0830ccb196e305ff3f8afaf367d078bfa5d5340a785295435cd21b40b330745"
+  }
+}

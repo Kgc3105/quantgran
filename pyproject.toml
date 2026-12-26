@@ -46,4 +46,4 @@ packages = ["quantgran"]
 version = {attr = "quantgran._version.__version__"}
 
 [tool.setuptools.package-data]
-quantgran = ["hardware.html", "qwen_nf4.cu"]
+quantgran = ["hardware.html", "qwen_nf4.cu", "qwen_delta.cu"]

@@ -17,6 +17,9 @@ class DecodeStats:
     output_calls: int = 0
     fallback_calls: int = 0
     max_relative_error: float = 0.0
+    delta_layers: int = 0
+    delta_calls: int = 0
+    norm_calls: int = 0
 
 
 def _buffers(layer, shape, device, *, bias=False):
@@ -150,7 +153,7 @@ def _prepare_attention(attn, table, stream, stats, x, linear_class):
     return _attention_wrappers(attn, qkv, out, stream, stats)
 
 
-def _attention35(block, table, stream, stats, x, linear_class):
+def _attention35(block, table, stream, stats, x, linear_class, delta=None, rng=None):
     attn = getattr(block, "linear_attn", None)
     if attn is not None:
         kind = "Qwen3_5GatedDeltaNet"
@@ -167,11 +170,15 @@ def _attention35(block, table, stream, stats, x, linear_class):
     params = [t for m, n in zip(inputs, sizes) for t in _buffers(m, (n, 2560), stream.device)]
     fused = Launch(kernel, table, params)
     out = Launch("out35", table, _buffers(output, (2560, 4096), stream.device))
-    parts = fused(x, stream.cuda_stream).split(sizes, -1)
+    packed = fused(x, stream.cuda_stream)
+    parts = packed.split(sizes, -1)
     errors = [_check_close(y, m(x)) for y, m in zip(parts, inputs)]
     probe = torch.cat((x, x[..., :1536]), dim=-1)
     errors.append(_check_close(out(probe, stream.cuda_stream), output(probe)))
     stats.max_relative_error = max(stats.max_relative_error, *errors)
+    if delta is not None and kernel == "delta35":
+        from ._qwen_delta import delta_wrapper
+        return delta_wrapper(attn, fused, out, stream, stats, delta, packed, rng)
     return _attention_wrappers(attn, fused, out, stream, stats, sizes=sizes, inputs=inputs,
                                output_module=output, width=2560, out_input=4096)
 
@@ -188,7 +195,7 @@ def _layout(model):
 
 
 @contextmanager
-def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False):
+def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=False, _norm=False):
     """Temporarily accelerate eligible Qwen2.5-1.5B or Qwen3.5-4B text calls.
 
     Requires an idle, eval-mode, FP16-compute bitsandbytes NF4 model on the
@@ -212,6 +219,13 @@ def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False):
         raise ValueError("An NF4 kernel context is already active")
     stats = DecodeStats(layers=len(layers))
     prepared = []
+    kernels = None
+    if _delta or _norm:
+        from ._cuda_driver import DeltaKernels
+        from ._qwen_delta import norm_wrapper
+        if not suffix or not custom_attention:
+            raise ValueError("Additional fusions require Qwen3.5-4B and custom attention")
+        kernels = DeltaKernels(stream)
     with torch.inference_mode():
         table = torch.tensor(_NF4, dtype=torch.float32, device=device)
         rng = torch.Generator(device=device).manual_seed(701)
@@ -234,7 +248,14 @@ def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False):
             prepared.append((mlp, _wrapper(mlp, gate, down, stream, stats, width)))
             if custom_attention:
                 if suffix:
-                    prepared.extend(_attention35(block, table, stream, stats, x, Linear4bit))
+                    prepared.extend(_attention35(block, table, stream, stats, x, Linear4bit,
+                                                 kernels if _delta else None, rng))
+                    if _norm:
+                        for norm in (block.input_layernorm, block.post_attention_layernorm):
+                            pair = norm_wrapper(norm, kernels, stream, stats)
+                            errors = _check_close(pair[1](x), norm(x))
+                            stats.max_relative_error = max(stats.max_relative_error, errors)
+                            prepared.append(pair)
                 else:
                     prepared.extend(_prepare_attention(block.self_attn, table, stream, stats, x, Linear4bit))
     with ExitStack() as stack:

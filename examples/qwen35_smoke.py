@@ -59,6 +59,11 @@ def main():
     rows = qg.layer_sensitivity(model, evaluation, trials, fisher=fisher)
     assert len(rows) == 2 and all(torch.isfinite(torch.tensor([r["kl"], r["fisher_score"]])).all() for r in rows)
     print("CPU static cache", check_cache(model))
+    with qg.qwen_inference(model, calibration[0], new_tokens=4) as session:
+        for ids in (calibration[0], evaluation[0], calibration[0]):
+            reference = model.generate(ids, max_new_tokens=4, do_sample=False, eos_token_id=None,
+                                       pad_token_id=0, attention_mask=torch.ones_like(ids))
+            torch.testing.assert_close(session.generate(ids), reference[:, ids.shape[1]:])
     print("Qwen3.5 integration passed with random weights, 15 projections and two attention types")
 
 

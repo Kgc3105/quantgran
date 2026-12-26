@@ -53,19 +53,21 @@ def _target(nvrtc, capability):
     return f"--gpu-architecture=sm_{target}".encode()
 
 
-def compile_kernel(library=None, *, capability=(7, 5)):
+def compile_kernel(library=None, *, capability=(7, 5), delta=False):
     """Compile native machine code for one architecture without nvcc."""
     if library is None:
         library = _nvrtc_library()
     folder = Path(library).resolve().parent
     with os.add_dll_directory(str(folder)) if sys.platform == "win32" else nullcontext():
-        return _compile(library, capability)
+        return _compile(library, capability, delta)
 
 
-def _compile(library, capability):
+def _compile(library, capability, delta):
     nvrtc = ct.CDLL(str(library))
     target = _target(nvrtc, capability)
     source = resources.files("quantgran").joinpath("qwen_nf4.cu").read_bytes()
+    if delta:
+        source += b"\n" + resources.files("quantgran").joinpath("qwen_delta.cu").read_bytes()
     program = P()
     _check(nvrtc.nvrtcCreateProgram(ct.byref(program), source, b"qwen_nf4.cu", 0, None, None),
            "nvrtcCreateProgram")
@@ -87,20 +89,35 @@ def _compile(library, capability):
 
 
 @lru_cache(maxsize=None)
-def load_kernels(device):
+def load_kernels(device, delta=False):
     """Retain the loaded module in the PyTorch device context for the process lifetime."""
     capability = torch.cuda.get_device_capability(device)
     with torch.cuda.device(device):
         driver = ct.CDLL("nvcuda.dll" if sys.platform == "win32" else "libcuda.so.1")
         module = P()
-        image = compile_kernel(capability=capability)
+        image = compile_kernel(capability=capability, delta=delta)
         _check(driver.cuModuleLoadData(ct.byref(module), image), "cuModuleLoadData")
         functions = {}
-        for name in SPECS:
+        names = ("prepare35", "recurrent35", "gated35", "rms35") if delta else SPECS
+        for name in names:
             fn = P()
             _check(driver.cuModuleGetFunction(ct.byref(fn), module, name.encode()), name)
             functions[name] = fn
         return driver, module, functions
+
+
+class DeltaKernels:
+    """Launch fixed-layout, pointer-only kernels on the owning stream."""
+
+    def __init__(self, stream):
+        driver, _, self.functions = load_kernels(stream.device, delta=True)
+        self.launch = driver.cuLaunchKernel
+        self.stream = P(stream.cuda_stream)
+
+    def __call__(self, name, blocks, *tensors):
+        ptrs = (P * len(tensors))(*(t.data_ptr() for t in tensors))
+        args = (P * len(tensors))(*(ct.addressof(ptrs) + i * ct.sizeof(P) for i in range(len(tensors))))
+        _check(self.launch(self.functions[name], blocks, 1, 1, 128, 1, 1, 0, self.stream, args, None), name)
 
 
 class Launch:

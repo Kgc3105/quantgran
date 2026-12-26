@@ -1,0 +1,196 @@
+{
+  "version": "0.3.0.dev0",
+  "snapshot": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "environment": {
+    "python": "3.10.12",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "accelerate": "1.15.0",
+      "bitsandbytes": "0.50.2",
+      "numpy": "2.2.6",
+      "safetensors": "0.8.0"
+    },
+    "cuda_build": "12.6",
+    "cuda_available": true,
+    "gpu": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "free_bytes": 47166128128,
+    "total_bytes": 50753241088
+  },
+  "text_sha256": "9b42514a9670874c2c38dca68bb5a3b5a89e5b3a61654ae3b525d577b15d67bb",
+  "graphs": {},
+  "comparison": [],
+  "sources": {
+    "qwen_nf4.cu": "8c7473ce9e64152183488dce7b812ceb101a8a10014426fab42529cc80d82d7c",
+    "qwen_delta.cu": "c0830ccb196e305ff3f8afaf367d078bfa5d5340a785295435cd21b40b330745"
+  },
+  "visible_gpus": [
+    "Quadro RTX 8000"
+  ],
+  "auto": [
+    {
+      "prompt_tokens": 64,
+      "new_tokens": 33,
+      "selected": "delta_norm",
+      "setup_ms": 35264.070585370064,
+      "measurements": {
+        "eager": {
+          "raw_ms": [
+            2782.585494220257,
+            2785.751551389694,
+            2784.3888625502586
+          ]
+        },
+        "stock": {
+          "quality": {
+            "positions": 32,
+            "kl": 5.980398245981866e-06,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            623.870886862278,
+            623.2015900313854,
+            623.8055489957333
+          ]
+        },
+        "mlp": {
+          "quality": {
+            "positions": 32,
+            "kl": 4.256093956362279e-06,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            569.0905898809433,
+            568.5860775411129,
+            569.2549683153629
+          ]
+        },
+        "attention": {
+          "quality": {
+            "positions": 32,
+            "kl": 4.942468660748582e-06,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            523.5258936882019,
+            521.9622142612934,
+            522.8714160621166
+          ]
+        },
+        "delta": {
+          "quality": {
+            "positions": 32,
+            "kl": 5.658883409549315e-06,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            411.9306765496731,
+            409.9419414997101,
+            410.890556871891
+          ]
+        },
+        "delta_norm": {
+          "quality": {
+            "positions": 32,
+            "kl": 5.390588642467265e-06,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            370.39291486144066,
+            374.26740676164627,
+            370.74803188443184
+          ]
+        }
+      },
+      "reset_ok": true,
+      "greedy_matches": [
+        33,
+        33
+      ]
+    },
+    {
+      "prompt_tokens": 512,
+      "new_tokens": 33,
+      "selected": "delta_norm",
+      "setup_ms": 38593.74118223786,
+      "measurements": {
+        "eager": {
+          "raw_ms": [
+            2860.788457095623,
+            2859.1785356402397,
+            2858.0340668559074
+          ]
+        },
+        "stock": {
+          "quality": {
+            "positions": 32,
+            "kl": 8.426183409889966e-07,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            701.9853629171848,
+            702.861875295639,
+            703.675176948309
+          ]
+        },
+        "mlp": {
+          "quality": {
+            "positions": 32,
+            "kl": 5.627414554612219e-07,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            650.6149545311928,
+            652.2150859236717,
+            650.4499912261963
+          ]
+        },
+        "attention": {
+          "quality": {
+            "positions": 32,
+            "kl": 1.2671721835647418e-06,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            603.8787364959717,
+            602.7149483561516,
+            603.3353768289089
+          ]
+        },
+        "delta": {
+          "quality": {
+            "positions": 32,
+            "kl": 4.782223155329441e-07,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            489.59027230739594,
+            489.4012063741684,
+            489.38170820474625
+          ]
+        },
+        "delta_norm": {
+          "quality": {
+            "positions": 32,
+            "kl": 9.897919975201307e-07,
+            "top1_agreement": 1.0
+          },
+          "raw_ms": [
+            448.96726682782173,
+            448.3620263636112,
+            448.23453947901726
+          ]
+        }
+      },
+      "reset_ok": true,
+      "greedy_matches": [
+        33,
+        33
+      ]
+    }
+  ]
+}

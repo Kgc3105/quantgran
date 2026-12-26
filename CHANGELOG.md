@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0.dev0 (unreleased)
+
+- Add `qwen_inference` for fixed-length greedy requests. Automatic selection measures warm prefill and generation on the current device and rejects inaccurate candidates.
+- Fuse the single-token convolution, DeltaNet recurrence, gated activation and normalization on Qwen3.5-4B NF4. The optional block RMSNorm kernel also applies during prefill.
+- Include paired measurements against the 0.2.0 projection kernels and an example for checking automatic selection.
+
 ## 0.2.0
 
 - Plan storage for five dense Qwen3.5 sizes using safetensors headers.
