@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (in development)
+
+- Measure and automatically allocate NF4, uniform INT4, INT8 and original precision per projection under a byte budget, a relative MSE limit or both.
+- Add `quantgran-mixed` for packed safetensors export and reconstruction of standard dense checkpoints.
+- Add `load_mixed` for eager text inference with packed weights and reproducible CPU checks for five decoder families.
+
 ## 0.4.0 (in development)
 
 - Extend header planning and matrix analysis to dense Llama, Mistral, Qwen2 and Qwen3 checkpoints.

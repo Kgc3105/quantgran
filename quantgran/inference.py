@@ -35,7 +35,9 @@ class _Eager:
 def _options(model, prompt, count):
     paths = ["eager"]
     result = dict(model_type=model.config.model_type, device=str(prompt.device), candidates=paths)
-    if not prompt.is_cuda or torch.version.hip:
+    if getattr(model, "_quantgran_mixed", False):
+        result["reason"] = "QuantGran packed weights use eager reference inference"
+    elif not prompt.is_cuda or torch.version.hip:
         result["reason"] = "CUDA Graphs require NVIDIA CUDA"
     elif prompt.size(1) < 2 or count == 1:
         result["reason"] = "Graph replay requires at least two prompt and two generated tokens"
@@ -186,6 +188,8 @@ def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3
     _validate(model, prompt, new_tokens)
     if type(repeats) is not int or repeats < 1:
         raise ValueError("Expected positive repeats")
+    if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager"):
+        raise ValueError("QuantGran packed weights require eager reference inference")
     with torch.inference_mode():
         measurements = {}
         if backend == "auto":

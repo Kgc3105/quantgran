@@ -4,7 +4,8 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. This development checkout adds [Llama, Mistral and GPU compatibility checks](docs/compatibility.md).
+Use Python 3.10 or newer. This development checkout adds [Llama, Mistral and GPU compatibility checks](docs/compatibility.md)
+and [automatic mixed-precision export](docs/mixed.md).
 Install it from the repository root. PyPI still carries 0.2.0.
 
 ```sh
@@ -17,6 +18,22 @@ The demo runs on CPU without downloading a model. Open `scan.html` in a browser 
 If PowerShell cannot find a command, use `python -m quantgran`, `python -m quantgran.compare_cli` or `python -m quantgran.hardware_cli` with the same arguments.
 
 The demo tests two matrices. The regular one first meets the error limit at 4 bits. The matrix with an outlier passes at 2 bits because the single large weight dominates the denominator. Check the fraction of weights rounded to zero alongside the error score.
+
+### Choose a precision for each projection
+
+Use a local dense checkpoint with a tensor budget or a relative weight error limit.
+QuantGran measures NF4, uniform INT4, INT8 and the original precision, then
+writes a packed model to a new directory.
+
+```sh
+python -m quantgran.mixed_cli plan ./checkpoint --memory-budget 6GiB --json plan.json
+python -m quantgran.mixed_cli export ./checkpoint ./packed --memory-budget 6GiB
+python -m quantgran.mixed_cli restore ./packed ./reconstructed
+```
+
+For direct packed inference, install `python -m pip install ".[mixed]"` and use
+`quantgran.load_mixed("./packed")`. The [export guide](docs/mixed.md) describes
+storage accounting, format compatibility and validation.
 
 ### Plan Qwen3.5 weight storage
 
@@ -72,6 +89,8 @@ print(minimum_bits(weight, max_relative_mse=0.01))  # 4
 | Compare uniform INT4, NF4, GPTQ and AWQ on selected projections | `quantgran-compare` | `compare` extra for local Transformers models |
 | Compare loaded models, measure throughput and score text | `compare_models`, `measure_throughput`, `window_perplexity` | Base and loaded models |
 | Select a measured format under memory, throughput and KL limits | `quantgran-hardware` | Base and benchmark JSON |
+| Plan, export and restore a packed model | `quantgran-mixed` | Base, `mixed` extra for direct inference |
+| Inspect candidate backends on the current device | `inference_options`, `inference_session` | Supported eval-mode text decoder |
 | Experiment with Qwen2.5-1.5B, Qwen3-14B and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported NVIDIA hardware |
 | Select a backend for repeated Qwen requests | [`qwen_inference`](https://github.com/Kgc3105/quantgran/blob/v0.3.0/docs/qwen35.md#automatic-selection) | PyTorch and Transformers, `gpu` extra for fused NF4 |
 
@@ -101,7 +120,7 @@ quantgran-hardware benchmarks/gpu --max-gib 2 --min-tokens-s 30 --max-kl 0.10 --
 
 These limits select NF4 for Pythia and Phi. Neither measured Qwen configuration meets all three requirements. Use your own measurements for deployment decisions.
 
-See the [user guide](https://github.com/Kgc3105/quantgran/blob/main/docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and three command-line tools. Tests, examples and [benchmark data](https://github.com/Kgc3105/quantgran/tree/main/benchmarks) ship in the source distribution.
+See the [user guide](docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and four command-line tools. Tests, examples and [benchmark data](benchmarks) ship in the source distribution.
 
 ## License
 

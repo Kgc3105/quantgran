@@ -89,15 +89,19 @@ class PackedWeight:
 
     def dequantize(self):
         """Return the effective FP32 weight, including inverse AWQ rescaling."""
-        idx = torch.stack((self.codes >> 4, self.codes & 15), dim=-1).reshape(self.shape)
-        if self.method == "nf4":
-            values = self.scales.new_tensor(_NF4)[idx.long()]
-        else:
-            values = idx.float() - 8
-        values.reshape(-1, self.group).mul_(self.scales.reshape(-1, 1))
+        table = self.scales.new_tensor(_NF4) if self.method == "nf4" else None
+        values = _decode4(self.codes, self.scales, table)
         if self.input_scale is not None:
             values.div_(self.input_scale)
         return values
+
+
+def _decode4(codes, scales, table):
+    """Expand already validated high-nibble-first codes without host synchronization."""
+    idx = torch.stack((codes >> 4, codes & 15), dim=-1).flatten(1)
+    values = table[idx.long()] if table is not None else idx.float() - 8
+    values.reshape(scales.numel(), -1).mul_(scales.reshape(-1, 1))
+    return values
 
 
 def _pack(method, codes, scales, input_scale=None):

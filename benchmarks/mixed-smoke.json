@@ -1,0 +1,114 @@
+{
+  "quantgran": "0.5.0.dev0",
+  "torch": "2.14.1+cpu",
+  "transformers": "5.18.0",
+  "seed": 5,
+  "scope": "Random tiny CPU models, packed versus restored, four greedy tokens",
+  "results": [
+    {
+      "model_type": "llama",
+      "dtype": "torch.float32",
+      "counts": {
+        "nf4": 8,
+        "int8": 6
+      },
+      "original_bytes": 1313280,
+      "budget_bytes": 332288,
+      "packed_bytes": 332288,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.00047719433140581415,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    },
+    {
+      "model_type": "mistral",
+      "dtype": "torch.float32",
+      "counts": {
+        "nf4": 10,
+        "int8": 4
+      },
+      "original_bytes": 1444352,
+      "budget_bytes": 463360,
+      "packed_bytes": 463360,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.0005666370016410625,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    },
+    {
+      "model_type": "qwen2",
+      "dtype": "torch.float32",
+      "counts": {
+        "nf4": 10,
+        "int8": 4
+      },
+      "original_bytes": 1315328,
+      "budget_bytes": 334336,
+      "packed_bytes": 334336,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.0008386734979198423,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    },
+    {
+      "model_type": "qwen3",
+      "dtype": "torch.float32",
+      "counts": {
+        "int8": 3,
+        "nf4": 11
+      },
+      "original_bytes": 1444864,
+      "budget_bytes": 463872,
+      "packed_bytes": 463872,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.0006023428340573426,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    },
+    {
+      "model_type": "qwen3_5_text",
+      "dtype": "torch.float32",
+      "counts": {
+        "nf4": 11,
+        "int8": 4
+      },
+      "original_bytes": 1482640,
+      "budget_bytes": 471728,
+      "packed_bytes": 471728,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.0003279452456992583,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    },
+    {
+      "model_type": "llama",
+      "dtype": "torch.float16",
+      "counts": {
+        "nf4": 9,
+        "int8": 5
+      },
+      "original_bytes": 656640,
+      "budget_bytes": 265472,
+      "packed_bytes": 265472,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.0003071885756519874,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    },
+    {
+      "model_type": "llama",
+      "dtype": "torch.bfloat16",
+      "counts": {
+        "nf4": 9,
+        "int8": 5
+      },
+      "original_bytes": 656640,
+      "budget_bytes": 265472,
+      "packed_bytes": 265472,
+      "max_logit_difference": 0.0,
+      "kl_from_original": 0.00045025637598038924,
+      "kl_positions": 8,
+      "greedy_matches": 4
+    }
+  ]
+}
