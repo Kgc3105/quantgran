@@ -1,0 +1,147 @@
+{
+  "model": "Qwen/Qwen3.5-35B-A3B",
+  "model_type": "qwen3_5_moe",
+  "revision": "2508b2437e382c605eb0fc52b83f5545960f6b4a",
+  "checkpoint_bytes": 71903655008,
+  "retained_bytes": 4661097568,
+  "projection_count": 31030,
+  "projection_weights": 33621278720,
+  "components": {
+    "experts": 30720,
+    "shared_expert": 120,
+    "linear_attn": 150,
+    "self_attn": 40
+  },
+  "budget_bytes": null,
+  "storage": [
+    {
+      "bits": 2,
+      "bytes": 14117082208,
+      "fits": null
+    },
+    {
+      "bits": 3,
+      "bytes": 18319742048,
+      "fits": null
+    },
+    {
+      "bits": 4,
+      "bytes": 22522401888,
+      "fits": null
+    },
+    {
+      "bits": 5,
+      "bytes": 26725061728,
+      "fits": null
+    },
+    {
+      "bits": 6,
+      "bytes": 30927721568,
+      "fits": null
+    },
+    {
+      "bits": 7,
+      "bytes": 35130381408,
+      "fits": null
+    },
+    {
+      "bits": 8,
+      "bytes": 39333041248,
+      "fits": null
+    }
+  ],
+  "highest_fitting_bits": null,
+  "moe": {
+    "routed_layers": 40,
+    "stacked_layers": 40,
+    "experts_per_layer": 256,
+    "experts_per_token": 8,
+    "router_weights": 21053440,
+    "routed_expert_weights": 32212254720,
+    "active_routed_weights_per_token": 1006632960,
+    "shared_expert_weights": 125829120
+  },
+  "matrices": 3,
+  "weights": 3145728,
+  "rho_tensor": 22.79801500847252,
+  "rho_g64": 7.648716720501729,
+  "equivalent_bits": 5.450513750766308,
+  "tensor_int4_bpw": 4.0000152587890625,
+  "g64_int4_bpw": 4.25,
+  "rows": [
+    {
+      "name": "model.language_model.layers.0.mlp.experts.7.gate_proj.weight",
+      "shape": [
+        512,
+        2048
+      ],
+      "weights": 1048576,
+      "peak_index": [
+        350,
+        1524
+      ],
+      "peak_value": -0.0546875,
+      "rho_tensor": 22.123456790123456,
+      "rho_g64": 2.9243996016904092,
+      "equivalent_bits": 6.7537086796295815,
+      "tensor": {
+        "relative_mse": 0.056016506536184854,
+        "zero_fraction": 0.5730552673339844
+      },
+      "g64": {
+        "relative_mse": 0.011827131562036465,
+        "zero_fraction": 0.094512939453125
+      }
+    },
+    {
+      "name": "model.language_model.layers.0.mlp.experts.7.up_proj.weight",
+      "shape": [
+        512,
+        2048
+      ],
+      "weights": 1048576,
+      "peak_index": [
+        96,
+        197
+      ],
+      "peak_value": -0.05322265625,
+      "rho_tensor": 21.8,
+      "rho_g64": 2.9077842637775753,
+      "equivalent_bits": 6.74092275316369,
+      "tensor": {
+        "relative_mse": 0.05474104265400292,
+        "zero_fraction": 0.5695610046386719
+      },
+      "g64": {
+        "relative_mse": 0.011797014950733759,
+        "zero_fraction": 0.09402942657470703
+      }
+    },
+    {
+      "name": "model.language_model.layers.0.mlp.experts.7.down_proj.weight",
+      "shape": [
+        2048,
+        512
+      ],
+      "weights": 1048576,
+      "peak_index": [
+        239,
+        59
+      ],
+      "peak_value": 0.0634765625,
+      "rho_tensor": 24.470588235294116,
+      "rho_g64": 17.1139662960372,
+      "equivalent_bits": 4.460614807770709,
+      "tensor": {
+        "relative_mse": 0.06920696653062809,
+        "zero_fraction": 0.5926742553710938
+      },
+      "g64": {
+        "relative_mse": 0.01033293698151107,
+        "zero_fraction": 0.4568958282470703
+      }
+    }
+  ],
+  "device": "cpu",
+  "analyzed_bytes": 6291456
+}

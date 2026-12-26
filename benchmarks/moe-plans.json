@@ -1,0 +1,190 @@
+[
+  {
+    "model": "Qwen/Qwen3.5-35B-A3B",
+    "model_type": "qwen3_5_moe",
+    "revision": "2508b2437e382c605eb0fc52b83f5545960f6b4a",
+    "checkpoint_bytes": 71903655008,
+    "retained_bytes": 4661097568,
+    "projection_count": 31030,
+    "projection_weights": 33621278720,
+    "components": {
+      "experts": 30720,
+      "shared_expert": 120,
+      "linear_attn": 150,
+      "self_attn": 40
+    },
+    "budget_bytes": null,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 14117082208,
+        "fits": null
+      },
+      {
+        "bits": 3,
+        "bytes": 18319742048,
+        "fits": null
+      },
+      {
+        "bits": 4,
+        "bytes": 22522401888,
+        "fits": null
+      },
+      {
+        "bits": 5,
+        "bytes": 26725061728,
+        "fits": null
+      },
+      {
+        "bits": 6,
+        "bytes": 30927721568,
+        "fits": null
+      },
+      {
+        "bits": 7,
+        "bytes": 35130381408,
+        "fits": null
+      },
+      {
+        "bits": 8,
+        "bytes": 39333041248,
+        "fits": null
+      }
+    ],
+    "highest_fitting_bits": null,
+    "moe": {
+      "routed_layers": 40,
+      "stacked_layers": 40,
+      "experts_per_layer": 256,
+      "experts_per_token": 8,
+      "router_weights": 21053440,
+      "routed_expert_weights": 32212254720,
+      "active_routed_weights_per_token": 1006632960,
+      "shared_expert_weights": 125829120
+    }
+  },
+  {
+    "model": "Qwen/Qwen3-30B-A3B",
+    "model_type": "qwen3_moe",
+    "revision": "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39",
+    "checkpoint_bytes": 61064245248,
+    "retained_bytes": 1270247424,
+    "projection_count": 18624,
+    "projection_weights": 29896998912,
+    "components": {
+      "experts": 18432,
+      "self_attn": 192
+    },
+    "budget_bytes": null,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 9678778368,
+        "fits": null
+      },
+      {
+        "bits": 3,
+        "bytes": 13415903232,
+        "fits": null
+      },
+      {
+        "bits": 4,
+        "bytes": 17153028096,
+        "fits": null
+      },
+      {
+        "bits": 5,
+        "bytes": 20890152960,
+        "fits": null
+      },
+      {
+        "bits": 6,
+        "bytes": 24627277824,
+        "fits": null
+      },
+      {
+        "bits": 7,
+        "bytes": 28364402688,
+        "fits": null
+      },
+      {
+        "bits": 8,
+        "bytes": 32101527552,
+        "fits": null
+      }
+    ],
+    "highest_fitting_bits": null,
+    "moe": {
+      "routed_layers": 48,
+      "stacked_layers": 0,
+      "experts_per_layer": 128,
+      "experts_per_token": 8,
+      "router_weights": 12582912,
+      "routed_expert_weights": 28991029248,
+      "active_routed_weights_per_token": 1811939328,
+      "shared_expert_weights": 0
+    }
+  },
+  {
+    "model": "mistralai/Mixtral-8x7B-v0.1",
+    "model_type": "mixtral",
+    "revision": "fc7ac94680e38d7348cfa806e51218e6273104b0",
+    "checkpoint_bytes": 93405585408,
+    "retained_bytes": 526917632,
+    "projection_count": 896,
+    "projection_weights": 46439333888,
+    "components": {
+      "experts": 768,
+      "self_attn": 128
+    },
+    "budget_bytes": null,
+    "storage": [
+      {
+        "bits": 2,
+        "bytes": 13587980288,
+        "fits": null
+      },
+      {
+        "bits": 3,
+        "bytes": 19392897024,
+        "fits": null
+      },
+      {
+        "bits": 4,
+        "bytes": 25197813760,
+        "fits": null
+      },
+      {
+        "bits": 5,
+        "bytes": 31002730496,
+        "fits": null
+      },
+      {
+        "bits": 6,
+        "bytes": 36807647232,
+        "fits": null
+      },
+      {
+        "bits": 7,
+        "bytes": 42612563968,
+        "fits": null
+      },
+      {
+        "bits": 8,
+        "bytes": 48417480704,
+        "fits": null
+      }
+    ],
+    "highest_fitting_bits": null,
+    "moe": {
+      "routed_layers": 32,
+      "stacked_layers": 0,
+      "experts_per_layer": 8,
+      "experts_per_token": 2,
+      "router_weights": 1048576,
+      "routed_expert_weights": 45097156608,
+      "active_routed_weights_per_token": 11274289152,
+      "shared_expert_weights": 0
+    }
+  }
+]

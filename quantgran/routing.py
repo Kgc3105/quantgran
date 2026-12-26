@@ -1,0 +1,86 @@
+"""Measure expert use and routing agreement on unpadded text samples."""
+from contextlib import ExitStack
+
+import torch
+
+from ._moe import MOE_TEXT
+
+
+def _routers(model):
+    if model.training or model.config.model_type not in MOE_TEXT:
+        raise ValueError("Use a supported MoE text decoder in eval mode")
+    routers = {i: block.mlp.gate for i, block in enumerate(model.model.layers)
+               if hasattr(block.mlp, "experts")}
+    if not routers:
+        raise ValueError("No routed layers found")
+    return routers
+
+
+def _routes(model, routers, ids):
+    seen = {}
+
+    def capture(layer):
+        def hook(module, inputs, output):
+            if not isinstance(output, tuple) or len(output) != 3 or layer in seen:
+                raise ValueError("Expected one top-k router output per layer")
+            chosen = output[2]
+            if (chosen.shape != (ids.numel(), module.top_k)
+                    or chosen.dtype not in (torch.int32, torch.int64)):
+                raise ValueError("Unexpected router output shape or dtype")
+            seen[layer] = chosen.detach().to(device="cpu", dtype=torch.long).clone()
+        return hook
+
+    with ExitStack() as stack:
+        for layer, router in routers.items():
+            stack.callback(router.register_forward_hook(capture(layer)).remove)
+        model(input_ids=ids.to(model.get_input_embeddings().weight.device), use_cache=False, logits_to_keep=1)
+    if seen.keys() != routers.keys():
+        raise ValueError("Some routed layers were skipped")
+    for layer, picks in seen.items():
+        ordered = picks.sort(dim=-1).values
+        if ((picks < 0).any() or (picks >= routers[layer].num_experts).any()
+                or (ordered[:, :-1] == ordered[:, 1:]).any()):
+            raise ValueError("Invalid or repeated expert ID")
+    return seen
+
+
+@torch.inference_mode()
+def profile_routing(model, samples, *, reference=None):
+    """Count top-k assignments by layer and optionally compare expert sets on identical tokens.
+
+    Pass eval-mode text decoders with matching expert order and tokenizer. Samples are
+    individual unpadded [1, length] integer tensors. No token IDs are stored in the report.
+    """
+    routers = _routers(model)
+    baseline = None if reference is None else _routers(reference)
+    if baseline is not None:
+        def layout(items):
+            return {i: (r.num_experts, r.top_k) for i, r in items.items()}
+        if layout(routers) != layout(baseline):
+            raise ValueError("Reference must have the same routed layers, expert counts and top-k")
+    counts = {i: torch.zeros(r.num_experts, dtype=torch.long) for i, r in routers.items()}
+    matches = {i: 0 for i in routers}
+    tokens = 0
+    for ids in samples:
+        if (not isinstance(ids, torch.Tensor) or ids.dtype not in (torch.int32, torch.int64)
+                or ids.ndim != 2 or ids.size(0) != 1 or not ids.numel() or (ids < 0).any()):
+            raise ValueError("Provide unpadded [1, length] nonnegative token IDs")
+        tokens += ids.numel()
+        actual = _routes(model, routers, ids)
+        if baseline is not None:
+            expected = _routes(reference, baseline, ids)
+        for layer, chosen in actual.items():
+            counts[layer] += torch.bincount(chosen.flatten(), minlength=len(counts[layer]))
+            if baseline is not None:
+                common = (chosen.unsqueeze(-1) == expected[layer].unsqueeze(-2)).any(dim=-1)
+                matches[layer] += int(common.sum())
+    if not tokens:
+        raise ValueError("Supply at least one sample")
+    rows = []
+    for layer, hist in counts.items():
+        row = dict(layer=layer, top_k=routers[layer].top_k, counts=hist.tolist(),
+                   experts_used=int(hist.count_nonzero()))
+        if baseline is not None:
+            row["top_k_overlap"] = matches[layer] / (tokens * routers[layer].top_k)
+        rows.append(row)
+    return dict(tokens=tokens, layers=rows)

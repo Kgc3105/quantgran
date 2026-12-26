@@ -7,6 +7,7 @@ import time
 import torch
 
 from .cuda_nf4 import _layout
+from ._moe import MOE_TEXT
 from .decode_graph import FAMILIES, _check_graph_config, qwen_decode_graph
 from .evaluation import _scores
 
@@ -37,6 +38,8 @@ def _options(model, prompt, count):
     result = dict(model_type=model.config.model_type, device=str(prompt.device), candidates=paths)
     if getattr(model, "_quantgran_mixed", False):
         result["reason"] = "QuantGran packed weights use eager reference inference"
+    elif model.config.model_type in MOE_TEXT:
+        result["reason"] = "MoE routing uses eager inference"
     elif not prompt.is_cuda or torch.version.hip:
         result["reason"] = "CUDA Graphs require NVIDIA CUDA"
     elif prompt.size(1) < 2 or count == 1:
@@ -161,10 +164,10 @@ def _tune(model, prompt, count, repeats, paths):
 
 
 def _validate(model, prompt, new_tokens):
-    if (model.training or model.config.model_type not in FAMILIES
+    if (model.training or model.config.model_type not in (*FAMILIES, *MOE_TEXT)
             or prompt.ndim != 2 or prompt.size(0) != 1 or not prompt.size(1) or prompt.dtype != torch.long
             or prompt.device != model.get_input_embeddings().weight.device):
-        raise ValueError("Expected eval-mode Qwen, Llama or Mistral and [1, length] long IDs on its embedding device")
+        raise ValueError("Expected a supported eval-mode decoder and [1, length] long IDs on its embedding device")
     if type(new_tokens) is not int or new_tokens < 1:
         raise ValueError("Expected positive new_tokens")
     if prompt.size(1) + new_tokens - 1 > model.config.max_position_embeddings:
@@ -179,7 +182,7 @@ def inference_options(model, prompt, *, new_tokens=32):
 
 @contextmanager
 def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
-    """Select a backend for repeated fixed-size Qwen, Llama or Mistral requests.
+    """Select a backend for repeated fixed-size text requests. MoE uses eager execution.
 
     Auto times warm prefill plus greedy generation, excluding tuning and graph setup.
     Explicit backends skip tuning. Keep the model idle and call generate inside this
@@ -190,6 +193,8 @@ def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3
         raise ValueError("Expected positive repeats")
     if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager"):
         raise ValueError("QuantGran packed weights require eager reference inference")
+    if model.config.model_type in MOE_TEXT and backend not in ("auto", "eager"):
+        raise ValueError("MoE routing requires eager inference")
     with torch.inference_mode():
         measurements = {}
         if backend == "auto":

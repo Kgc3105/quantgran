@@ -64,7 +64,7 @@ class CompatibilityTests(unittest.TestCase):
     def test_cpu_and_unknown_families(self):
         ids = torch.tensor([[1, 2]])
         self.assertEqual(inference_options(decoder("llama"), ids)["candidates"], ["eager"])
-        with self.assertRaises(ValueError), inference_session(decoder("mixtral"), ids):
+        with self.assertRaises(ValueError), inference_session(decoder("unknown"), ids):
             self.fail()
 
     def test_gpu_eligibility(self):

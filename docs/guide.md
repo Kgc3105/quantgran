@@ -3,7 +3,8 @@
 Run commands from the root of the source distribution.
 
 Check [decoder and GPU compatibility](compatibility.md) before choosing an inference backend.
-For [mixed-precision export](mixed.md), start with a local dense checkpoint.
+For [mixed-precision export](mixed.md), start with a supported local checkpoint.
+For routed models, see [MoE storage, selective scans and routing profiles](moe.md).
 For dense Qwen3.5 checkpoints, see the [storage planner and selective scanner](qwen35.md).
 
 ## Try it

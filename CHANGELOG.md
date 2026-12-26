@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (in development)
+
+- Add MoE header plans and selective expert scans for Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral.
+- Pack routed and shared expert projections individually while retaining router precision and preserving the original layout on restoration.
+- Add eager text inference and `profile_routing` for per-layer expert counts and top-k overlap against a reference.
+
 ## 0.5.0 (in development)
 
 - Measure and automatically allocate NF4, uniform INT4, INT8 and original precision per projection under a byte budget, a relative MSE limit or both.

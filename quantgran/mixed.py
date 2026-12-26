@@ -1,6 +1,6 @@
-"""Plan and export dense local checkpoints with per-projection storage formats."""
+"""Plan and export local checkpoints with per-projection storage formats."""
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from heapq import heappop, heappush
 import json
 import math
@@ -14,6 +14,7 @@ from safetensors.torch import save_file
 import torch
 
 from ._version import __version__
+from ._moe import MOE_TEXT, install_experts, mixtral_name
 from .packing import PackedWeight, _decode4, _NF4, pack_weight
 from .qwen35 import _budget, _prepare
 
@@ -109,6 +110,17 @@ def _allocate(options, retained, budget, limit):
     return used, selected
 
 
+def _weights(folder, tensors, names):
+    # Thousands of experts can share one shard. Parse each header only once per pass.
+    with ExitStack() as stack:
+        opened = {}
+        for name in names:
+            spec = tensors[name]
+            if spec.file not in opened:
+                opened[spec.file] = stack.enter_context(safe_open(folder / spec.file, framework="pt", device="cpu"))
+            yield name, spec.matrix(opened[spec.file], name)
+
+
 @torch.no_grad()
 def _plan(checkpoint, memory_budget, max_relative_mse):
     if memory_budget is None and max_relative_mse is None:
@@ -128,16 +140,16 @@ def _plan(checkpoint, memory_budget, max_relative_mse):
                              for n, _, _ in projections)
     if budget is not None and budget < minimum:
         raise ValueError(f"Budget is infeasible. Need at least {minimum} payload bytes.")
-    options = {}
-    for name, _, _ in projections:
-        with safe_open(folder / tensors[name].file, framework="pt", device="cpu") as f:
-            options[name] = _measure(f.get_tensor(name))
+    names = (name for name, _, _ in projections)
+    options = {name: _measure(weight) for name, weight in _weights(folder, tensors, names)}
     total, chosen = _allocate(options, retained, budget, max_relative_mse)
     rows = [dict(name=name, **choice, candidates=options[name]) for name, choice in chosen.items()]
     plan = dict(model_type=report["model_type"], checkpoint_bytes=report["checkpoint_bytes"],
                 retained_bytes=retained, payload_bytes=total, budget_bytes=budget,
                 max_relative_mse=max_relative_mse, group=_GROUP,
                 counts=dict(Counter(r["method"] for r in rows)), rows=rows)
+    if "moe" in report:
+        plan["moe"] = report["moe"]
     return plan, tensors
 
 
@@ -211,11 +223,13 @@ def export_mixed(checkpoint, destination, *, memory_budget=None, max_relative_ms
         entries = {}
 
         def items():
-            for name, spec in tensors.items():
+            for name, weight in _weights(folder, tensors, tensors):
+                spec = tensors[name]
                 method = choices.get(name, "original")
                 entries[name] = dict(method=method, dtype=str(spec.dtype).split(".")[-1], shape=spec.shape)
-                with safe_open(folder / spec.file, framework="pt", device="cpu") as f:
-                    yield name, _encode(f.get_tensor(name), method)
+                if spec.stack is not None:
+                    entries[name].update(stack=spec.stack, index=spec.index)
+                yield name, _encode(weight, method)
 
         index = _save_shards(out, items(), True)
         for name, entry in entries.items():
@@ -290,6 +304,40 @@ def _stored(folder, meta):
         raise ValueError("Mismatched payload size")
 
 
+def _reassemble(items, meta):
+    """Rebuild one original expert stack at a time, including across packed shard boundaries."""
+    counts = Counter(v["stack"] for v in meta["tensors"].values() if "stack" in v)
+    current = None
+    for name, values in items:
+        entry = meta["tensors"][name]
+        stack = entry.get("stack")
+        if current is not None and stack != current:
+            raise ValueError("Interrupted expert stack")
+        if stack is None:
+            yield name, values
+            continue
+        weight, = values
+        if current is None:
+            if not stack.endswith((".experts.gate_up_proj", ".experts.down_proj")) or weight.ndim != 2:
+                raise ValueError("Invalid expert stack")
+            parts = 2 if stack.endswith(".gate_up_proj") else 1
+            count = counts[stack]
+            if count != parts * meta["plan"]["moe"]["experts_per_layer"]:
+                raise ValueError("Incomplete expert stack")
+            current, position = stack, 0
+            combined = weight.new_empty((count, *weight.shape))
+        if (entry.get("index") != position or weight.shape != combined.shape[1:]
+                or weight.dtype != combined.dtype):
+            raise ValueError("Invalid expert slice")
+        combined[position].copy_(weight)
+        position += 1
+        if position == count:
+            yield stack, [combined.view(count // parts, -1, weight.size(1))]
+            current = combined = None
+    if current is not None:
+        raise ValueError("Incomplete expert stack")
+
+
 def restore_mixed(checkpoint, destination):
     """Write standard dense sharded safetensors with the reconstructed weights."""
     folder = Path(checkpoint)
@@ -312,7 +360,7 @@ def restore_mixed(checkpoint, destination):
             yield name, [weight]
 
     with _destination(folder, destination) as out:
-        index = _save_shards(out, items(), False)
+        index = _save_shards(out, _reassemble(items(), meta), False)
         if total != meta["plan"].get("checkpoint_bytes"):
             raise ValueError("Mismatched reconstructed size")
         _write(out / "model.safetensors.index.json", dict(metadata={"total_size": total}, weight_map=index))
@@ -357,15 +405,17 @@ def load_mixed(checkpoint, *, device="cpu"):
     folder = Path(checkpoint)
     meta = _read_manifest(folder)
     config = AutoConfig.from_pretrained(folder, trust_remote_code=False, local_files_only=True)
-    multimodal = config.model_type == "qwen3_5"
+    multimodal = config.model_type in ("qwen3_5", "qwen3_5_moe")
     if config.model_type != meta["plan"].get("model_type") or getattr(config, "quantization_config", None):
         raise ValueError("Expected the original model configuration")
     if multimodal:
         config = config.text_config
-    if config.model_type not in FAMILIES or getattr(config, "quantization_config", None):
+    if config.model_type not in (*FAMILIES, *MOE_TEXT) or getattr(config, "quantization_config", None):
         raise ValueError("Direct loading requires a supported text decoder")
     with init_empty_weights(include_buffers=False):
         model = AutoModelForCausalLM.from_config(config, trust_remote_code=False)
+    if config.model_type in MOE_TEXT:
+        install_experts(model)
     state = {}
     for name, method, dtype, data, scales in _stored(folder, meta):
         shape = meta["tensors"][name]["shape"]
@@ -373,6 +423,8 @@ def load_mixed(checkpoint, *, device="cpu"):
             if name.startswith(("model.visual.", "mtp.", "model.mtp.")):
                 continue
             name = name.replace("model.language_model.", "model.", 1)
+        if config.model_type == "mixtral":
+            name = mixtral_name(name)
         if method == "original":
             state[name] = data
             continue

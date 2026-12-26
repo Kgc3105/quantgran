@@ -8,7 +8,7 @@ Install with `python -m pip install .` from the source root. The CPU scanner nee
 python -m quantgran --model Qwen/Qwen3.5-4B --plan --memory-budget 4GB --html plan.html --json plan.json
 ```
 
-A model ID resolves to a commit SHA before reading configuration, shard index and safetensors headers. A directory uses local files without a network call. The scanner requires dense BF16, FP16 or FP32 tensors in a standard Hugging Face checkpoint. Packed, mixture-of-experts and Qwen4 checkpoints are outside this adapter's scope.
+A model ID resolves to a commit SHA before reading configuration, shard index and safetensors headers. A directory uses local files without a network call. The scanner requires BF16, FP16 or FP32 tensors in a standard Hugging Face checkpoint. See the [MoE guide](moe.md) for routed models. Packed and Qwen4 checkpoints are outside this adapter's scope.
 
 | Model | Text projections | Original GiB | Estimated grouped INT4 GiB |
 | --- | ---: | ---: | ---: |

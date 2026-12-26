@@ -3,19 +3,20 @@
 Use the development checkout for these features. Install PyTorch first, then run
 `python -m pip install ".[gpu]"` for NVIDIA inference. The scanner uses the base install.
 
-| Dense family | Header planning and scans | Eager and stock graph candidates | Experimental fused NF4 shapes |
+| Decoder family | Header planning and scans | Eager and stock graph candidates | Experimental fused NF4 shapes |
 | --- | --- | --- | --- |
 | Qwen2 / Qwen2.5 | Yes | Full attention for graphs | Qwen2.5-1.5B |
 | Qwen3 | Yes | Full attention for graphs | Qwen3-14B |
 | Qwen3.5 | Text projections | Hybrid text decoder | Qwen3.5-4B |
 | Llama | Yes | Full attention | Llama 3 8B layout |
 | Mistral | Yes | Graph must fit the attention window | Mistral 7B layout |
+| [Qwen2, Qwen3 and Qwen3.5 MoE, Mixtral](moe.md) | Yes, including individual experts | Eager only | None |
 
 `plan_model` and `analyze_model` accept local safetensors directories or public Hugging Face model IDs.
 Use local files for gated checkpoints. The scanner requires dense floating-point matrices with input widths
 divisible by 64. It expects separate gate, up, down, query, key, value and output projections on
-ordinary decoder layers. It also recognizes Qwen3.5 linear attention. MoE and packed checkpoints
-are outside the scanner's scope.
+ordinary decoder layers. It also recognizes Qwen3.5 linear attention and supported expert stacks.
+Already packed checkpoints are outside the scanner's scope.
 
 ```python
 from quantgran import plan_model, analyze_model

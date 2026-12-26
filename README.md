@@ -4,8 +4,8 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. This development checkout adds [Llama, Mistral and GPU compatibility checks](docs/compatibility.md)
-and [automatic mixed-precision export](docs/mixed.md).
+Use Python 3.10 or newer. This development checkout includes [mixture-of-experts support](docs/moe.md),
+[GPU compatibility checks](docs/compatibility.md) and [automatic mixed-precision export](docs/mixed.md).
 Install it from the repository root. PyPI still carries 0.2.0.
 
 ```sh
@@ -19,9 +19,22 @@ If PowerShell cannot find a command, use `python -m quantgran`, `python -m quant
 
 The demo tests two matrices. The regular one first meets the error limit at 4 bits. The matrix with an outlier passes at 2 bits because the single large weight dominates the denominator. Check the fraction of weights rounded to zero alongside the error score.
 
+### Inspect one expert in a large MoE model
+
+Plan storage from headers first. Then scan one routed expert using byte ranges.
+The second command reads 6 MiB of weights on the [tested revision](docs/moe.md).
+
+```sh
+python -m quantgran --model Qwen/Qwen3.5-35B-A3B --plan --html plan.html
+python -m quantgran --model Qwen/Qwen3.5-35B-A3B --layers 0 --experts 7 --html expert.html
+```
+
+QuantGran supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral. Use
+`profile_routing` to count expert selections and compare routing before and after quantization.
+
 ### Choose a precision for each projection
 
-Use a local dense checkpoint with a tensor budget or a relative weight error limit.
+Use a supported local checkpoint with a tensor budget or a relative weight error limit.
 QuantGran measures NF4, uniform INT4, INT8 and the original precision, then
 writes a packed model to a new directory.
 

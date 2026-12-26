@@ -1,4 +1,4 @@
-"""Read dense decoder projections from local or public safetensors checkpoints."""
+"""Read dense and routed decoder projections from local or public safetensors checkpoints."""
 
 from collections import Counter
 from dataclasses import dataclass
@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import torch
+
+from ._moe import MOE_TYPES, expert_id, prepare_experts
 
 
 _COMPONENTS = {
@@ -59,9 +61,8 @@ class _Source:
             self.name = self.path.resolve().name
             self.files = {f.name for f in self.path.iterdir() if f.is_file()}
         else:
-            if (not isinstance(model, str) or not re.fullmatch(r"[\w-]+/[\w-][\w.-]*", model)
-                    or re.search(r"-A\d+B\b", model, re.I)):
-                raise ValueError("Expected a local directory or a public dense model ID such as Qwen/Qwen3-14B")
+            if not isinstance(model, str) or not re.fullmatch(r"[\w-]+/[\w-][\w.-]*", model):
+                raise ValueError("Expected a local directory or a public model ID such as Qwen/Qwen3-14B")
             rev = revision or "main"
             if not re.fullmatch(r"[\w.-]+", rev) or rev in (".", ".."):
                 raise ValueError("Expected a branch, tag or commit SHA")
@@ -138,16 +139,25 @@ class _Tensor:
     size: int
     shape: tuple
     dtype: torch.dtype
+    stack: str | None = None
+    index: int | None = None
+
+    def matrix(self, shard, name):
+        if self.stack is None:
+            return shard.get_tensor(name)
+        rows, width = self.shape
+        return shard.get_tensor(self.stack).view(-1, rows, width)[self.index]
 
 
-def _projections(config, tensors):
+def _projections(config, tensors, moe):
     family = config.get("model_type")
-    hybrid = family in ("qwen3_5", "qwen3_5_text")
-    if not hybrid and family not in ("llama", "mistral", "qwen2", "qwen3"):
-        raise ValueError("Expected a dense Qwen, Llama or Mistral decoder")
+    hybrid = family in ("qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text")
+    if not hybrid and family not in (*MOE_TYPES, "llama", "mistral", "qwen2", "qwen3"):
+        raise ValueError("Expected a supported Qwen, Llama, Mistral or Mixtral decoder")
     text = config.get("text_config", config)
-    if config.get("quantization_config") or text.get("quantization_config") or text.get("num_local_experts"):
-        raise ValueError("Expected a dense unquantized checkpoint")
+    if (config.get("quantization_config") or text.get("quantization_config")
+            or (family not in MOE_TYPES and (text.get("num_local_experts") or text.get("num_experts")))):
+        raise ValueError("Expected a supported unquantized checkpoint")
     count = text["num_hidden_layers"]
     if type(count) is not int or not 0 < count <= 512:
         raise ValueError("Invalid number of decoder layers")
@@ -155,6 +165,10 @@ def _projections(config, tensors):
     if len(kinds) != count:
         raise ValueError("Invalid number of decoder layers")
     prefix = "model.language_model" if any(k.startswith("model.language_model.") for k in tensors) else "model"
+    routed = {}
+    if family in MOE_TYPES:
+        routed, summary = prepare_experts(family, text, tensors, prefix, count)
+        moe.update(summary)
     for layer, kind in enumerate(kinds):
         if kind in ("full_attention", "sliding_attention"):
             attn = "self_attn"
@@ -162,7 +176,11 @@ def _projections(config, tensors):
             attn = "linear_attn"
         else:
             raise ValueError(f"Unsupported attention type {kind}")
-        for component in ("mlp", attn):
+        for name, component in routed.get(layer, ()):
+            if tensors[name].shape[1] % 64 or tensors[name].size > _MAX_MATRIX:
+                raise ValueError(f"Unsupported expert group width or size for {name}")
+            yield name, layer, component
+        for component in ((attn,) if layer in routed else ("mlp", attn)):
             for key in _COMPONENTS[component]:
                 name = f"{prefix}.layers.{layer}.{component}.{key}.weight"
                 tensor = tensors.get(name)
@@ -188,6 +206,10 @@ class ModelReport(dict):
 
     def show(self):
         print(f"{self['model']} | {self['projection_count']} text projections")
+        if "moe" in self:
+            m = self["moe"]
+            print(f"{m['routed_layers']} routed layers, {m['experts_per_token']} of {m['experts_per_layer']} "
+                  "experts per token. Storage includes all experts.")
         for option in self["storage"]:
             label = "fits" if option["fits"] else "over budget"
             print(f"{option['bits']:2} bits   {option['bytes']/2**30:.3f} GiB",
@@ -215,7 +237,8 @@ def _prepare(model, revision, memory_budget):
         source = _Source(model, revision)
         config = source.metadata("config.json")
         tensors = source.tensors()
-        projections = list(_projections(config, tensors))
+        moe = {}
+        projections = list(_projections(config, tensors, moe))
     except (KeyError, TypeError, AttributeError) as e:
         raise ValueError("Malformed decoder configuration or checkpoint metadata") from e
     total = sum(t.size for t in tensors.values())
@@ -227,6 +250,8 @@ def _prepare(model, revision, memory_budget):
                          retained_bytes=retained, projection_count=len(projections),
                          projection_weights=weights, components=dict(Counter(c for _, _, c in projections)),
                          budget_bytes=budget, storage=storage, highest_fitting_bits=highest)
+    if moe:
+        report["moe"] = moe
     return source, tensors, projections, report
 
 
@@ -248,7 +273,7 @@ def _width_summary(report):
     return note + " This lower bound does not guarantee all projections pass at that width."
 
 
-def analyze_model(model, *, layers=None, components=None, memory_budget=None, revision=None,
+def analyze_model(model, *, layers=None, components=None, experts=None, memory_budget=None, revision=None,
                   max_relative_mse=None, device="cpu", codebook=False):
     """Analyze selected text projections, one matrix at a time. Storage covers the entire checkpoint."""
     from . import analyze
@@ -262,12 +287,23 @@ def analyze_model(model, *, layers=None, components=None, memory_budget=None, re
         raise ValueError("Use a finite nonnegative relative MSE limit")
     source, tensors, projections, report = _prepare(model, revision, memory_budget)
     requested = {i for _, i, _ in projections} if layers is None else set(layers)
-    groups = set(_COMPONENTS) if components is None else set(components)
+    allowed = set(_COMPONENTS) | {"experts", "shared_expert"}
+    groups = allowed if components is None else set(components)
     if not requested or any(type(i) is not int for i in requested) or requested - {i for _, i, _ in projections}:
         raise ValueError("Select valid zero-based decoder layers")
-    if not groups or groups - _COMPONENTS.keys():
-        raise ValueError("Choose components from mlp, self_attn and linear_attn")
-    selected = [name for name, i, group in projections if i in requested and group in groups]
+    if not groups or groups - allowed:
+        raise ValueError(f"Choose components from {sorted(allowed)}")
+    indices = None
+    if experts is not None:
+        indices = set(experts)
+        count = report.get("moe", {}).get("experts_per_layer", 0)
+        if not indices or any(type(i) is not int or not 0 <= i < count for i in indices):
+            raise ValueError("Choose valid zero-based routed expert IDs for an MoE checkpoint")
+        if components is not None and groups != {"experts"}:
+            raise ValueError("Expert IDs select routed experts only")
+        groups = {"experts"}
+    selected = [name for name, i, group in projections if i in requested and group in groups
+                and (indices is None or expert_id(name) in indices)]
     if not selected:
         raise ValueError("No matching projections for those layers and attention types")
 

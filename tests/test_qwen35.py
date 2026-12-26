@@ -104,10 +104,10 @@ class Qwen35Tests(unittest.TestCase):
             with self.subTest(opts=opts), self.assertRaises(ValueError):
                 analyze_model(self.path, **opts)
         with self.assertRaises(ValueError):
-            plan_model("Qwen/Qwen3.5-35B-A3B")
+            plan_model("Qwen/../malformed")
         self.config["model_type"] = "qwen3_5_moe"
         self.write("config.json", self.config)
-        with self.assertRaisesRegex(ValueError, "dense"):
+        with self.assertRaisesRegex(ValueError, "MoE"):
             plan_model(self.path)
 
     def test_remote_plan_reads_only_headers_and_pins_revision(self):

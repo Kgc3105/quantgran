@@ -1,0 +1,306 @@
+{
+  "quantgran": "0.6.0.dev0",
+  "torch": "2.14.1+cpu",
+  "transformers": "5.18.0",
+  "seed": 9,
+  "scope": "Tiny random CPU models",
+  "results": [
+    {
+      "model_type": "qwen3_moe",
+      "moe": {
+        "routed_layers": 1,
+        "stacked_layers": 0,
+        "experts_per_layer": 4,
+        "experts_per_token": 2,
+        "router_weights": 512,
+        "routed_expert_weights": 98304,
+        "active_routed_weights_per_token": 49152,
+        "shared_expert_weights": 0
+      },
+      "counts": {
+        "nf4": 21,
+        "int8": 2
+      },
+      "budget_bytes": 282624,
+      "original_bytes": 1119232,
+      "payload_bytes": 282624,
+      "max_logit_difference_from_restored": 0.0,
+      "greedy_matches_from_restored": 4,
+      "routing_vs_original": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              13,
+              8,
+              1,
+              10
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 0.875
+          }
+        ]
+      },
+      "routing_vs_restored": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              13,
+              8,
+              1,
+              10
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "model_type": "qwen2_moe",
+      "moe": {
+        "routed_layers": 2,
+        "stacked_layers": 0,
+        "experts_per_layer": 4,
+        "experts_per_token": 2,
+        "router_weights": 1280,
+        "routed_expert_weights": 196608,
+        "active_routed_weights_per_token": 98304,
+        "shared_expert_weights": 49152
+      },
+      "counts": {
+        "nf4": 36,
+        "int8": 2
+      },
+      "budget_bytes": 342528,
+      "original_bytes": 1517056,
+      "payload_bytes": 342528,
+      "max_logit_difference_from_restored": 0.0,
+      "greedy_matches_from_restored": 4,
+      "routing_vs_original": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              9,
+              8,
+              12,
+              3
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 0.96875
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              6,
+              6,
+              9,
+              11
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 0.90625
+          }
+        ]
+      },
+      "routing_vs_restored": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              9,
+              8,
+              12,
+              3
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              6,
+              6,
+              9,
+              11
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "model_type": "mixtral",
+      "moe": {
+        "routed_layers": 2,
+        "stacked_layers": 0,
+        "experts_per_layer": 4,
+        "experts_per_token": 2,
+        "router_weights": 1024,
+        "routed_expert_weights": 393216,
+        "active_routed_weights_per_token": 196608,
+        "shared_expert_weights": 0
+      },
+      "counts": {
+        "nf4": 31,
+        "int8": 1
+      },
+      "budget_bytes": 422400,
+      "original_bytes": 2103808,
+      "payload_bytes": 422400,
+      "max_logit_difference_from_restored": 0.0,
+      "greedy_matches_from_restored": 4,
+      "routing_vs_original": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              1,
+              9,
+              7,
+              15
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 0.96875
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              8,
+              6,
+              6,
+              12
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 0.9375
+          }
+        ]
+      },
+      "routing_vs_restored": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              1,
+              9,
+              7,
+              15
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              8,
+              6,
+              6,
+              12
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "model_type": "qwen3_5_moe_text",
+      "moe": {
+        "routed_layers": 2,
+        "stacked_layers": 2,
+        "experts_per_layer": 4,
+        "experts_per_token": 2,
+        "router_weights": 1280,
+        "routed_expert_weights": 196608,
+        "active_routed_weights_per_token": 98304,
+        "shared_expert_weights": 49152
+      },
+      "counts": {
+        "nf4": 36,
+        "int8": 1,
+        "original": 2
+      },
+      "budget_bytes": 348848,
+      "original_bytes": 1553296,
+      "payload_bytes": 346512,
+      "max_logit_difference_from_restored": 0.0,
+      "greedy_matches_from_restored": 4,
+      "routing_vs_original": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              6,
+              6,
+              10,
+              10
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              9,
+              11,
+              7,
+              5
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 0.96875
+          }
+        ]
+      },
+      "routing_vs_restored": {
+        "tokens": 16,
+        "layers": [
+          {
+            "layer": 0,
+            "top_k": 2,
+            "counts": [
+              6,
+              6,
+              10,
+              10
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          },
+          {
+            "layer": 1,
+            "top_k": 2,
+            "counts": [
+              9,
+              11,
+              7,
+              5
+            ],
+            "experts_used": 4,
+            "top_k_overlap": 1.0
+          }
+        ]
+      }
+    }
+  ]
+}

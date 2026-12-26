@@ -1,7 +1,7 @@
 # Mixed-precision checkpoint export
 
-QuantGran 0.5.0 development builds can measure, pack and restore local dense
-[Qwen, Llama and Mistral checkpoints](compatibility.md). Use an unquantized FP16,
+QuantGran can measure, pack and restore local [dense checkpoints](compatibility.md)
+and supported [mixture-of-experts models](moe.md). Use an unquantized FP16,
 BF16 or FP32 safetensors directory with `config.json`. Keep the source files
 unchanged while planning and exporting. The planner reads every selected weight on CPU.
 

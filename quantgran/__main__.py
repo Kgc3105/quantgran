@@ -62,7 +62,15 @@ def storage_section(scan):
     limit = scan["budget_bytes"]
     label = f"Budget of {limit:,} bytes" if limit is not None else "Budget"
     rev = escape(scan["revision"] or "local files")
-    components = " · ".join(f"{n} {escape(k)}" for k, n in scan["components"].items())
+    labels = {"experts": "routed expert", "shared_expert": "shared expert",
+              "mlp": "MLP", "self_attn": "self-attention", "linear_attn": "linear attention"}
+    components = " · ".join(f"{n:,} {escape(labels.get(k, k))}" for k, n in scan["components"].items())
+    components = "Projection matrices by component<br>" + components
+    if "moe" in scan:
+        moe = scan["moe"]
+        components += (f'</p><p>MoE routing selects {moe["experts_per_token"]} of '
+                       f'{moe["experts_per_layer"]} experts in each of {moe["routed_layers"]} routed layers. '
+                       f'All experts count toward storage. Router weights retain their original precision.')
     summary = ""
     if "width_summary" in scan:
         summary = (f'<p><b>Error check on {scan["matrices"]} of {scan["projection_count"]} matrices</b><br>'
@@ -155,12 +163,13 @@ def main(argv=None):
     p.add_argument("--demo", action="store_true", help="Scan two built-in matrices without downloading weights")
     p.add_argument("--max-relative-mse", type=float, help="Test grouped widths 2 through 8 against this error limit")
     p.add_argument("--pattern", help="Regex for 2-D weights in a generic local scan")
-    p.add_argument("--model", help="Dense Qwen, Llama or Mistral model ID or local directory. Reads weights unless --plan is set")
+    p.add_argument("--model", help="Qwen, Llama, Mistral or Mixtral model ID or local directory. Reads weights unless --plan is set")
     p.add_argument("--revision", help="Hugging Face model revision")
     p.add_argument("--plan", action="store_true", help="Estimate checkpoint storage from metadata only")
     p.add_argument("--memory-budget", help="Weight storage limit, e.g. 4GB or 4GiB")
     p.add_argument("--layers", nargs="+", type=int, help="Zero-based decoder layer numbers")
-    p.add_argument("--components", nargs="+", choices=["mlp", "linear_attn", "self_attn"])
+    p.add_argument("--components", nargs="+", choices=["mlp", "linear_attn", "self_attn", "experts", "shared_expert"])
+    p.add_argument("--experts", nargs="+", type=int, help="Scan only the specified zero-based routed expert IDs")
     p.add_argument("--device", choices=["cpu", "cuda"], help="Device for model weight diagnostics")
     p.add_argument("--codebook", action="store_true", help="Fit optimal 16-level grids and diagnose extremes")
     p.add_argument("--json", type=Path)
@@ -173,9 +182,9 @@ def main(argv=None):
     if args.pattern is not None and not args.checkpoint:
         p.error("--pattern requires a generic local scan")
     if not args.model and (args.plan or any(x is not None for x in (
-            args.layers, args.components, args.device, args.memory_budget, args.revision))):
+            args.layers, args.components, args.experts, args.device, args.memory_budget, args.revision))):
         p.error("Model options require --model")
-    if args.plan and (args.layers or args.components or args.device or args.codebook or args.max_relative_mse is not None):
+    if args.plan and (args.layers or args.components or args.experts or args.device or args.codebook or args.max_relative_mse is not None):
         p.error("--plan estimates all text projections without scanning weights")
     if args.threads < 1:
         p.error("Expected a positive thread count")
@@ -189,7 +198,7 @@ def main(argv=None):
             if args.plan:
                 result = plan_model(args.model, **options)
             else:
-                result = analyze_model(args.model, layers=args.layers, components=args.components,
+                result = analyze_model(args.model, layers=args.layers, components=args.components, experts=args.experts,
                                        device=args.device or "cpu", max_relative_mse=args.max_relative_mse,
                                        codebook=args.codebook, **options)
         else:

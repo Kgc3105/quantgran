@@ -1,4 +1,4 @@
-"""Diagnostics for dense transformer projection matrices."""
+"""Diagnostics and mixed-precision export for dense and routed transformer projections."""
 
 import math
 from pathlib import Path
@@ -19,6 +19,7 @@ from .inference import inference_options, inference_session, qwen_inference
 from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
+from .routing import profile_routing
 from .projections import compare_projections
 from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
@@ -33,6 +34,7 @@ __all__ = [
     "analyze_model", "plan_model", "ModelReport",
     "inference_options", "inference_session",
     "export_mixed", "load_mixed", "plan_mixed", "restore_mixed",
+    "profile_routing",
 ]
 
 
