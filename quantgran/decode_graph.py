@@ -1,9 +1,26 @@
-"""Fixed-size greedy Qwen text decode using a static cache and CUDA graph replay."""
+"""Fixed-size greedy text decode using a static cache and CUDA graph replay."""
 from contextlib import contextmanager, nullcontext
 
 import torch
 
 from .cuda_nf4 import qwen_nf4_decode
+
+
+FAMILIES = ("qwen2", "qwen3", "qwen3_5_text", "llama", "mistral")
+
+
+def _check_graph_config(cfg, capacity):
+    if cfg.model_type not in FAMILIES or cfg._attn_implementation not in ("sdpa", "eager"):
+        raise ValueError("Use SDPA or eager attention with a supported text decoder")
+    if cfg.model_type in ("llama", "mistral"):
+        window = getattr(cfg, "sliding_window", None)
+        if window is not None and capacity > window:
+            raise ValueError("Static graph exceeds the sliding window. Use eager inference.")
+    else:
+        expected = ({"full_attention", "linear_attention"} if cfg.model_type == "qwen3_5_text"
+                    else {"full_attention"})
+        if set(cfg.layer_types) != expected:
+            raise ValueError("Expected full attention or hybrid Qwen3.5 text")
 
 
 class _DecodeState:
@@ -14,11 +31,9 @@ class _DecodeState:
 
         cfg = model.config
         self.hybrid = cfg.model_type == "qwen3_5_text"
-        expected = {"full_attention", "linear_attention"} if self.hybrid else {"full_attention"}
-        if (model.training or cfg.model_type not in ("qwen2", "qwen3", "qwen3_5_text")
-                or set(cfg.layer_types) != expected
-                or cfg._attn_implementation not in ("sdpa", "eager")):
-            raise ValueError("Expected eval-mode Qwen2, Qwen3 or hybrid Qwen3.5 text with SDPA or eager attention")
+        self.tensor_mask = cfg.model_type in ("llama", "mistral")
+        if model.training:
+            raise ValueError("Use an eval-mode decoder")
         if (ids.dtype != torch.long or ids.ndim != 2 or ids.size(0) != 1 or ids.size(1) < 2
                 or type(max_steps) is not int or max_steps < 1):
             raise ValueError("Provide a [1, length >= 2] long prompt and positive max_steps")
@@ -29,6 +44,7 @@ class _DecodeState:
         self.length = ids.size(1)
         self.max_steps = max_steps
         capacity = self.length + max_steps
+        _check_graph_config(cfg, capacity)
         if capacity > cfg.max_position_embeddings:
             raise ValueError("Prompt plus decode exceeds context length")
         self.cache = StaticCache(config=cfg, max_cache_len=capacity)
@@ -53,7 +69,7 @@ class _DecodeState:
             # Recurrent layers consume only real tokens and need no padding mask.
             masks["linear_attention"] = None
         result = self.model(input_ids=token, use_cache=True, past_key_values=self.cache,
-                            position_ids=pos, attention_mask=masks, logits_to_keep=1)
+                            position_ids=pos, attention_mask=mask if self.tensor_mask else masks, logits_to_keep=1)
         logits = result.logits[:, -1]
         self.token.copy_(logits.argmax(-1, keepdim=True))
         return logits
@@ -110,7 +126,7 @@ class _DecodeState:
 
 @contextmanager
 def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
-    """Capture one greedy decode step for a fixed-length Qwen2, Qwen3 or Qwen3.5 text prompt.
+    """Capture one greedy decode step for a fixed-length Qwen, Llama or Mistral text prompt.
 
     The yielded decoder starts prefilled. Its token and logits are reused on
     replay. Clone any values you need to retain. No padding or EOS stopping.

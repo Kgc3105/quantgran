@@ -1,4 +1,4 @@
-"""Local, measured backend selection for fixed-size, unpadded greedy Qwen requests."""
+"""Measured backend selection for fixed-size, unpadded greedy requests."""
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from statistics import median
@@ -6,7 +6,8 @@ import time
 
 import torch
 
-from .decode_graph import qwen_decode_graph
+from .cuda_nf4 import _layout
+from .decode_graph import FAMILIES, _check_graph_config, qwen_decode_graph
 from .evaluation import _scores
 
 
@@ -31,17 +32,33 @@ class _Eager:
         return self._call(self.token if token is None else token, self.cache)
 
 
-def _candidates(model, prompt):
+def _options(model, prompt, count):
     paths = ["eager"]
-    if not prompt.is_cuda or torch.version.hip or prompt.size(1) < 2:
-        return paths
-    paths.append("stock")
-    if torch.cuda.get_device_capability(prompt.device) < (7, 5) or not getattr(model, "is_loaded_in_4bit", False):
-        return paths
-    paths += ["mlp", "attention"]
-    if model.config.model_type == "qwen3_5_text":
-        paths += ["delta", "delta_norm"]
-    return paths
+    result = dict(model_type=model.config.model_type, device=str(prompt.device), candidates=paths)
+    if not prompt.is_cuda or torch.version.hip:
+        result["reason"] = "CUDA Graphs require NVIDIA CUDA"
+    elif prompt.size(1) < 2 or count == 1:
+        result["reason"] = "Graph replay requires at least two prompt and two generated tokens"
+    elif any(p.device != prompt.device for p in model.parameters()):
+        result["reason"] = "Graph replay requires one GPU for all model parameters"
+    else:
+        try:
+            _check_graph_config(model.config, prompt.size(1) + count - 1)
+            paths.append("stock")
+            capability = torch.cuda.get_device_capability(prompt.device)
+            result["capability"] = list(capability)
+            if capability < (7, 5):
+                result["reason"] = "Fused NF4 needs compute capability 7.5 or newer"
+            elif not getattr(model, "is_loaded_in_4bit", False):
+                result["reason"] = "Fused NF4 requires a bitsandbytes four-bit model"
+            else:
+                _, suffix = _layout(model)
+                paths.extend(("mlp", "attention"))
+                if suffix == "35":
+                    paths.extend(("delta", "delta_norm"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            result["reason"] = str(exc)
+    return result
 
 
 def _open(model, prompt, count, name):
@@ -141,26 +158,38 @@ def _tune(model, prompt, count, repeats, paths):
     return min(accepted, key=lambda name: median(measurements[name]["raw_ms"])), measurements
 
 
+def _validate(model, prompt, new_tokens):
+    if (model.training or model.config.model_type not in FAMILIES
+            or prompt.ndim != 2 or prompt.size(0) != 1 or not prompt.size(1) or prompt.dtype != torch.long
+            or prompt.device != model.get_input_embeddings().weight.device):
+        raise ValueError("Expected eval-mode Qwen, Llama or Mistral and [1, length] long IDs on its embedding device")
+    if type(new_tokens) is not int or new_tokens < 1:
+        raise ValueError("Expected positive new_tokens")
+    if prompt.size(1) + new_tokens - 1 > model.config.max_position_embeddings:
+        raise ValueError("Prompt and generation exceed the context length")
+
+
+def inference_options(model, prompt, *, new_tokens=32):
+    """List candidate paths without executing the model. Setup and quality checks still apply."""
+    _validate(model, prompt, new_tokens)
+    return _options(model, prompt, new_tokens)
+
+
 @contextmanager
-def qwen_inference(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
-    """Select a backend on this device for repeated fixed-size Qwen text requests.
+def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
+    """Select a backend for repeated fixed-size Qwen, Llama or Mistral requests.
 
     Auto times warm prefill plus greedy generation, excluding tuning and graph setup.
     Explicit backends skip tuning. Keep the model idle and call generate inside this
     context only. Prompts must contain one unpadded sequence. CPU uses eager PyTorch.
     """
-    if (model.training or model.config.model_type not in ("qwen2", "qwen3", "qwen3_5_text")
-            or prompt.ndim != 2 or prompt.size(0) != 1 or not prompt.size(1) or prompt.dtype != torch.long
-            or prompt.device != model.get_input_embeddings().weight.device):
-        raise ValueError("Expected an eval-mode Qwen model and [1, length] long IDs on its embedding device")
-    if type(new_tokens) is not int or new_tokens < 1 or type(repeats) is not int or repeats < 1:
-        raise ValueError("Expected positive new_tokens and repeats")
-    if prompt.size(1) + new_tokens - 1 > model.config.max_position_embeddings:
-        raise ValueError("Prompt and generation exceed the context length")
+    _validate(model, prompt, new_tokens)
+    if type(repeats) is not int or repeats < 1:
+        raise ValueError("Expected positive repeats")
     with torch.inference_mode():
         measurements = {}
         if backend == "auto":
-            paths = _candidates(model, prompt)
+            paths = _options(model, prompt, new_tokens)["candidates"]
             backend = "eager"
             if len(paths) > 1:
                 backend, measurements = _tune(model, prompt, new_tokens, repeats, paths)
@@ -170,3 +199,6 @@ def qwen_inference(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
                 yield session
             finally:
                 session._decoder = None
+
+
+qwen_inference = inference_session

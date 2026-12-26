@@ -15,7 +15,7 @@ from .hardware import load_benchmark, recommend_hardware
 from .throughput import measure_throughput, window_perplexity
 from .cuda_nf4 import qwen_nf4_decode
 from .decode_graph import qwen_decode_graph
-from .inference import qwen_inference
+from .inference import inference_options, inference_session, qwen_inference
 from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .projections import compare_projections
@@ -30,6 +30,7 @@ __all__ = [
     "qwen_nf4_decode", "qwen_decode_graph", "qwen_inference", "compare_models", "PackedWeight", "pack_weight",
     "compare_projections", "read_packed_linear",
     "analyze_model", "plan_model", "ModelReport",
+    "inference_options", "inference_session",
 ]
 
 

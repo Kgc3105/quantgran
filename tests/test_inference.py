@@ -7,7 +7,7 @@ from unittest.mock import patch
 import torch
 
 from quantgran import qwen_inference
-from quantgran.inference import _candidates, _tune, _quality, _trace, _Eager
+from quantgran.inference import _options, _tune, _quality, _trace, _Eager
 from quantgran._qwen_delta import _require, _reference
 
 
@@ -59,12 +59,19 @@ class InferenceTests(unittest.TestCase):
 
     def test_candidates_require_hardware_and_quantization(self):
         device = SimpleNamespace(is_cuda=True, size=lambda i: 4, device="cuda")
+        self.model.parameters = lambda: []
+        self.model.config = SimpleNamespace(model_type="qwen3_5_text", hidden_act="silu", hidden_size=2560,
+            intermediate_size=9216, num_hidden_layers=32, layer_types=["linear_attention", "full_attention"],
+            _attn_implementation="sdpa")
         with patch("torch.cuda.get_device_capability", return_value=(7, 5)), patch("torch.version.hip", None):
-            self.assertIn("delta_norm", _candidates(self.model, device))
-            with patch.object(self.model.config, "model_type", "qwen3"):
-                self.assertEqual(_candidates(self.model, device), ["eager", "stock", "mlp", "attention"])
+            self.assertIn("delta_norm", _options(self.model, device, 3)["candidates"])
+            self.model.config = SimpleNamespace(model_type="qwen3", hidden_act="silu", hidden_size=5120,
+                intermediate_size=17408, num_hidden_layers=40, num_attention_heads=40,
+                num_key_value_heads=8, head_dim=128, attention_bias=False, layer_types=["full_attention"],
+                _attn_implementation="sdpa")
+            self.assertEqual(_options(self.model, device, 3)["candidates"], ["eager", "stock", "mlp", "attention"])
             self.model.is_loaded_in_4bit = False
-            self.assertEqual(_candidates(self.model, device), ["eager", "stock"])
+            self.assertEqual(_options(self.model, device, 3)["candidates"], ["eager", "stock"])
 
     def test_reject_wrong_predictions(self):
         dec = _Eager(self.model)

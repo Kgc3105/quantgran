@@ -1,4 +1,4 @@
-"""Opt-in single-token NF4 projection fusion for supported Qwen text models."""
+"""Opt-in single-token NF4 projection fusion for supported text decoders."""
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 import math
@@ -205,20 +205,25 @@ def _norm14(module, width, kernels, stream, stats):
     return module, forward
 
 
-def _attention14(block, table, stream, stats, x, linear_class, kernels):
+def _bias_free_attention(block, table, stream, stats, x, linear_class, kernels, suffix):
     attn = block.self_attn
     inputs = (attn.q_proj, attn.k_proj, attn.v_proj)
-    sizes = (5120, 1024, 1024)
-    if (type(attn).__name__ != "Qwen3Attention" or attn.training
+    width = 5120 if suffix == "14" else 4096
+    classes = ("Qwen3Attention",) if suffix == "14" else ("LlamaAttention", "MistralAttention")
+    sizes = (width, 1024, 1024)
+    if (type(attn).__name__ not in classes or attn.training
             or any(not isinstance(m, linear_class) for m in (*inputs, attn.o_proj))):
-        raise ValueError("Expected Qwen3Attention with NF4 projections")
-    params = [t for m, n in zip(inputs, sizes) for t in _buffers(m, (n, 5120), stream.device)]
-    fused = Launch("qkv14", table, params)
-    out = Launch("out14", table, _buffers(attn.o_proj, (5120, 5120), stream.device))
+        raise ValueError(f"Expected {classes} with NF4 projections")
+    params = [t for m, n in zip(inputs, sizes) for t in _buffers(m, (n, width), stream.device)]
+    fused = Launch("qkv" + suffix, table, params)
+    out = Launch("out" + suffix, table, _buffers(attn.o_proj, (width, width), stream.device))
     parts = fused(x, stream.cuda_stream).split(sizes, -1)
     errors = [_check_close(y, m(x)) for y, m in zip(parts, inputs)]
     errors.append(_check_close(out(x, stream.cuda_stream), attn.o_proj(x)))
-    prepared = _attention_wrappers(attn, fused, out, stream, stats, sizes=sizes, width=5120, out_input=5120)
+    prepared = _attention_wrappers(attn, fused, out, stream, stats, sizes=sizes, width=width, out_input=width)
+    if suffix != "14":
+        stats.max_relative_error = max(stats.max_relative_error, *errors)
+        return prepared
     for norm, probe in ((block.input_layernorm, x), (block.post_attention_layernorm, x),
                         (attn.q_norm, parts[0].view(1, 1, 40, 128)), (attn.k_norm, parts[1].view(1, 1, 8, 128))):
         pair = _norm14(norm, probe.shape[-1], kernels, stream, stats)
@@ -236,16 +241,20 @@ def _layout(model):
             return "Qwen2MLP", ""
         if cfg.model_type == "qwen3_5_text" and dims == (2560, 9216, 32):
             return "Qwen3_5MLP", "35"
+        if (cfg.model_type in ("llama", "mistral") and dims == (4096, 14336, 32)
+                and (cfg.num_attention_heads, cfg.num_key_value_heads, cfg.head_dim) == (32, 8, 128)
+                and not getattr(cfg, "attention_bias", False) and not getattr(cfg, "mlp_bias", False)):
+            return ("LlamaMLP" if cfg.model_type == "llama" else "MistralMLP"), "4096"
         if (cfg.model_type == "qwen3" and dims == (5120, 17408, 40)
                 and (cfg.num_attention_heads, cfg.num_key_value_heads, cfg.head_dim) == (40, 8, 128)
                 and set(cfg.layer_types) == {"full_attention"} and not cfg.attention_bias):
             return "Qwen3MLP", "14"
-    raise ValueError("Expected eval-mode Qwen2.5-1.5B, Qwen3-14B or Qwen3.5-4B text decoder")
+    raise ValueError("Unsupported NF4 layout. Expected Qwen2.5-1.5B, Qwen3-14B, Qwen3.5-4B, Llama 3 8B or Mistral 7B")
 
 
 @contextmanager
 def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=False, _norm=False):
-    """Temporarily accelerate eligible Qwen2.5-1.5B, Qwen3-14B or Qwen3.5-4B calls.
+    """Temporarily accelerate eligible Qwen, Llama or Mistral calls.
 
     Requires an idle, eval-mode, FP16-compute bitsandbytes NF4 model on the
     current NVIDIA GPU (sm_75 or newer and matching NVRTC). Do not move, train, modify, or share the
@@ -297,8 +306,8 @@ def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=F
             stats.max_relative_error = max(stats.max_relative_error, *errors)
             prepared.append((mlp, _wrapper(mlp, gate, down, stream, stats, width)))
             if custom_attention:
-                if suffix == "14":
-                    prepared.extend(_attention14(block, table, stream, stats, x, Linear4bit, kernels))
+                if suffix in ("14", "4096"):
+                    prepared.extend(_bias_free_attention(block, table, stream, stats, x, Linear4bit, kernels, suffix))
                 elif suffix == "35":
                     prepared.extend(_attention35(block, table, stream, stats, x, Linear4bit,
                                                  kernels if _delta else None, rng))

@@ -37,3 +37,4 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           HF_HUB_OFFLINE=1 python -m examples.qwen35_smoke
+          HF_HUB_OFFLINE=1 python -m examples.architecture_smoke

@@ -155,7 +155,7 @@ def main(argv=None):
     p.add_argument("--demo", action="store_true", help="Scan two built-in matrices without downloading weights")
     p.add_argument("--max-relative-mse", type=float, help="Test grouped widths 2 through 8 against this error limit")
     p.add_argument("--pattern", help="Regex for 2-D weights in a generic local scan")
-    p.add_argument("--model", help="Qwen3.5 model ID or local directory. Reads selected weights unless --plan is set")
+    p.add_argument("--model", help="Dense Qwen, Llama or Mistral model ID or local directory. Reads weights unless --plan is set")
     p.add_argument("--revision", help="Hugging Face model revision")
     p.add_argument("--plan", action="store_true", help="Estimate checkpoint storage from metadata only")
     p.add_argument("--memory-budget", help="Weight storage limit, e.g. 4GB or 4GiB")

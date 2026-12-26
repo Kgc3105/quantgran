@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (in development)
+
+- Extend header planning and matrix analysis to dense Llama, Mistral, Qwen2 and Qwen3 checkpoints.
+- Add `inference_options` and `inference_session`, with eager fallback and experimental CUDA Graph replay for Llama and Mistral.
+- Add shared Llama 3 8B and Mistral 7B NF4 projection kernels, a compiler diagnostic and offline examples.
+
 ## 0.3.0
 
 - Add experimental Qwen3-14B NF4 projection and RMSNorm kernels, full-attention graph replay and a paired benchmark.

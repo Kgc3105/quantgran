@@ -4,14 +4,15 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. Install QuantGran and try the built-in demo.
+Use Python 3.10 or newer. This development checkout adds [Llama, Mistral and GPU compatibility checks](docs/compatibility.md).
+Install it from the repository root. PyPI still carries 0.2.0.
 
 ```sh
-python -m pip install quantgran
+python -m pip install .
 python -m quantgran --demo --max-relative-mse 0.01 --json scan.json --html scan.html
 ```
 
-From a checkout, install with `python -m pip install .`. The demo runs on CPU without downloading a model. Open `scan.html` in a browser or read `scan.json` in a notebook.
+The demo runs on CPU without downloading a model. Open `scan.html` in a browser or read `scan.json` in a notebook.
 
 If PowerShell cannot find a command, use `python -m quantgran`, `python -m quantgran.compare_cli` or `python -m quantgran.hardware_cli` with the same arguments.
 
@@ -19,7 +20,7 @@ The demo tests two matrices. The regular one first meets the error limit at 4 bi
 
 ### Plan Qwen3.5 weight storage
 
-QuantGran supports dense Qwen3.5 checkpoints. If you have an older version, run `python -m pip install --upgrade quantgran`. Start with headers only.
+QuantGran supports dense Qwen3.5 checkpoints. Start with headers only.
 
 ```sh
 python -m quantgran --model Qwen/Qwen3.5-4B --plan --memory-budget 4GB --html plan.html
@@ -74,7 +75,7 @@ print(minimum_bits(weight, max_relative_mse=0.01))  # 4
 | Experiment with Qwen2.5-1.5B, Qwen3-14B and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported NVIDIA hardware |
 | Select a backend for repeated Qwen requests | [`qwen_inference`](https://github.com/Kgc3105/quantgran/blob/v0.3.0/docs/qwen35.md#automatic-selection) | PyTorch and Transformers, `gpu` extra for fused NF4 |
 
-Install extras with `python -m pip install "quantgran[compare,nf4]"` or `python -m pip install "quantgran[gpu]"`. The projection comparison measures interventions on selected matrices. Full-model export and general-purpose inference serving are outside its scope.
+Install extras with `python -m pip install ".[compare,nf4]"` or `python -m pip install ".[gpu]"`. The projection comparison measures interventions on selected matrices.
 
 ## Experimental NF4 inference
 

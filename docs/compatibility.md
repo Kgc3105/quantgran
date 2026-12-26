@@ -1,0 +1,67 @@
+# Decoder and GPU compatibility
+
+Use the development checkout for these features. Install PyTorch first, then run
+`python -m pip install ".[gpu]"` for NVIDIA inference. The scanner uses the base install.
+
+| Dense family | Header planning and scans | Eager and stock graph candidates | Experimental fused NF4 shapes |
+| --- | --- | --- | --- |
+| Qwen2 / Qwen2.5 | Yes | Full attention for graphs | Qwen2.5-1.5B |
+| Qwen3 | Yes | Full attention for graphs | Qwen3-14B |
+| Qwen3.5 | Text projections | Hybrid text decoder | Qwen3.5-4B |
+| Llama | Yes | Full attention | Llama 3 8B layout |
+| Mistral | Yes | Graph must fit the attention window | Mistral 7B layout |
+
+`plan_model` and `analyze_model` accept local safetensors directories or public Hugging Face model IDs.
+Use local files for gated checkpoints. The scanner requires dense floating-point matrices with input widths
+divisible by 64. It expects separate gate, up, down, query, key, value and output projections on
+ordinary decoder layers. It also recognizes Qwen3.5 linear attention. MoE and packed checkpoints
+are outside the scanner's scope.
+
+```python
+from quantgran import plan_model, analyze_model
+
+plan_model("./checkpoint", memory_budget="6GiB").show()
+analyze_model("./checkpoint", layers=[0], components=["mlp"]).show()
+```
+
+## Select a backend
+
+Pass an idle eval-mode causal LM and one unpadded prompt on the embedding device.
+Sessions generate a fixed count of new greedy tokens, even after EOS. Keep the prompt length fixed.
+
+```python
+from quantgran import inference_options, inference_session
+
+print(inference_options(model, prompt_ids, new_tokens=33))
+with inference_session(model, prompt_ids, new_tokens=33) as session:
+    print(session.backend, session.measurements)
+    output = session.generate(prompt_ids)
+```
+
+`qwen_inference` remains available. The options report screens the device, layout and context.
+Automatic selection measures eligible paths on the current device. It compares up to 32
+teacher-forced decode steps with eager inference, checks prefill and cache reset, and skips failures.
+The selected path minimizes median warm request latency including prefill. Explicit backends bypass
+automatic comparison. On CPU or ROCm the automatic path uses eager PyTorch.
+
+Replay uses a single NVIDIA device and SDPA or eager attention. Fused execution additionally
+needs compute capability 7.5 or higher, matching NVRTC, bitsandbytes NF4 with 64 weights per
+FP32 scale, FP16 compute, uint8 storage and no double quantization. The shared Llama and Mistral
+kernels expect 32 layers, 4096 hidden units, a 14336-wide SiLU MLP, 32 query heads and 8 KV
+heads of width 128, with bias-free projections. Other shapes can still use eager or stock replay.
+
+## Check the installation
+
+```sh
+python -m quantgran.gpu_check
+python -m quantgran.gpu_check --sm 75 80 86 89 90 100 120
+python -m examples.architecture_smoke
+python -m examples.qwen35_kernels --gqa --output results/gqa.json
+```
+
+The first command checks compilation for visible NVIDIA GPUs. The second targets SM numbers
+offline and accepts `--nvrtc` with a path to a local NVRTC library. The third tests small random
+Llama and Mistral models on CPU. The last requires an NVIDIA GPU, compares random NF4 projections
+to bitsandbytes and records raw timings. No checkpoint download is needed. Compilation alone
+provides no evidence about runtime accuracy or speed on another device. Validate your full model
+on representative prompts before deployment.

@@ -1,5 +1,10 @@
 # Releasing QuantGran
 
+Use GitHub releases only through 1.0.0. Leave the PyPI deployment rules unchanged.
+Verify the wheel and source distribution, upload both with SHA-256 checksums to the
+GitHub release and test the public wheel link. The index instructions below are for
+future use after 1.0.0.
+
 ## Before the first upload
 
 1. Check that the project name is available. Verify that the Apache-2.0 license ships in both distributions. Add the final repository URL under `[project.urls]` in `pyproject.toml` once known.

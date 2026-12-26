@@ -1,4 +1,4 @@
-"""Read dense Qwen3.5 text projections from local or public safetensors checkpoints."""
+"""Read dense decoder projections from local or public safetensors checkpoints."""
 
 from collections import Counter
 from dataclasses import dataclass
@@ -59,8 +59,9 @@ class _Source:
             self.name = self.path.resolve().name
             self.files = {f.name for f in self.path.iterdir() if f.is_file()}
         else:
-            if not isinstance(model, str) or not re.fullmatch(r"Qwen/Qwen3\.5-(?:0\.8|2|4|9|27)B", model):
-                raise ValueError("Expected a local Qwen3.5 directory or a dense model ID such as Qwen/Qwen3.5-4B")
+            if (not isinstance(model, str) or not re.fullmatch(r"[\w-]+/[\w-][\w.-]*", model)
+                    or re.search(r"-A\d+B\b", model, re.I)):
+                raise ValueError("Expected a local directory or a public dense model ID such as Qwen/Qwen3-14B")
             rev = revision or "main"
             if not re.fullmatch(r"[\w.-]+", rev) or rev in (".", ".."):
                 raise ValueError("Expected a branch, tag or commit SHA")
@@ -140,16 +141,26 @@ class _Tensor:
 
 
 def _projections(config, tensors):
-    if config.get("model_type") not in ("qwen3_5", "qwen3_5_text") or config.get("quantization_config"):
-        raise ValueError("Only dense, unquantized Qwen3.5 checkpoints are supported")
+    family = config.get("model_type")
+    hybrid = family in ("qwen3_5", "qwen3_5_text")
+    if not hybrid and family not in ("llama", "mistral", "qwen2", "qwen3"):
+        raise ValueError("Expected a dense Qwen, Llama or Mistral decoder")
     text = config.get("text_config", config)
+    if config.get("quantization_config") or text.get("quantization_config") or text.get("num_local_experts"):
+        raise ValueError("Expected a dense unquantized checkpoint")
     count = text["num_hidden_layers"]
-    if not 0 < count <= 512 or len(text["layer_types"]) != count:
+    if type(count) is not int or not 0 < count <= 512:
+        raise ValueError("Invalid number of decoder layers")
+    kinds = text["layer_types"] if hybrid else text.get("layer_types") or ["full_attention"] * count
+    if len(kinds) != count:
         raise ValueError("Invalid number of decoder layers")
     prefix = "model.language_model" if any(k.startswith("model.language_model.") for k in tensors) else "model"
-    for layer, kind in enumerate(text["layer_types"]):
-        attn = {"linear_attention": "linear_attn", "full_attention": "self_attn"}.get(kind)
-        if not attn:
+    for layer, kind in enumerate(kinds):
+        if kind in ("full_attention", "sliding_attention"):
+            attn = "self_attn"
+        elif hybrid and kind == "linear_attention":
+            attn = "linear_attn"
+        else:
             raise ValueError(f"Unsupported attention type {kind}")
         for component in ("mlp", attn):
             for key in _COMPONENTS[component]:
@@ -206,13 +217,13 @@ def _prepare(model, revision, memory_budget):
         tensors = source.tensors()
         projections = list(_projections(config, tensors))
     except (KeyError, TypeError, AttributeError) as e:
-        raise ValueError("Malformed Qwen3.5 configuration or checkpoint metadata") from e
+        raise ValueError("Malformed decoder configuration or checkpoint metadata") from e
     total = sum(t.size for t in tensors.values())
     retained = total - sum(tensors[name].size for name, _, _ in projections)
     weights = sum(math.prod(tensors[name].shape) for name, _, _ in projections)
     storage = _storage(retained, weights, budget)
     highest = max((s["bits"] for s in storage if s["fits"]), default=None)
-    report = ModelReport(model=source.name, revision=source.revision, checkpoint_bytes=total,
+    report = ModelReport(model=source.name, model_type=config["model_type"], revision=source.revision, checkpoint_bytes=total,
                          retained_bytes=retained, projection_count=len(projections),
                          projection_weights=weights, components=dict(Counter(c for _, _, c in projections)),
                          budget_bytes=budget, storage=storage, highest_fitting_bits=highest)
