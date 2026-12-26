@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (in development)
+
+- Add [full-model MoE benchmarking](docs/moe-benchmark.md) with cached generation, peak CUDA allocations, and teacher-forced next-token comparisons.
+- Add an offline CPU smoke test and a Qwen3-30B-A3B benchmark for local checkpoints. Full-size measurements are pending.
+
 ## 0.7.0 (in development)
 
 - Use observed expert counts to prioritize mixed-precision upgrades under a fixed budget.

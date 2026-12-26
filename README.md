@@ -38,6 +38,9 @@ On a Quadro RTX 8000, the experimental [grouped MoE kernels](docs/moe-decode.md)
 ran one synthetic top-eight routed layer **2.06× faster with NF4** and
 **1.67–1.73× faster with mixed weights** than batched FP16 under CUDA Graph replay.
 These measurements exclude routing, attention and the rest of the model.
+Use [the full-model benchmark](docs/moe-benchmark.md) to measure end-to-end
+cached decoding on your packed model. An offline CPU smoke test is available
+with `python -m examples.moe_model --smoke` after installing the `mixed` extra.
 
 ### Choose a precision for each projection
 
