@@ -1,6 +1,6 @@
 # Decoder and GPU compatibility
 
-Use the development checkout for these features. Install PyTorch first, then run
+Use the QuantGran 0.7.0 checkout for these features. Install PyTorch first, then run
 `python -m pip install ".[gpu]"` for NVIDIA inference. The scanner uses the base install.
 
 | Decoder family | Header planning and scans | Eager and stock graph candidates | Experimental fused NF4 shapes |

@@ -4,9 +4,10 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. This development checkout includes [mixture-of-experts support](docs/moe.md),
+Use Python 3.10 or newer. QuantGran 0.7.0 includes [mixture-of-experts support](docs/moe.md),
 [GPU compatibility checks](docs/compatibility.md) and [automatic mixed-precision export](docs/mixed.md).
-Install it from the repository root. PyPI still carries 0.2.0.
+Install the GitHub release with `python -m pip install "git+https://github.com/Kgc3105/quantgran.git@v0.7.0"`
+or run the following from the repository root. PyPI still carries 0.2.0.
 
 ```sh
 python -m pip install .
@@ -118,7 +119,7 @@ Install extras with `python -m pip install ".[compare,nf4]"` or `python -m pip i
 
 ## Experimental NF4 inference
 
-QuantGran 0.3.0 can time eligible backends on a loaded Qwen text model and reuse the fastest one that passes its numerical checks. Supply one unpadded prompt on the model's device. The session returns only new token IDs and generates a fixed number of tokens.
+QuantGran can time eligible backends on a loaded Qwen text model and reuse the fastest one that passes its numerical checks. Supply one unpadded prompt on the model's device. The session returns only new token IDs and generates a fixed number of tokens.
 
 ```python
 from quantgran import qwen_inference

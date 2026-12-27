@@ -1,6 +1,6 @@
 # Mixture-of-experts checkpoints
 
-QuantGran development builds support Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE
+QuantGran 0.7.0 supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE
 and Mixtral. Use the base install for storage plans, selective scans, packing and
 restoration. For direct loading and routing profiles, run
 `python -m pip install ".[mixed]"` from the checkout.
