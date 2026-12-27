@@ -5,26 +5,30 @@
 - Add [full-model MoE benchmarking](docs/moe-benchmark.md) with cached generation, peak CUDA allocations, and teacher-forced next-token comparisons.
 - Add an offline CPU smoke test and a Qwen3-30B-A3B benchmark for local checkpoints. Full-size measurements are pending.
 
-## 0.7.0 (in development)
+## 0.7.0
+
+This GitHub release includes the 0.4 through 0.6 development milestones below.
+
+### Routing-aware allocation and grouped MoE decoding
 
 - Use observed expert counts to prioritize mixed-precision upgrades under a fixed budget.
 - Add opt-in `moe_decode` for single-token top-eight Qwen3 and Qwen3.5 expert layers with FP16 compute and mixed formats.
 - Add `load_mixed(..., compute_dtype=torch.float16)`, preserving FP32 scales and codebooks.
 - Record [synthetic expert timings](docs/moe-decode.md) with eager and CUDA Graph baselines and [offline allocation checks](docs/moe.md#allocate-precision-using-observed-traffic).
 
-## 0.6.0 (in development)
+### 0.6 milestone — expert analysis
 
 - Add MoE header plans and selective expert scans for Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral.
 - Pack routed and shared expert projections individually while retaining router precision and preserving the original layout on restoration.
 - Add eager text inference and `profile_routing` for per-layer expert counts and top-k overlap against a reference.
 
-## 0.5.0 (in development)
+### 0.5 milestone — mixed-precision export
 
 - Measure and automatically allocate NF4, uniform INT4, INT8 and original precision per projection under a byte budget, a relative MSE limit or both.
 - Add `quantgran-mixed` for packed safetensors export and reconstruction of standard dense checkpoints.
 - Add `load_mixed` for eager text inference with packed weights and reproducible CPU checks for five decoder families.
 
-## 0.4.0 (in development)
+### 0.4 milestone — decoder and GPU compatibility
 
 - Extend header planning and matrix analysis to dense Llama, Mistral, Qwen2 and Qwen3 checkpoints.
 - Add `inference_options` and `inference_session`, with eager fallback and experimental CUDA Graph replay for Llama and Mistral.
