@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.8.0 (in development)
+## 0.8.0
 
 - Add [full-model MoE benchmarking](docs/moe-benchmark.md) with cached generation, peak CUDA allocations, and teacher-forced next-token comparisons.
-- Add an offline CPU smoke test and a Qwen3-30B-A3B benchmark for local checkpoints. Full-size measurements are pending.
+- Add an offline CPU smoke test and a reproducible Qwen3-30B-A3B run. The [full-model report](benchmarks/qwen30-moe.html) shows 3.54–3.56× faster cached decoding than eager execution of the same packed weights on a Quadro RTX 8000.
+- Report progress while measuring and encoding large checkpoints. Render trial timings, warm request latency and prediction comparisons in an offline HTML report.
 
 ## 0.7.0
 

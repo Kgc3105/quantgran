@@ -4,10 +4,9 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. QuantGran 0.7.0 includes [mixture-of-experts support](docs/moe.md),
+Use Python 3.10 or newer. QuantGran 0.8.0 includes [full-model MoE benchmarking](docs/moe-benchmark.md),
 [GPU compatibility checks](docs/compatibility.md) and [automatic mixed-precision export](docs/mixed.md).
-Install the GitHub release with `python -m pip install "git+https://github.com/Kgc3105/quantgran.git@v0.7.0"`
-or run the following from the repository root. PyPI still carries 0.2.0.
+Run the following from the repository root. PyPI still carries 0.2.0.
 
 ```sh
 python -m pip install .
@@ -35,12 +34,12 @@ QuantGran supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral. Use
 Pass the profile to [mixed-precision allocation](docs/moe.md#allocate-precision-using-observed-traffic)
 to prioritize frequently used projections within a fixed byte budget.
 
-On a Quadro RTX 8000, the experimental [grouped MoE kernels](docs/moe-decode.md)
-ran one synthetic top-eight routed layer **2.06× faster with NF4** and
-**1.67–1.73× faster with mixed weights** than batched FP16 under CUDA Graph replay.
-These measurements exclude routing, attention and the rest of the model.
-Use [the full-model benchmark](docs/moe-benchmark.md) to measure end-to-end
-cached decoding on your packed model. An offline CPU smoke test is available
+On a Quadro RTX 8000, [grouped expert decoding](docs/moe-decode.md) increased
+Qwen3-30B-A3B cached throughput from **1.58 to 5.63 tokens/s** with a 64-token
+prompt. Both paths used the same 18 GiB mixed-precision checkpoint. Including
+prefill, the median time for that prompt and 16 cached steps fell from 14.58 s
+to 7.34 s. See the [full-model benchmark](docs/moe-benchmark.md) for the 512-token
+case, prediction checks and limitations. An offline CPU smoke test is available
 with `python -m examples.moe_model --smoke` after installing the `mixed` extra.
 
 ### Choose a precision for each projection

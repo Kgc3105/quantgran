@@ -65,7 +65,9 @@ def run(source, packed, text, steps, repeats):
     if reused:
         manifest = json.loads((packed / "quantgran.json").read_bytes())
         plan = manifest["plan"]
-        if (manifest.get("version") != __version__ or plan["budget_bytes"] != BUDGET
+        # The recorded 30B run used the same mixed-v1 layout in the development build.
+        if (manifest.get("format") != "quantgran-mixed-v1"
+                or manifest.get("version") not in (__version__, "0.8.0.dev0") or plan["budget_bytes"] != BUDGET
                 or plan["checkpoint_bytes"] != info["checkpoint_bytes"]
                 or (packed / "config.json").read_bytes() != (source / "config.json").read_bytes()):
             raise ValueError("Packed directory differs from this run. Choose a fresh path.")

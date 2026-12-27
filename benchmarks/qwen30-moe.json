@@ -1,0 +1,247 @@
+{
+  "scope": "Qwen3-30B-A3B packed eager and grouped full-model decode",
+  "snapshot_directory": "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39",
+  "text_sha256": "8699eae32bcb4eabfe79a28e664b4b1400b8be05fe32b644efdde7738e3f4e4f",
+  "packed": {
+    "reused": false,
+    "preparation_seconds": 1879.5287214703858,
+    "budget_bytes": 19327352832,
+    "payload_bytes": 19326988288,
+    "counts": {
+      "nf4": 17188,
+      "int8": 1436
+    }
+  },
+  "benchmark": {
+    "model_type": "qwen3_moe",
+    "device": "cuda:0",
+    "steps": 16,
+    "repeats": 3,
+    "rows": [
+      {
+        "prompt_tokens": 64,
+        "eager": {
+          "batch_size": 1,
+          "prompt_tokens": 64,
+          "decode_steps": 16,
+          "repeats": 3,
+          "warmup_runs": 1,
+          "last_logits_only": true,
+          "prefill_ms": 4460.980959236622,
+          "decode_tokens_s": 1.5931972040154716,
+          "per_sequence_tokens_s": 1.5931972040154716,
+          "ms_per_step": 627.6686887722462,
+          "raw_prefill_ms": [
+            4460.980959236622,
+            4462.88138628006,
+            4361.616671085358
+          ],
+          "raw_decode_tokens_s": [
+            1.5931972040154716,
+            1.5918772206254035,
+            1.5932843778519197
+          ],
+          "peak_allocated_bytes": 19435041792,
+          "peak_reserved_bytes": 22015901696,
+          "teacher_forced": {
+            "positions": 16,
+            "correct": 6,
+            "accuracy": 0.375,
+            "mean_nll": 4.081589858869493
+          }
+        },
+        "grouped": {
+          "batch_size": 1,
+          "prompt_tokens": 64,
+          "decode_steps": 16,
+          "repeats": 3,
+          "warmup_runs": 1,
+          "last_logits_only": true,
+          "prefill_ms": 4474.118392914534,
+          "decode_tokens_s": 5.625185980116627,
+          "per_sequence_tokens_s": 5.625185980116627,
+          "ms_per_step": 177.77190008200705,
+          "raw_prefill_ms": [
+            4371.045608073473,
+            4474.118392914534,
+            4527.073431760073
+          ],
+          "raw_decode_tokens_s": [
+            5.625185980116627,
+            5.576285815805492,
+            5.667792403940124
+          ],
+          "peak_allocated_bytes": 19435538944,
+          "peak_reserved_bytes": 22213033984,
+          "teacher_forced": {
+            "positions": 16,
+            "correct": 6,
+            "accuracy": 0.375,
+            "mean_nll": 4.0967101687251155,
+            "kl_from_packed_eager": 0.0001621204048678905,
+            "top1_agreement": 1.0
+          }
+        },
+        "eager_after": {
+          "batch_size": 1,
+          "prompt_tokens": 64,
+          "decode_steps": 16,
+          "repeats": 3,
+          "warmup_runs": 1,
+          "last_logits_only": true,
+          "prefill_ms": 4446.954466402531,
+          "decode_tokens_s": 1.5669509866947142,
+          "per_sequence_tokens_s": 1.5669509866947142,
+          "ms_per_step": 638.1820545066148,
+          "raw_prefill_ms": [
+            4446.954466402531,
+            4469.417531043291,
+            4428.22340875864
+          ],
+          "raw_decode_tokens_s": [
+            1.5680909808539303,
+            1.5669509866947142,
+            1.5652049624191373
+          ],
+          "peak_allocated_bytes": 19435041792,
+          "peak_reserved_bytes": 22213033984,
+          "teacher_forced": {
+            "positions": 16,
+            "correct": 6,
+            "accuracy": 0.375,
+            "mean_nll": 4.081589858869493,
+            "kl_from_packed_eager": 0.0,
+            "top1_agreement": 1.0
+          }
+        },
+        "decode_speedup": 3.5602801176816943
+      },
+      {
+        "prompt_tokens": 512,
+        "eager": {
+          "batch_size": 1,
+          "prompt_tokens": 512,
+          "decode_steps": 16,
+          "repeats": 3,
+          "warmup_runs": 1,
+          "last_logits_only": true,
+          "prefill_ms": 6341.285180300474,
+          "decode_tokens_s": 1.5836739928066996,
+          "per_sequence_tokens_s": 1.5836739928066996,
+          "ms_per_step": 631.4430902712047,
+          "raw_prefill_ms": [
+            6325.180884450674,
+            6367.966327816248,
+            6341.285180300474
+          ],
+          "raw_decode_tokens_s": [
+            1.5787597069906711,
+            1.5836739928066996,
+            1.5933079570949475
+          ],
+          "peak_allocated_bytes": 19584222208,
+          "peak_reserved_bytes": 22213033984,
+          "teacher_forced": {
+            "positions": 16,
+            "correct": 2,
+            "accuracy": 0.125,
+            "mean_nll": 4.0563547913808105
+          }
+        },
+        "grouped": {
+          "batch_size": 1,
+          "prompt_tokens": 512,
+          "decode_steps": 16,
+          "repeats": 3,
+          "warmup_runs": 1,
+          "last_logits_only": true,
+          "prefill_ms": 6553.430836647749,
+          "decode_tokens_s": 5.573941065676682,
+          "per_sequence_tokens_s": 5.573941065676682,
+          "ms_per_step": 179.40627434290946,
+          "raw_prefill_ms": [
+            6553.430836647749,
+            6476.224102079868,
+            6558.387011289597
+          ],
+          "raw_decode_tokens_s": [
+            5.580004391152608,
+            5.54875964969756,
+            5.573941065676682
+          ],
+          "peak_allocated_bytes": 19584719360,
+          "peak_reserved_bytes": 22213033984,
+          "teacher_forced": {
+            "positions": 16,
+            "correct": 2,
+            "accuracy": 0.125,
+            "mean_nll": 4.050415648273611,
+            "kl_from_packed_eager": 0.0006328676847501918,
+            "top1_agreement": 1.0
+          }
+        },
+        "eager_after": {
+          "batch_size": 1,
+          "prompt_tokens": 512,
+          "decode_steps": 16,
+          "repeats": 3,
+          "warmup_runs": 1,
+          "last_logits_only": true,
+          "prefill_ms": 6454.701296985149,
+          "decode_tokens_s": 1.5628229085980847,
+          "per_sequence_tokens_s": 1.5628229085980847,
+          "ms_per_step": 639.867763966322,
+          "raw_prefill_ms": [
+            6454.701296985149,
+            6428.735241293907,
+            6478.593580424786
+          ],
+          "raw_decode_tokens_s": [
+            1.5628229085980847,
+            1.5592952559419893,
+            1.567399657726575
+          ],
+          "peak_allocated_bytes": 19584222208,
+          "peak_reserved_bytes": 22213033984,
+          "teacher_forced": {
+            "positions": 16,
+            "correct": 2,
+            "accuracy": 0.125,
+            "mean_nll": 4.0563547913808105,
+            "kl_from_packed_eager": 0.0,
+            "top1_agreement": 1.0
+          }
+        },
+        "decode_speedup": 3.543330403530037
+      }
+    ],
+    "setup_seconds": 2.6601172126829624,
+    "dispatch": {
+      "layers": 48,
+      "grouped_calls": 7680,
+      "fallback_calls": 480,
+      "max_relative_l2": 0.0009373474167659879
+    }
+  },
+  "version": "0.8.0.dev0",
+  "environment": {
+    "python": "3.10.12",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "accelerate": "1.15.0",
+      "bitsandbytes": "0.50.2",
+      "numpy": "2.2.6",
+      "safetensors": "0.8.0"
+    },
+    "cuda_build": "12.6",
+    "cuda_available": true,
+    "gpu": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "free_bytes": 50580291584,
+    "total_bytes": 50753241088
+  }
+}

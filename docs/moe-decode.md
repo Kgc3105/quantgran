@@ -34,7 +34,8 @@ print(tokenizer.decode(new_ids[0], skip_special_tokens=True))
 - Supported text decoders have model type `qwen3_moe` or `qwen3_5_moe_text`,
   hidden size 2048, top-k 8 and bias-free SiLU experts of width 512 or 768.
   These include the expert dimensions of Qwen3.5-35B-A3B and Qwen3-30B-A3B.
-  The full checkpoints have yet to be benchmarked on this path.
+  See [full-model Qwen3-30B-A3B measurements](moe-benchmark.md#recorded-run).
+  The Qwen3.5-35B-A3B results here cover synthetic expert layers only.
 - Each projection can independently use QuantGran NF4, uniform INT4, INT8 or
   FP16. The packed formats use group size 64 and FP32 scales. Loading with
   FP16 compute can change the output of BF16 or FP32 checkpoints. Check

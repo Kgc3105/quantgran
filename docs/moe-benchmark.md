@@ -83,6 +83,37 @@ for row in report["rows"]:
 - Set `grouped=False` for an eager-only baseline. This also works on CPU
   and other supported packed MoE families. No grouped speedup is reported.
 
-Full-checkpoint throughput and quality results are pending. The existing
-[synthetic layer measurements](moe-decode.md#cuda-graph-replay) cover only
-the selected experts.
+## Recorded run
+
+The [raw trials](../benchmarks/qwen30-moe.json) and [offline report](../benchmarks/qwen30-moe.html)
+cover the full 48-layer Qwen3-30B-A3B text model on a single Quadro RTX 8000.
+The run used QuantGran 0.8.0.dev0, PyTorch 2.8.0+cu126 and Transformers 5.18.0.
+Both paths used the same FP16 compute and packed weights. The exporter assigned
+17,188 projections to NF4 and 1,436 to INT8. The 19,326,988,288-byte payload
+is 68.35% smaller than the 61,064,245,248 bytes of original tensors.
+
+| Prompt tokens | Eager tok/s | Grouped tok/s | Decode ratio | Eager request | Grouped request | Request ratio |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 1.58 | 5.63 | 3.56× | 14.58 s | 7.34 s | 1.99× |
+| 512 | 1.57 | 5.57 | 3.54× | 16.58 s | 9.42 s | 1.76× |
+
+Each warm request duration is the median of trial durations computed by
+adding that trial's prefill time to the time for 16 cached steps. The first
+and last eager runs provide six trials together. The grouped run has three.
+Preparation took 31.3 minutes, and setting up the grouped kernels took 2.66 s.
+Both are excluded from request times. Multi-token prefill stayed on the
+reference path and took 4.47 s and 6.55 s in the two grouped runs.
+
+| Prompt tokens | Peak grouped allocation | Peak reserved | Forward KL | Top-1 agreement | Correct on text, both paths |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 18.10 GiB | 20.69 GiB | 0.000162 | 16/16 | 6/16 |
+| 512 | 18.24 GiB | 20.69 GiB | 0.000633 | 16/16 | 2/16 |
+
+All 7,680 single-token expert calls used grouped kernels. The 480 prefill
+calls used the original forwards as expected. The two eager passes agreed
+exactly on the scored predictions. The grouped path chose the same most
+likely token as eager at all 32 positions. This small check measures agreement
+between two implementations of a packed model. It cannot establish quality
+relative to the original BF16 checkpoint or speed relative to a different
+inference engine. The [synthetic layer measurements](moe-decode.md#cuda-graph-replay)
+use a separate batched FP16 baseline.

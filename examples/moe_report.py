@@ -59,6 +59,14 @@ def render(data):
             if not math.isclose(speedup, row["decode_speedup"]):
                 raise ValueError("Speedup disagrees with pooled baseline")
             title += f'<b>{speedup:.2f}×</b> grouped decode vs pooled eager median of {base:.2f} tokens/s'
+            def durations(name):
+                trial = row[name]
+                return [ms / 1000 + steps / rate for ms, rate in
+                        zip(trial["raw_prefill_ms"], trial["raw_decode_tokens_s"])]
+            eager = median(durations("eager") + durations("eager_after"))
+            grouped = median(durations("grouped"))
+            title += (f'<p>Prefill plus {steps} cached steps took {eager:.2f} s with eager execution '
+                      f'and {grouped:.2f} s with grouped experts ({eager/grouped:.2f}×).</p>')
         sections.append('<section>' + title + '<div class="chart">')
         details = []
         for key, label in names:
