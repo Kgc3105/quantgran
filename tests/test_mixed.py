@@ -37,6 +37,23 @@ class MixedTests(unittest.TestCase):
         save_file(self.weights, self.file)
         self.minimum = 7 * (64 + 8) + 3 * 64 * 4
 
+    def test_progress_counts_and_interrupted_export(self):
+        events = []
+        result = export_mixed(self.source, self.packed, memory_budget=self.minimum,
+                              progress=lambda *item: events.append(item))
+        self.assertEqual(result["payload_bytes"], self.minimum)
+        self.assertEqual(events, [("measure", i, 7) for i in range(1, 8)]
+                         + [("encode", i, 8) for i in range(1, 9)])
+
+        def stop(stage, done, total):
+            if stage == "encode":
+                raise RuntimeError("interrupted")
+        with self.assertRaisesRegex(RuntimeError, "interrupted"):
+            export_mixed(self.source, self.restored, memory_budget=self.minimum, progress=stop)
+        self.assertFalse(self.restored.exists())
+        with self.assertRaisesRegex(TypeError, "callable"):
+            plan_mixed(self.source, memory_budget=self.minimum, progress=True)
+
     def test_dense_checkpoint_rejects_route_profile(self):
         with self.assertRaisesRegex(ValueError, "MoE checkpoint"):
             plan_mixed(self.source, memory_budget="1GB", routing_profile={})

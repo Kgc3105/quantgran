@@ -19,6 +19,11 @@ python -m quantgran.mixed_cli restore ./packed ./reconstructed
 The equivalent installed command is `quantgran-mixed`. The budget here is an example.
 In Python you can give a positive integer byte count or a string with GB or GiB units.
 The CLI expects units. Set `--threads` to change the default of four CPU threads.
+For large exports, pass `progress=callback` to `plan_mixed` or `export_mixed`.
+The callback receives `(stage, done, total)`. The `measure` stage counts
+projections. The `encode` stage counts all exported tensors and expert slices,
+including tensors kept at their original precision. The export is ready for use
+when `export_mixed` returns.
 
 ```python
 from quantgran import plan_mixed, export_mixed, restore_mixed

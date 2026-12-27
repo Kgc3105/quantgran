@@ -72,7 +72,11 @@ def run(source, packed, text, steps, repeats):
         del manifest
     else:
         print("Packing projections under an 18 GiB payload budget", flush=True)
-        plan = export_mixed(source, packed, memory_budget=BUDGET)
+        def progress(stage, done, total):
+            if done == 1 or done == total or done % 500 == 0:
+                print(f"{stage} {done:,}/{total:,} ({done/total:.1%})   elapsed {time.perf_counter()-start:.0f}s",
+                      flush=True)
+        plan = export_mixed(source, packed, memory_budget=BUDGET, progress=progress)
     preparation = time.perf_counter() - start
     print("Loading packed model", plan["counts"], flush=True)
     model = load_mixed(packed, device="cuda:0", compute_dtype=torch.float16)
