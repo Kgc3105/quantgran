@@ -1,6 +1,6 @@
 # Mixture-of-experts checkpoints
 
-QuantGran 0.7.0 supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE
+QuantGran supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE
 and Mixtral. Use the base install for storage plans, selective scans, packing and
 restoration. For direct loading and routing profiles, run
 `python -m pip install ".[mixed]"` from the checkout.
@@ -152,9 +152,9 @@ on your own held-out data before choosing a deployment plan.
   The input dimension of each projection must be divisible by 64.
 - Packed inference uses the original router and evaluates the selected expert
   projections in eager PyTorch by default. Supported Qwen layouts can use
-  [grouped CUDA experts](moe-decode.md) during single-token decoding.
-  All weights reside on the selected device. Full-model MoE CUDA Graph replay
-  and expert offloading remain unsupported. Qwen3.5 multimodal exports load
+  [grouped CUDA experts](moe-decode.md) and [faster prefill](moe-speed.md).
+  Qwen3-MoE supports single-token CUDA Graph replay with a static cache.
+  All weights reside on one device. Qwen3.5 multimodal exports load
   the text decoder only.
 - Run `python -m examples.moe_smoke --json checks.json` for an offline CPU test.
   The [recorded checks](../benchmarks/moe-smoke.json) cover tiny random models,

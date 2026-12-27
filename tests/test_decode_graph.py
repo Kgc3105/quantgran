@@ -33,7 +33,11 @@ class FakeQwen:
         cache = past_key_values
         positions = torch.arange(input_ids.size(1)) + cache.position
         torch.testing.assert_close(position_ids[0], positions)
-        mask = attention_mask["full_attention"][0, 0]
+        if self.config.model_type == "qwen3_moe":
+            assert isinstance(attention_mask, torch.Tensor)
+            mask = attention_mask[0, 0]
+        else:
+            mask = attention_mask["full_attention"][0, 0]
         valid = mask if mask.dtype == torch.bool else mask == 0
         torch.testing.assert_close(valid, torch.arange(cache.size) <= positions[:, None])
         cache.position += input_ids.size(1)
@@ -42,6 +46,20 @@ class FakeQwen:
 
 
 class DecodeGraphTests(unittest.TestCase):
+    def test_moe_tensor_mask_and_reset(self):
+        with patch.dict(sys.modules, transformers=SimpleNamespace(StaticCache=FakeCache)):
+            for kind in ("eager", "sdpa"):
+                model = FakeQwen(kind)
+                model.config.model_type = "qwen3_moe"
+                ids = torch.tensor([[1, 2, 3]])
+                state = _DecodeState(model, ids, 2)
+                for prompt in (ids, ids.flip(1), ids):
+                    self.assertEqual(state.prefill(prompt).item(), prompt[0, -1].item() + 1)
+                    self.assertEqual(state.step().item(), prompt[0, -1].item() + 2)
+                model.config.sliding_window = 4
+                with self.assertRaisesRegex(ValueError, "full attention"):
+                    _DecodeState(model, ids, 2)
+
     def test_hybrid_prompts_and_layout(self):
         with patch.dict(sys.modules, transformers=SimpleNamespace(StaticCache=FakeCache)):
             for kind in ("eager", "sdpa"):

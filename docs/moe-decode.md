@@ -53,7 +53,8 @@ print(tokenizer.decode(new_ids[0], skip_special_tokens=True))
   with their storage and weights unchanged throughout the context. It keeps
   device pointers for each projection and restores the original forwards
   on exit. Keep any captured expert graph and its replays inside the context.
-  Whole-model MoE graph capture and multi-GPU inference are unsupported.
+  For grouped prefill, attention caching and Qwen3-MoE full-model decode
+  replay use [the new session backends](moe-speed.md) on one GPU.
 
 ## Reproduce the layer measurements
 

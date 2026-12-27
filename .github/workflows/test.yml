@@ -42,4 +42,7 @@ jobs:
           HF_HUB_OFFLINE=1 python -m examples.moe_smoke
           HF_HUB_OFFLINE=1 python -m examples.routing_allocation
           HF_HUB_OFFLINE=1 python -m examples.moe_model --smoke --output moe-smoke.json
+          HF_HUB_OFFLINE=1 python -m examples.moe_quality --smoke
           python -m examples.moe_report moe-smoke.json --output moe-smoke.html
+          python -m examples.moe_speed_report benchmarks/qwen30-speed.json --quality benchmarks/qwen30-quality.json --output speed.html
+          cmp speed.html benchmarks/qwen30-speed.html

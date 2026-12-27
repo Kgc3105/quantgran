@@ -1,5 +1,8 @@
 # Full-model MoE benchmark
 
+For the 0.9 prompt kernels and full-model CUDA Graph replay, see
+[MoE inference and streaming](moe-speed.md). This page describes the 0.8 baseline.
+
 Measure how much [grouped experts](moe-decode.md) change cached generation,
 GPU memory and next-token predictions in a complete packed decoder. The
 baseline runs eager PyTorch on the **same packed weights**. This comparison
@@ -44,7 +47,7 @@ packed directory per source revision. Later runs can reuse it after checking
 the version, configuration and budget. These checks cannot identify every
 change to the original tensors. Choose a new result filename for each run.
 
-The default input is the text of `docs/moe.md` from this checkout. Two
+The default input is [a frozen copy](../benchmarks/moe-input.txt) of the 0.8 MoE guide. Two
 disjoint spans provide 64- and 512-token prompts plus continuations. The
 report records the text digest. Use `--text corpus.txt` for a more relevant
 UTF-8 sample of at least 610 tokens at the default 16 steps. These short

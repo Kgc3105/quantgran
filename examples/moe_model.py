@@ -67,7 +67,7 @@ def run(source, packed, text, steps, repeats):
         plan = manifest["plan"]
         # The recorded 30B run used the same mixed-v1 layout in the development build.
         if (manifest.get("format") != "quantgran-mixed-v1"
-                or manifest.get("version") not in (__version__, "0.8.0.dev0") or plan["budget_bytes"] != BUDGET
+                or manifest.get("version") not in (__version__, "0.8.0.dev0", "0.8.0") or plan["budget_bytes"] != BUDGET
                 or plan["checkpoint_bytes"] != info["checkpoint_bytes"]
                 or (packed / "config.json").read_bytes() != (source / "config.json").read_bytes()):
             raise ValueError("Packed directory differs from this run. Choose a fresh path.")
@@ -98,7 +98,7 @@ def main():
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--source", type=Path, help="Local floating-point Qwen3-30B-A3B snapshot")
     parser.add_argument("--packed", type=Path, help="New export or matching previous export")
-    parser.add_argument("--text", type=Path, default=Path(__file__).resolve().parents[1] / "docs" / "moe.md")
+    parser.add_argument("--text", type=Path, default=Path(__file__).resolve().parents[1] / "benchmarks" / "moe-input.txt")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--steps", type=int, default=16)
     parser.add_argument("--repeats", type=int, default=3)

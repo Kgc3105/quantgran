@@ -4,7 +4,8 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. QuantGran 0.8.0 includes [full-model MoE benchmarking](docs/moe-benchmark.md),
+Use Python 3.10 or newer. The 0.9 development build includes [MoE inference and streaming](docs/moe-speed.md),
+[full-model MoE benchmarking](docs/moe-benchmark.md),
 [GPU compatibility checks](docs/compatibility.md) and [automatic mixed-precision export](docs/mixed.md).
 Run the following from the repository root. PyPI still carries 0.2.0.
 
@@ -34,13 +35,15 @@ QuantGran supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral. Use
 Pass the profile to [mixed-precision allocation](docs/moe.md#allocate-precision-using-observed-traffic)
 to prioritize frequently used projections within a fixed byte budget.
 
-On a Quadro RTX 8000, [grouped expert decoding](docs/moe-decode.md) increased
-Qwen3-30B-A3B cached throughput from **1.58 to 5.63 tokens/s** with a 64-token
-prompt. Both paths used the same 18 GiB mixed-precision checkpoint. Including
-prefill, the median time for that prompt and 16 cached steps fell from 14.58 s
-to 7.34 s. See the [full-model benchmark](docs/moe-benchmark.md) for the 512-token
-case, prediction checks and limitations. An offline CPU smoke test is available
-with `python -m examples.moe_model --smoke` after installing the `mixed` extra.
+On one Quadro RTX 8000, [Qwen3-30B-A3B graph replay](docs/moe-speed.md#measured-results)
+reached **63.91 tokens/s** after a 64-token prompt and **54.14 tokens/s**
+after a 512-token prompt. The [0.8 grouped path](docs/moe-benchmark.md)
+reached 5.84 and 5.82 tokens/s in the same run. Both used the same 18 GiB
+mixed export. The faster path used up to 19.86 GiB of allocated tensors
+and 22.37 GiB of reserved memory. These are warm batch-one measurements.
+See the [offline report](benchmarks/qwen30-speed.html) for prefill, setup
+and the BF16 quality comparison. Try `python -m examples.moe_quality --smoke`
+on CPU after installing the `mixed` extra.
 
 ### Choose a precision for each projection
 

@@ -57,6 +57,48 @@ class InferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError), qwen_inference(self.model, self.ids, backend="unknown"):
             self.fail()
 
+    def test_stream_owns_tokens_and_releases_session(self):
+        with qwen_inference(self.model, self.ids, new_tokens=4) as session:
+            expected = session.generate(self.ids)
+            parts = list(session.stream(self.ids))
+            self.assertTrue(torch.equal(torch.cat(parts, dim=1), expected))
+            self.assertEqual(len({p.data_ptr() for p in parts}), 4)
+            with self.assertRaises(ValueError):
+                next(session.stream(self.ids.float()))
+            active = session.stream(self.ids)
+            self.assertEqual(next(active).item(), 6)
+            with self.assertRaisesRegex(RuntimeError, "active"):
+                session.generate(self.ids)
+            with self.assertRaisesRegex(RuntimeError, "active"):
+                next(session.stream(self.ids))
+            active.close()
+            self.assertTrue(torch.equal(session.generate(self.ids), expected))
+            active = session.stream(self.ids)
+            next(active)
+        with self.assertRaisesRegex(RuntimeError, "closed"):
+            next(active)
+
+    def test_packed_moe_options(self):
+        self.model._quantgran_mixed = True
+        self.model.get_input_embeddings = lambda: SimpleNamespace(weight=torch.ones(1).half())
+        cfg = self.model.config = SimpleNamespace(model_type="qwen3_moe", hidden_act="silu", hidden_size=2048,
+            num_experts_per_tok=8, num_experts=128, moe_intermediate_size=768, _attn_implementation="sdpa")
+        gpu = SimpleNamespace(is_cuda=True, size=lambda i: 64, device="cuda")
+        fast = ["eager", "moe", "moe_cached"]
+        with patch("torch.cuda.get_device_capability", return_value=(7, 5)), patch("torch.version.hip", None):
+            self.assertEqual(_options(self.model, self.ids, 3)["candidates"], ["eager"])
+            self.assertEqual(_options(self.model, gpu, 3)["candidates"], fast + ["moe_graph"])
+            self.assertEqual(_options(self.model, gpu, 1)["candidates"], fast)
+            cfg.output_router_logits = True
+            self.assertEqual(_options(self.model, gpu, 3)["candidates"], fast)
+            cfg.model_type = "qwen3_5_moe_text"
+            self.assertEqual(_options(self.model, gpu, 3)["candidates"], fast)
+            cfg.num_experts = 512
+            self.assertEqual(_options(self.model, gpu, 3)["candidates"], ["eager"])
+            cfg.num_experts = 256
+            cfg.num_experts_per_tok = 4
+            self.assertEqual(_options(self.model, gpu, 3)["candidates"], ["eager"])
+
     def test_candidates_require_hardware_and_quantization(self):
         device = SimpleNamespace(is_cuda=True, size=lambda i: 4, device="cuda")
         self.model.parameters = lambda: []

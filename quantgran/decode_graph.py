@@ -10,9 +10,12 @@ FAMILIES = ("qwen2", "qwen3", "qwen3_5_text", "llama", "mistral")
 
 
 def _check_graph_config(cfg, capacity):
-    if cfg.model_type not in FAMILIES or cfg._attn_implementation not in ("sdpa", "eager"):
+    if cfg.model_type not in (*FAMILIES, "qwen3_moe") or cfg._attn_implementation not in ("sdpa", "eager"):
         raise ValueError("Use SDPA or eager attention with a supported text decoder")
-    if cfg.model_type in ("llama", "mistral"):
+    if cfg.model_type == "qwen3_moe":
+        if getattr(cfg, "sliding_window", None) is not None or getattr(cfg, "output_router_logits", False):
+            raise ValueError("Qwen3 MoE graphs require full attention and disabled router logits")
+    elif cfg.model_type in ("llama", "mistral"):
         window = getattr(cfg, "sliding_window", None)
         if window is not None and capacity > window:
             raise ValueError("Static graph exceeds the sliding window. Use eager inference.")
@@ -31,7 +34,7 @@ class _DecodeState:
 
         cfg = model.config
         self.hybrid = cfg.model_type == "qwen3_5_text"
-        self.tensor_mask = cfg.model_type in ("llama", "mistral")
+        self.tensor_mask = cfg.model_type in ("llama", "mistral", "qwen3_moe")
         if model.training:
             raise ValueError("Use an eval-mode decoder")
         if (ids.dtype != torch.long or ids.ndim != 2 or ids.size(0) != 1 or ids.size(1) < 2
@@ -138,6 +141,8 @@ def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
     norm = backend == "delta_norm"
     if not ids.is_cuda or any(t.device != ids.device for t in model.parameters()):
         raise ValueError("Use one CUDA device for the model and prompt")
+    if model.config.model_type == "qwen3_moe":
+        raise ValueError("Use inference_session with backend='moe_graph' for packed MoE models")
     with torch.cuda.device(ids.device), torch.inference_mode():
         stream = torch.cuda.Stream(device=ids.device)
         stream.wait_stream(torch.cuda.current_stream())

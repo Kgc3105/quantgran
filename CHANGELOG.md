@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 in development
+
+- Group routed prompt tokens on the GPU and optionally cache unpacked attention weights for packed Qwen3 and Qwen3.5 MoE decoders.
+- Add full-model CUDA Graph replay for supported Qwen3-MoE decoders. Automatic selection checks predictions and compares warm request times on the user's GPU.
+- Stream owned token tensors from an inference session. Cancel a stream by closing its iterator.
+- Add [reproducible speed and BF16 checks](docs/moe-speed.md) for Qwen3-30B-A3B and an offline report. Preserve the original benchmark input separately from the documentation.
+
 ## 0.8.0
 
 - Add [full-model MoE benchmarking](docs/moe-benchmark.md) with cached generation, peak CUDA allocations, and teacher-forced next-token comparisons.

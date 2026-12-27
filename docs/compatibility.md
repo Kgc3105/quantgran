@@ -1,6 +1,6 @@
 # Decoder and GPU compatibility
 
-Use the QuantGran 0.7.0 checkout for these features. Install PyTorch first, then run
+Use the current source checkout for these features. Install PyTorch first, then run
 `python -m pip install ".[gpu]"` for NVIDIA inference. The scanner uses the base install.
 
 | Decoder family | Header planning and scans | Eager and stock graph candidates | Experimental fused NF4 shapes |
@@ -10,7 +10,7 @@ Use the QuantGran 0.7.0 checkout for these features. Install PyTorch first, then
 | Qwen3.5 | Text projections | Hybrid text decoder | Qwen3.5-4B |
 | Llama | Yes | Full attention | Llama 3 8B layout |
 | Mistral | Yes | Graph must fit the attention window | Mistral 7B layout |
-| [Qwen3 and Qwen3.5 MoE](moe.md) | Yes, including individual experts | Eager session | [Top-eight grouped experts](moe-decode.md), opt-in |
+| [Qwen3 and Qwen3.5 MoE](moe.md) | Yes, including individual experts | Eager, plus packed graph replay for Qwen3-MoE | [Top-eight grouped experts and prefill](moe-speed.md) |
 | [Qwen2-MoE and Mixtral](moe.md) | Yes, including individual experts | Eager only | None |
 
 `plan_model` and `analyze_model` accept local safetensors directories or public Hugging Face model IDs.
@@ -46,7 +46,9 @@ teacher-forced decode steps with eager inference, checks prefill and cache reset
 The selected path minimizes median warm request latency including prefill. Explicit backends bypass
 automatic comparison. On CPU or ROCm the automatic path uses eager PyTorch.
 
-For MoE, `moe_decode` can accelerate supported layers inside an eager session.
+For packed MoE, [session selection](moe-speed.md) can time grouped expert execution,
+FP16 attention caching and, for Qwen3-MoE, full-model graph replay. For manual
+control, `moe_decode` can accelerate supported layers inside an eager session.
 The following requirements apply to dense decoders. Replay uses a single NVIDIA
 device and SDPA or eager attention. Fused execution additionally
 needs compute capability 7.5 or higher, matching NVRTC, bitsandbytes NF4 with 64 weights per

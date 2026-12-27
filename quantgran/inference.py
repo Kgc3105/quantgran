@@ -8,8 +8,11 @@ import torch
 
 from .cuda_nf4 import _layout
 from ._moe import MOE_TEXT
-from .decode_graph import FAMILIES, _check_graph_config, qwen_decode_graph
+from .decode_graph import FAMILIES, _check_graph_config, _DecodeState, qwen_decode_graph
+from .moe_cuda import moe_decode
 from .evaluation import _scores
+
+_MOE_PATHS = ("moe", "moe_cached", "moe_graph")
 
 
 class _Eager:
@@ -36,7 +39,23 @@ class _Eager:
 def _options(model, prompt, count):
     paths = ["eager"]
     result = dict(model_type=model.config.model_type, device=str(prompt.device), candidates=paths)
-    if getattr(model, "_quantgran_mixed", False):
+    cfg = model.config
+    if (getattr(model, "_quantgran_mixed", False) and cfg.model_type in ("qwen3_moe", "qwen3_5_moe_text")
+            and not getattr(model, "_quantgran_active", False) and prompt.is_cuda and not torch.version.hip
+            and getattr(cfg, "hidden_size", None) == 2048 and getattr(cfg, "num_experts_per_tok", None) == 8
+            and 8 <= getattr(cfg, "num_experts", 0) <= 256
+            and getattr(cfg, "moe_intermediate_size", None) in (512, 768)
+            and getattr(cfg, "hidden_act", None) == "silu"
+            and model.get_input_embeddings().weight.dtype == torch.float16
+            and torch.cuda.get_device_capability(prompt.device) >= (7, 5)):
+        paths.extend(("moe", "moe_cached"))
+        if cfg.model_type == "qwen3_moe" and 2 <= prompt.size(1) <= 2048 and count > 1:
+            try:
+                _check_graph_config(cfg, prompt.size(1) + count - 1)
+                paths.append("moe_graph")
+            except (AttributeError, ValueError) as exc:
+                result["reason"] = str(exc)
+    elif getattr(model, "_quantgran_mixed", False):
         result["reason"] = "QuantGran packed weights use eager reference inference"
     elif model.config.model_type in MOE_TEXT:
         result["reason"] = "MoE routing uses eager inference"
@@ -66,9 +85,40 @@ def _options(model, prompt, count):
     return result
 
 
+@contextmanager
+def _moe_backend(model, prompt, count, name):
+    if name != "moe_graph":
+        with moe_decode(model, prefill=True, cache_attention=name == "moe_cached") as stats:
+            decoder = _Eager(model)
+            decoder.stats = stats
+            yield decoder
+        return
+    if (model.config.model_type != "qwen3_moe" or not prompt.is_cuda or count < 2
+            or not 2 <= prompt.size(1) <= 2048):
+        raise ValueError("MoE graph requires a CUDA Qwen3-MoE prompt of length 2 to 2048 and at least two tokens")
+    with torch.cuda.device(prompt.device):
+        stream = torch.cuda.Stream(device=prompt.device)
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream), moe_decode(model, prefill=True, cache_attention=True) as stats:
+            state = _DecodeState(model, prompt, count - 1)
+            try:
+                state.capture(prompt)
+                # Three warmup steps and one captured step execute Python.
+                if stats.grouped_calls != 4 * stats.layers or stats.fallback_calls:
+                    raise RuntimeError("Expected one captured expert kernel group per routed layer")
+                state.stats = stats
+                yield state
+            finally:
+                state.closed = True
+                stream.synchronize()
+                state.graph = None
+
+
 def _open(model, prompt, count, name):
     if name == "eager":
         return nullcontext(_Eager(model))
+    if name in _MOE_PATHS:
+        return _moe_backend(model, prompt, count, name)
     return qwen_decode_graph(model, prompt, max_steps=max(1, count - 1), backend=name)
 
 
@@ -131,14 +181,33 @@ class _Session:
     _shape: torch.Size
     _device: torch.device
     _count: int
+    _streaming: bool = False
+
+    def _check_request(self, prompt):
+        if self._decoder is None:
+            raise RuntimeError("Inference session is closed")
+        if self._streaming:
+            raise RuntimeError("Finish or close the active token stream first")
+        if prompt.device != self._device or prompt.dtype != torch.long or prompt.shape != self._shape:
+            raise ValueError("Prompt must have the original shape, device and torch.long dtype")
 
     def generate(self, prompt):
         """Return just the new token IDs, in owned storage. Does not stop on EOS."""
-        if self._decoder is None:
-            raise RuntimeError("Inference session is closed")
-        if prompt.device != self._device or prompt.dtype != torch.long or prompt.shape != self._shape:
-            raise ValueError("Prompt must have the original shape, device and torch.long dtype")
+        self._check_request(prompt)
         return _generate(self._decoder, prompt, self._count)
+
+    def stream(self, prompt):
+        """Yield one owned [1, 1] tensor per new token. Close the iterator to cancel."""
+        self._check_request(prompt)
+        self._streaming = True
+        try:
+            yield self._decoder.prefill(prompt).clone()
+            for _ in range(1, self._count):
+                if self._decoder is None:
+                    raise RuntimeError("Inference session is closed")
+                yield self._decoder.step().clone()
+        finally:
+            self._streaming = False
 
 
 def _tune(model, prompt, count, repeats, paths):
@@ -182,18 +251,20 @@ def inference_options(model, prompt, *, new_tokens=32):
 
 @contextmanager
 def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
-    """Select a backend for repeated fixed-size text requests. MoE uses eager execution.
+    """Select a backend for repeated fixed-size text requests, including packed Qwen MoE.
 
     Auto times warm prefill plus greedy generation, excluding tuning and graph setup.
-    Explicit backends skip tuning. Keep the model idle and call generate inside this
+    Explicit backends skip tuning. Keep the model idle and call generate or stream inside this
     context only. Prompts must contain one unpadded sequence. CPU uses eager PyTorch.
     """
     _validate(model, prompt, new_tokens)
     if type(repeats) is not int or repeats < 1:
         raise ValueError("Expected positive repeats")
-    if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager"):
-        raise ValueError("QuantGran packed weights require eager reference inference")
-    if model.config.model_type in MOE_TEXT and backend not in ("auto", "eager"):
+    if backend in _MOE_PATHS and backend not in _options(model, prompt, new_tokens)["candidates"]:
+        raise ValueError("Requested MoE backend is unavailable for this model, device or shape")
+    if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager", *_MOE_PATHS):
+        raise ValueError("Packed weights require eager inference or a compatible MoE backend")
+    if model.config.model_type in MOE_TEXT and backend not in ("auto", "eager", *_MOE_PATHS):
         raise ValueError("MoE routing requires eager inference")
     with torch.inference_mode():
         measurements = {}

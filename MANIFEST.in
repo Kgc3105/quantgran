@@ -3,4 +3,5 @@ recursive-include docs *.md
 recursive-include examples *.py
 recursive-include tests *.py
 recursive-include benchmarks *.json *.html
+include benchmarks/moe-input.txt
 include benchmarks/kernels/20261225T054358_608511Z/qwen_nf4.cu

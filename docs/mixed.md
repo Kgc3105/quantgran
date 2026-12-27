@@ -98,7 +98,7 @@ Use representative held-out prompts and the original tokenizer for a real
 evaluation. The example IDs above only exercise the API. `load_mixed` provides
 eager reference inference. It stores packed projections as buffers and
 reconstructs blocks during each forward pass. Expect overhead.
-To use [grouped MoE decode](moe-decode.md), load on CUDA with
+To use [grouped MoE decode](moe-decode.md) or [MoE session backends](moe-speed.md), load on CUDA with
 `compute_dtype=torch.float16`. This converts the working model and leaves
 the files unchanged. It preserves FP32 scales and NF4 tables. Avoid calling
 `model.half()` on a packed model because it also converts those buffers.

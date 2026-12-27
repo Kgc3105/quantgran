@@ -1,0 +1,80 @@
+{
+  "scope": "One unpadded text window, teacher-forced next-token predictions",
+  "source_dtype": "bfloat16",
+  "reference_device": "cpu",
+  "packed_compute": "float16",
+  "source_bytes": 61064245248,
+  "payload_bytes": 19326988288,
+  "counts": {
+    "nf4": 17188,
+    "int8": 1436
+  },
+  "scoring_seconds": 95.33928678557277,
+  "baseline": {
+    "positions": 512,
+    "kl": 0.0,
+    "perplexity": 10.580868379475836,
+    "next_token_accuracy": 0.490234375,
+    "samples": [
+      {
+        "positions": 512,
+        "nll_sum": 1207.8323202647891,
+        "kl_sum": 0.0,
+        "correct": 251
+      }
+    ]
+  },
+  "results": {
+    "packed_eager": {
+      "positions": 512,
+      "kl": 0.027767085939895294,
+      "perplexity": 10.98932537135931,
+      "next_token_accuracy": 0.48828125,
+      "samples": [
+        {
+          "positions": 512,
+          "nll_sum": 1227.2252829950774,
+          "kl_sum": 14.21674800122639,
+          "correct": 250
+        }
+      ]
+    },
+    "packed_prefill": {
+      "positions": 512,
+      "kl": 0.0274097346579261,
+      "perplexity": 10.94748834893012,
+      "next_token_accuracy": 0.486328125,
+      "samples": [
+        {
+          "positions": 512,
+          "nll_sum": 1225.2723483777127,
+          "kl_sum": 14.033784144858164,
+          "correct": 249
+        }
+      ]
+    }
+  },
+  "version": "0.9.0.dev0",
+  "environment": {
+    "python": "3.10.12",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "accelerate": "1.15.0",
+      "bitsandbytes": "0.50.2",
+      "numpy": "2.2.6",
+      "safetensors": "0.8.0"
+    },
+    "cuda_build": "12.6",
+    "cuda_available": true,
+    "gpu": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "free_bytes": 50580291584,
+    "total_bytes": 50753241088
+  },
+  "text_sha256": "8699eae32bcb4eabfe79a28e664b4b1400b8be05fe32b644efdde7738e3f4e4f",
+  "kernel_sha256": "9601695718969ce15b68fb15cf830e31948c16d351f93f0a329018ff361ac302"
+}
