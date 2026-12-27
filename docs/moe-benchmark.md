@@ -31,7 +31,13 @@ processes. Keep the GPU idle while benchmarking.
 ```sh
 python -m quantgran.gpu_check
 python -m examples.moe_model --source ./Qwen3-30B-A3B --packed ./packed-30b --output results/moe.json
+python -m examples.moe_report results/moe.json --output results/moe.html
 ```
+
+Open the report offline to compare decode rates, trial ranges, prefill time,
+peak allocation and next-token quality. The renderer recomputes the medians,
+speedup and expected expert dispatch counts before producing the report.
+It also accepts JSON from `python -m examples.moe_model --smoke --output smoke.json`.
 
 The example exports a new mixed checkpoint on the first run. Use a unique
 packed directory per source revision. Later runs can reuse it after checking

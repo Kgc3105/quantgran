@@ -41,4 +41,5 @@ jobs:
           HF_HUB_OFFLINE=1 python -m examples.mixed_smoke
           HF_HUB_OFFLINE=1 python -m examples.moe_smoke
           HF_HUB_OFFLINE=1 python -m examples.routing_allocation
-          HF_HUB_OFFLINE=1 python -m examples.moe_model --smoke
+          HF_HUB_OFFLINE=1 python -m examples.moe_model --smoke --output moe-smoke.json
+          python -m examples.moe_report moe-smoke.json --output moe-smoke.html
