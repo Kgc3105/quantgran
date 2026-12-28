@@ -91,7 +91,9 @@ device name and capability. The output file must be new.
 
 The [release candidate's offline report](../benchmarks/cuda-compile-rc2.json)
 records successful NVRTC 12.9.86 compilation for SM 75, 80, 86, 89, 90, 100
-and 120. All seven targets were compiled on a CPU machine. The runtime
-projection check still needs a physical GPU. Full-model performance, MoE
-kernels, CUDA Graph replay and peak memory need separate measurements on
-each device.
+and 120. All seven targets were compiled on a CPU machine. On a Quadro
+RTX 8000 (SM 75), [all four runtime projections passed](../benchmarks/cuda-runtime-rc2.json).
+The largest relative L2 error was 0.000326. The same GPU also ran a
+[Qwen3.5-4B comparison](validation.md#warm-gpu-requests). The other six
+targets have compilation results only. Full-model performance, MoE kernels,
+CUDA Graph replay and peak memory need separate measurements on each device.

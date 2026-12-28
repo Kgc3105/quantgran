@@ -1,9 +1,10 @@
 # Releasing QuantGran
 
-Use GitHub releases only through 1.0.0. Leave the PyPI deployment rules unchanged.
-Verify the wheel and source distribution, upload both with SHA-256 checksums to the
-GitHub release and test the public wheel link. The index instructions below are for
-future use after 1.0.0.
+Publish approved versions from a verified version tag using the existing trusted publisher.
+Keep the PyPI environment restricted to explicitly approved tags. Mark release candidates
+as prereleases on GitHub and include the exact version in the pip installation command.
+Verify the wheel and source distribution, attach both with SHA-256 checksums to the
+GitHub release and test the public links.
 
 ## Before the first upload
 

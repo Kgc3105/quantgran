@@ -5,7 +5,8 @@
 - Add `optimize(..., batch_size=...)` and `generate_batch` with variable prompt lengths, per-row limits and optional EOS IDs.
 - Accept repeated prompts in the optimizer CLI and test six tiny packed decoder families offline.
 - Add `python -m quantgran.gpu_check --run` for synthetic NF4 checks on visible GPUs.
-  [Seven CUDA targets compiled offline](benchmarks/cuda-compile-rc2.json). Runtime verification on a second GPU remains open.
+  [Seven CUDA targets compiled offline](benchmarks/cuda-compile-rc2.json) and [all four runtime checks passed on a Quadro RTX 8000](benchmarks/cuda-runtime-rc2.json). Runtime verification on a second GPU remains open.
+- Add a [Qwen3.5-4B benchmark](docs/validation.md#warm-gpu-requests) with reproducible prompt IDs, setup time and warm latency for eager FP16, eager NF4, QuantGran NF4 and llama.cpp F16 GGUF.
 
 ## 1.0.0rc1
 

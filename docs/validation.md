@@ -1,8 +1,8 @@
 # Optimizer validation
 
 We checked memory planning, backend selection and prediction quality on a 30B
-MoE model. The comparison against two other engines uses a smaller dense
-model on CPU. There is no cross-engine GPU timing claim here.
+MoE model. Separate experiments compare warm requests on a [4B GPU workload](#warm-gpu-requests)
+and a [1.5B CPU workload](#warm-cpu-requests).
 
 ## Automatic selection under a 24 GiB target
 
@@ -60,6 +60,61 @@ line breaks. The decompressed UTF-8 input has SHA-256
 ```sh
 python -c "from examples.throughput import prepare; from pathlib import Path; prepare(Path('test-00000-of-00001.parquet'), Path('test.txt.gz'))"
 python -m examples.heldout --source ./Qwen3-30B-A3B --packed ./packed-30b --text test.txt.gz --cuda --windows 8 --length 512 --output heldout.json
+```
+
+## Warm GPU requests
+
+[Raw trials, prompt IDs and generated IDs](../benchmarks/qwen35-engines.json) ·
+[Qwen3.5-4B source revision](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
+
+On one Quadro RTX 8000, QuantGran 1.0.0rc2 selected `delta_norm` for both
+prompt lengths. Each cell gives median request time and generated tokens per
+second. Each request includes prefill, 32 greedy output tokens and transfer
+of token IDs. Each engine ran in a separate process with batch size one,
+one warmup and five timed trials per prompt.
+
+| Engine and weights | 64 prompt tokens | 512 prompt tokens |
+| --- | ---: | ---: |
+| PyTorch eager FP16 | 1,670.20 ms · 19.16 tok/s | 1,708.55 ms · 18.73 tok/s |
+| PyTorch eager bitsandbytes NF4 | 2,112.60 ms · 15.15 tok/s | 2,179.88 ms · 14.68 tok/s |
+| QuantGran NF4 | 342.04 ms · 93.56 tok/s | 430.50 ms · 74.33 tok/s |
+| llama.cpp via llama-cpp-python 0.3.37, F16 GGUF | 563.80 ms · 56.76 tok/s | 634.60 ms · 50.43 tok/s |
+
+QuantGran delivered 1.65× and 1.47× the warm throughput of this llama.cpp
+configuration. The formats differ. The run did not include a four-bit GGUF
+or GPU vLLM. The llama.cpp process requested all layers on GPU and
+`nvidia-smi` reported 8,826 MiB for that process. This sample cannot be
+compared directly to peak PyTorch memory reservations.
+
+Model loading, conversion and session setup are excluded. QuantGran took
+30.88 s and 33.78 s to set up the two sessions. Reuse matters for these
+workloads. During tuning, three trials per candidate gave a 1.70× and
+1.57× throughput ratio over the stock NF4 CUDA Graph path. The table's
+eager NF4 baseline uses no CUDA Graphs.
+
+The two NF4 paths agreed at all 64 generated positions. The FP16 and
+llama.cpp paths also agreed at all 64. Between these groups, 32 of 32
+positions matched for the shorter prompt and 29 of 32 for the longer
+one. Two prompts cannot establish accuracy or performance on other GPUs.
+
+### Repeat the GPU comparison
+
+Run from the source checkout with the pinned snapshot and the GPU extra.
+The example replays prompt IDs from the saved report, allowing identical
+inputs without a tokenizer in the llama.cpp environment. Use
+[llama.cpp b8500](https://github.com/ggml-org/llama.cpp/blob/b8500/convert_hf_to_gguf.py)
+with gguf 0.19.0 to convert the same source weights. Run the last command
+in an environment with CUDA-enabled llama-cpp-python and `nvidia-smi`.
+The example records the GGUF hash and warns if it differs from the
+reference file. Confirm the source and conversion settings independently.
+
+```sh
+export OMP_NUM_THREADS=4 HF_HUB_OFFLINE=1
+python -m examples.qwen35_engines --engine fp16 --model ./Qwen3.5-4B --output fp16.json
+python -m examples.qwen35_engines --engine nf4 --model ./Qwen3.5-4B --output nf4.json
+python -m examples.qwen35_engines --engine quantgran --model ./Qwen3.5-4B --output quantgran.json
+NO_LOCAL_GGUF=1 python convert_hf_to_gguf.py ./Qwen3.5-4B --outtype f16 --outfile qwen35-f16.gguf
+python -m examples.qwen35_engines --engine llama.cpp --model qwen35-f16.gguf --output llama.json
 ```
 
 ## Warm CPU requests

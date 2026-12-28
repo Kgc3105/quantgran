@@ -1,0 +1,23 @@
+{
+  "quantgran": "1.0.0rc2",
+  "torch": "2.8.0+cu126",
+  "cuda_build": "12.6",
+  "mode": "runtime",
+  "targets": [
+    {
+      "index": 0,
+      "device": "Quadro RTX 8000",
+      "sm": 75,
+      "compiled": true,
+      "cubin_bytes": 292384,
+      "relative_l2": {
+        "attn_out": 0.0003096748550888151,
+        "out35": 0.00030763211543671787,
+        "out14": 0.0003254951734561473,
+        "out4096": 0.00031352555379271507
+      },
+      "passed": true
+    }
+  ],
+  "note": "Synthetic NF4 output projections only, seed 701. Relative L2 limit 0.005 per kernel."
+}
