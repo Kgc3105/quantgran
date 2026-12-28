@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- Establish the [stable Python API for 1.x](docs/api.md), including typed reports, documented exceptions and compatibility with earlier saved formats.
+- Plan memory, select mixed precision and benchmark compatible inference backends with [`plan_runtime` and `optimize`](docs/optimizer.md).
+- Generate variable-length batches and stream tokens from reusable inference sessions.
+- The runtime implementation matches 1.0.0rc2. The [GPU benchmarks](docs/validation.md#warm-gpu-requests) were collected with that candidate on one Quadro RTX 8000. Results on other GPUs remain unverified.
+
 ## 1.0.0rc2
 
 - Add `optimize(..., batch_size=...)` and `generate_batch` with variable prompt lengths, per-row limits and optional EOS IDs.

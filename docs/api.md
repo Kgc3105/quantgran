@@ -1,9 +1,8 @@
 # Python API for QuantGran 1.x
 
-This contract is under review in **1.0.0rc2**. The compatibility promise
-starts with 1.0.0. Install the checkout with `python -m pip install ".[mixed]"`
-for direct model loading. The base installation supports planning, analysis,
-packing and restoration.
+The 1.x compatibility policy applies from **1.0.0** onward. For direct model
+loading, run `python -m pip install "quantgran[mixed]>=1.0,<2"`. The base
+installation supports planning, analysis, packing and restoration.
 
 ## Start with a memory budget
 

@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 dependencies = ["torch>=2.2", "safetensors>=0.5", "numpy>=1.24"]
 keywords = ["quantization", "llm", "pytorch", "nf4", "safetensors"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
