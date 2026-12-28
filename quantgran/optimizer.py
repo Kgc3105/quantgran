@@ -1,15 +1,21 @@
 """Budget-aware mixed export and measured execution on one device."""
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from typing import Any, overload
 import json
+from os import PathLike
 from pathlib import Path
 import tempfile
 
 import torch
 
+from .errors import BudgetError, DeviceMemoryError, InvalidInputError, QualityError, SessionError
+from .types import Budget, Checkpoint, Device, Objective, OptimizationReport, Progress, Session
 from .evaluation import compare_models
 from .inference import _tune, inference_options, inference_session
 from .mixed import _read_manifest, export_mixed, load_mixed
 from .runtime import _folder, plan_runtime
+from ._validation import _device
 
 
 def _reference(folder):
@@ -49,7 +55,7 @@ def _check_quality(reference, model, samples, limit):
     loss = (sum(r["correct"] for r in baseline["samples"]) -
             sum(r["correct"] for r in candidate["samples"])) / baseline["positions"]
     if limit is not None and loss > limit:
-        raise ValueError(f"Observed next-token accuracy loss {loss:.6f} exceeds {limit:.6f} "
+        raise QualityError(f"Observed next-token accuracy loss {loss:.6f} exceeds {limit:.6f} "
                          f"over {baseline['positions']} predictions")
     return dict(positions=baseline["positions"], accuracy_loss=loss, max_accuracy_loss=limit,
                 source_accuracy=baseline["next_token_accuracy"], packed_accuracy=candidate["next_token_accuracy"],
@@ -59,42 +65,49 @@ def _check_quality(reference, model, samples, limit):
 
 def _fits_device(plan, device):
     if not plan["fits"]:
-        raise ValueError(f"Workload needs an estimated {plan['estimated_bytes']} bytes including headroom")
+        raise BudgetError(f"Workload needs an estimated {plan['estimated_bytes']} bytes including headroom")
     if device.type == "cuda":
         free, _ = torch.cuda.mem_get_info(device)
         reusable = torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device)
         if free + reusable < plan["estimated_bytes"]:
-            raise MemoryError("Insufficient free GPU memory for the estimated workload")
+            raise DeviceMemoryError("Insufficient free GPU memory for the estimated workload")
 
 
 class OptimizedModel:
     """An owned packed model. Use a context manager to release a temporary export."""
 
-    def __init__(self, model, folder, temporary, report, repeats):
-        self.model, self.path, self._temporary = model, folder, temporary
+    def __init__(self, model: torch.nn.Module, folder: Path, temporary: tempfile.TemporaryDirectory | None,
+                 report: OptimizationReport, repeats: int) -> None:
+        self.model: torch.nn.Module | None = model
+        self.path, self._temporary = folder, temporary
         self.report, self.repeats = report, repeats
-        self._tokenizer = None
+        self._tokenizer: Any = None
         self._active = False
 
     @property
-    def tokenizer(self):
+    def tokenizer(self) -> Any:
+        if self.model is None:
+            raise SessionError("Optimizer is closed")
         if self._tokenizer is None:
             from transformers import AutoTokenizer
             self._tokenizer = AutoTokenizer.from_pretrained(self.path, local_files_only=True, trust_remote_code=False)
         return self._tokenizer
 
-    def _ids(self, prompt):
+    def _ids(self, prompt: str | torch.Tensor) -> torch.Tensor:
         if self.model is None:
-            raise RuntimeError("Optimizer is closed")
+            raise SessionError("Optimizer is closed")
         if isinstance(prompt, str):
             prompt = self.tokenizer(prompt, return_tensors="pt", add_special_tokens=False).input_ids
         if not isinstance(prompt, torch.Tensor) or prompt.ndim != 2 or prompt.size(0) != 1:
-            raise ValueError("Provide text or unpadded [1, length] token IDs")
+            raise InvalidInputError("Provide text or unpadded [1, length] token IDs")
+        if prompt.dtype != torch.long:
+            raise InvalidInputError("Use torch.long token IDs")
         if not prompt.size(1):
-            raise ValueError("The prompt contains no tokens")
+            raise InvalidInputError("The prompt contains no tokens")
         if prompt.size(1) > self.report["runtime"]["prompt_tokens"]:
-            raise ValueError("Prompt exceeds the planned prompt_tokens capacity")
-        return prompt.to(self.model.get_input_embeddings().weight.device)
+            raise InvalidInputError("Prompt exceeds the planned prompt_tokens capacity")
+        embeddings = getattr(self.model, "get_input_embeddings")()
+        return prompt.to(embeddings.weight.device)
 
     @torch.inference_mode()
     def _select(self, ids):
@@ -110,10 +123,12 @@ class OptimizedModel:
         return _tune(self.model, ids, count, self.repeats, choices, budget=plan["budget_bytes"])
 
     @contextmanager
-    def session(self, prompt):
+    def session(self, prompt: str | torch.Tensor) -> Iterator[tuple[Session, torch.Tensor]]:
         """Yield (session, prompt_ids) for repeated requests of the same shape."""
         if self._active:
-            raise RuntimeError("A session is already active")
+            raise SessionError("A session is already active")
+        if self.model is None:
+            raise SessionError("Optimizer is closed")
         ids = self._ids(prompt)
         count = self.report["runtime"]["new_tokens"]
         key = str(ids.size(1))
@@ -129,7 +144,13 @@ class OptimizedModel:
         finally:
             self._active = False
 
-    def generate(self, prompt):
+    @overload
+    def generate(self, prompt: str) -> str: ...
+
+    @overload
+    def generate(self, prompt: torch.Tensor) -> torch.Tensor: ...
+
+    def generate(self, prompt: str | torch.Tensor) -> str | torch.Tensor:
         """Return generated text for a string, or new token IDs for a tensor."""
         with self.session(prompt) as (session, ids):
             result = session.generate(ids)
@@ -137,90 +158,99 @@ class OptimizedModel:
             return self.tokenizer.decode(result[0], skip_special_tokens=True)
         return result
 
-    def close(self):
+    def close(self) -> None:
         if self._active:
-            raise RuntimeError("Close the active inference session first")
+            raise SessionError("Close the active inference session first")
         self.model = self._tokenizer = None
         if self._temporary is not None:
             self._temporary.cleanup()
             self._temporary = None
 
-    def __enter__(self):
+    def __enter__(self) -> "OptimizedModel":
         if self.model is None:
-            raise RuntimeError("Optimizer is closed")
+            raise SessionError("Optimizer is closed")
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         self.close()
 
 
-def optimize(checkpoint, *, memory_budget, prompt_tokens=512, new_tokens=32, device=None, destination=None,
-             objective="throughput", headroom=None, max_relative_mse=None, routing_profile=None,
-             max_accuracy_loss=None, validation=None, reference=None, repeats=3, revision=None, progress=None):
+def optimize(checkpoint: Checkpoint, *, memory_budget: Budget, prompt_tokens: int = 512,
+             new_tokens: int = 32, device: Device | None = None, destination: Checkpoint | None = None,
+             objective: Objective = "throughput", headroom: Budget | None = None,
+             max_relative_mse: float | None = None, routing_profile: dict[str, Any] | None = None,
+             max_accuracy_loss: float | None = None, validation: Iterable[torch.Tensor] | None = None,
+             reference: Checkpoint | torch.nn.Module | None = None, repeats: int = 3,
+             revision: str | None = None, progress: Progress | None = None) -> OptimizedModel:
     """Plan and pack a local or cached decoder, or reuse a QuantGran mixed export.
 
     The budget includes generation overhead. A quality limit requires independent
     validation samples [1, length] and measures absolute next-token accuracy loss.
     CUDA selection runs on the first request for each prompt length.
     """
+    if progress is not None and not callable(progress):
+        raise TypeError("progress must be callable")
     if objective not in ("throughput", "memory") or type(repeats) is not int or repeats < 1:
-        raise ValueError("Expected objective throughput or memory and positive repeats")
+        raise InvalidInputError("Expected objective throughput or memory and positive repeats")
     if max_accuracy_loss is not None and (type(max_accuracy_loss) not in (float, int)
             or not 0 <= max_accuracy_loss <= 1 or validation is None):
-        raise ValueError("max_accuracy_loss requires a limit in [0, 1] and validation samples")
-    device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
-    if device.type == "cuda" and not torch.cuda.is_available():
-        raise ValueError("CUDA is unavailable")
+        raise InvalidInputError("max_accuracy_loss requires a limit in [0, 1] and validation samples")
+    device = _device(("cuda" if torch.cuda.is_available() else "cpu") if device is None else device)
+    if device.type == "cuda" and (not torch.cuda.is_available() or (device.index or 0) >= torch.cuda.device_count()):
+        raise InvalidInputError("CUDA is unavailable on the selected device")
     folder = _folder(checkpoint, revision)
-    opts = dict(memory_budget=memory_budget, prompt_tokens=prompt_tokens, new_tokens=new_tokens,
-                device=device, headroom=headroom)
-    preflight = plan_runtime(folder, **opts)
+
+    def estimate(path: Path):
+        return plan_runtime(path, memory_budget=memory_budget, prompt_tokens=prompt_tokens,
+                            new_tokens=new_tokens, device=device, headroom=headroom)
+
+    preflight = estimate(folder)
     packed = preflight["packed"]
     if packed and any(x is not None for x in (destination, routing_profile, max_relative_mse)):
-        raise ValueError("Existing exports cannot be reallocated. Use the original source.")
+        raise InvalidInputError("Existing exports cannot be reallocated. Use the original source.")
     if validation is not None:
         if packed and reference is None:
-            raise ValueError("Supply the original reference when validating an existing export")
+            raise InvalidInputError("Supply the original reference when validating an existing export")
         validation = list(validation)
         if not validation or any(not isinstance(x, torch.Tensor) or x.ndim != 2 or x.size(0) != 1
                                  or x.dtype not in (torch.long, torch.int32) or (x < 0).any()
                                  or not 2 <= x.size(1) <= prompt_tokens+1 for x in validation):
-            raise ValueError("Use nonempty [1, T] validation windows within prompt_tokens + 1")
+            raise InvalidInputError("Use nonempty [1, T] validation windows within prompt_tokens + 1")
     _fits_device(preflight, device)
     temporary = None
     model = None
+    dest = Path(destination) if destination is not None else None
     try:
         path = folder
         if not packed:
-            if destination is not None:
-                destination = Path(destination)
-                if destination.exists() or destination.is_symlink():
-                    raise FileExistsError(destination)
-                destination.parent.mkdir(parents=True, exist_ok=True)
-            temporary = tempfile.TemporaryDirectory(prefix="quantgran-", dir=destination.parent if destination else None)
+            if dest is not None:
+                if dest.exists() or dest.is_symlink():
+                    raise FileExistsError(dest)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+            temporary = tempfile.TemporaryDirectory(prefix="quantgran-", dir=dest.parent if dest else None)
             path = Path(temporary.name) / "packed"
             limit = preflight["payload_budget_bytes"]
             if objective == "memory" and routing_profile is not None:
-                raise ValueError("A routing profile requires the throughput objective for upgrades")
+                raise InvalidInputError("A routing profile requires the throughput objective for upgrades")
             export_mixed(folder, path, memory_budget=limit, max_relative_mse=max_relative_mse,
-                         routing_profile=routing_profile, progress=progress, minimize_size=objective=="memory")
-        runtime = plan_runtime(path, **opts)
+                         routing_profile=routing_profile, progress=progress, minimize_size=objective == "memory")
+        runtime = estimate(path)
         _fits_device(runtime, device)
         model = load_mixed(path, device=device, compute_dtype=torch.float16 if device.type == "cuda" else None)
-        report = dict(runtime=runtime, objective=objective, reused=packed,
-                      counts=_read_manifest(path)["plan"]["counts"], selections={})
+        report: OptimizationReport = dict(runtime=runtime, objective=objective, reused=packed,
+                                          counts=_read_manifest(path)["plan"]["counts"], selections={})
         if validation is not None:
-            if reference is None or isinstance(reference, (str, Path)):
+            if reference is None or isinstance(reference, (str, PathLike)):
                 original = folder if reference is None else _folder(reference)
                 if (original/"config.json").read_bytes() != (path/"config.json").read_bytes():
-                    raise ValueError("Source and export configurations differ")
+                    raise InvalidInputError("Source and export configurations differ")
                 reference = _reference(original)
             report["quality"] = _check_quality(reference, model, validation, max_accuracy_loss)
-        if destination is not None:
-            if destination.exists() or destination.is_symlink():
-                raise FileExistsError(destination)
-            path.rename(destination)
-            path = destination
+        if dest is not None and temporary is not None:
+            if dest.exists() or dest.is_symlink():
+                raise FileExistsError(dest)
+            path.rename(dest)
+            path = dest
             temporary.cleanup()
             temporary = None
         return OptimizedModel(model, path, temporary, report, repeats)

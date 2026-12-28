@@ -2,6 +2,9 @@
 
 Run commands from the root of the source distribution.
 
+See the [1.x Python API](api.md) for supported imports, result fields,
+exception handling, file compatibility and the experimental CUDA namespace.
+
 Start with [automatic optimization](optimizer.md) for an end-to-end workflow
 with a runtime memory budget, optional accuracy check and measured selection.
 

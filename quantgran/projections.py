@@ -2,10 +2,13 @@
 
 from contextlib import ExitStack
 from functools import partial
+from collections.abc import Iterable
+from typing import Any
 
 import torch
 from torch.func import functional_call
 
+from .errors import InvalidInputError
 from .evaluation import compare_models
 from .packing import METHODS, pack_weight
 
@@ -14,7 +17,7 @@ def _validate_samples(samples):
     tokens = list(samples)
     if not tokens or any(t.ndim != 2 or t.shape[0] != 1 or t.shape[1] < 2
                          or t.dtype not in (torch.int32, torch.int64) for t in tokens):
-        raise ValueError("Supply unpadded token tensors of shape [1, length >= 2]")
+        raise InvalidInputError("Supply unpadded token tensors of shape [1, length >= 2]")
     return tokens
 
 
@@ -38,7 +41,7 @@ def _capture(model, modules, samples, device, max_tokens):
                 break
     for name, rows in captured.items():
         if not rows:
-            raise ValueError(f"Projection was never called during calibration: {name}")
+            raise InvalidInputError(f"Projection was never called during calibration: {name}")
     return {name: torch.cat(rows) for name, rows in captured.items()}
 
 
@@ -49,8 +52,9 @@ def _replace(model, replacements, *, input_ids, use_cache):
 
 
 @torch.no_grad()
-def compare_projections(model, names, calibration, evaluation, *, group=64, max_tokens=256,
-                        nf4_backend="torch", methods=METHODS):
+def compare_projections(model: torch.nn.Module, names: Iterable[str], calibration: Iterable[torch.Tensor],
+                        evaluation: Iterable[torch.Tensor], *, group: int = 64, max_tokens: int = 256,
+                        nf4_backend: str = "torch", methods: Iterable[str] = METHODS) -> dict[str, Any]:
     """Pack selected weights independently, then evaluate them jointly for each method.
 
     Expects an eager, single-device model in evaluation mode. Names are complete
@@ -58,23 +62,23 @@ def compare_projections(model, names, calibration, evaluation, *, group=64, max_
     """
     names, methods = list(names), list(methods)
     if any(m.training for m in model.modules()):
-        raise ValueError("Call model.eval() before comparison")
+        raise InvalidInputError("Call model.eval() before comparison")
     if not names or len(set(names)) != len(names):
-        raise ValueError("Supply distinct projection weight names")
+        raise InvalidInputError("Supply distinct projection weight names")
     if not methods or len(set(methods)) != len(methods) or set(methods) - set(METHODS):
-        raise ValueError(f"Choose distinct methods from {METHODS}")
+        raise InvalidInputError(f"Choose distinct methods from {METHODS}")
     if type(max_tokens) is not int or max_tokens <= 0:
-        raise ValueError("max_tokens must be a positive integer")
+        raise InvalidInputError("max_tokens must be a positive integer")
     if len({p.device for p in model.parameters()}) != 1:
-        raise ValueError("Use a single-device model")
+        raise InvalidInputError("Use a single-device model")
     params = dict(model.named_parameters())
     modules = {}
     for name in names:
         if name not in params or not name.endswith(".weight"):
-            raise ValueError(f"Unknown projection weight {name}")
+            raise InvalidInputError(f"Unknown projection weight {name}")
         module = model.get_submodule(name.removesuffix(".weight"))
         if not isinstance(module, torch.nn.Linear):
-            raise ValueError(f"Expected a dense nn.Linear projection for {name}")
+            raise InvalidInputError(f"Expected a dense nn.Linear projection for {name}")
         modules[name] = module
     evaluation = _validate_samples(evaluation)
     inputs = {}

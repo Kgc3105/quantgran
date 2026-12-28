@@ -1,4 +1,6 @@
 """Cached generation and fixed-window quality measurements on pretokenized inputs."""
+from collections.abc import Callable
+from typing import Any
 import inspect
 import math
 from statistics import median
@@ -7,21 +9,25 @@ import time
 import torch
 import torch.nn.functional as F
 
+from .types import ThroughputReport, PerplexityReport
+from .errors import InvalidInputError
+
 
 def _positive(*values):
     if any(type(v) is not int or v < 1 for v in values):
-        raise ValueError("Expected positive integers")
+        raise InvalidInputError("Expected positive integers")
 
 
 def _check_model(model, ids, ndim):
     if getattr(model, "training", False):
-        raise ValueError("Call eval() before measuring inference")
-    if ids.ndim != ndim or ids.dtype != torch.long or not ids.numel():
-        raise ValueError(f"Expected a nonempty {ndim}-D torch.long token tensor")
+        raise InvalidInputError("Call eval() before measuring inference")
+    if not isinstance(ids, torch.Tensor) or ids.ndim != ndim or ids.dtype != torch.long or not ids.numel():
+        raise InvalidInputError(f"Expected a nonempty {ndim}-D torch.long token tensor")
 
 
 @torch.inference_mode()
-def measure_throughput(model, ids, *, steps=32, repeats=3, last_only=True):
+def measure_throughput(model: Callable[..., Any], ids: torch.Tensor, *, steps: int = 32,
+                       repeats: int = 3, last_only: bool = True) -> ThroughputReport:
     """Time one equal-length batch. Decode rates count cached steps, excluding prefill.
 
     One untimed warmup precedes the measured trials. No EOS stopping or padding.
@@ -46,7 +52,7 @@ def measure_throughput(model, ids, *, steps=32, repeats=3, last_only=True):
         token = output.logits[:, -1].argmax(-1, keepdim=True)
         cache = output.past_key_values
         if cache is None:
-            raise ValueError("Model did not return a KV cache")
+            raise InvalidInputError("Model did not return a KV cache")
         del output
         sync()
         mid = time.perf_counter()
@@ -57,7 +63,7 @@ def measure_throughput(model, ids, *, steps=32, repeats=3, last_only=True):
         sync()
         end = time.perf_counter()
         if not torch.isfinite(output.logits).all():
-            raise ValueError("Nonfinite generation logits")
+            raise InvalidInputError("Nonfinite generation logits")
         if trial:
             prefill.append(1000 * (mid - start))
             decode.append(batch * steps / (end - mid))
@@ -71,7 +77,8 @@ def measure_throughput(model, ids, *, steps=32, repeats=3, last_only=True):
 
 
 @torch.inference_mode()
-def window_perplexity(model, tokens, *, windows=32, length=512):
+def window_perplexity(model: Callable[..., Any], tokens: torch.Tensor, *,
+                      windows: int = 32, length: int = 512) -> PerplexityReport:
     """Score evenly spaced windows with fresh context and disjoint prediction targets.
 
     tokens is a flat token stream. Each window uses length + 1 tokens, with
@@ -80,7 +87,7 @@ def window_perplexity(model, tokens, *, windows=32, length=512):
     _positive(windows, length)
     _check_model(model, tokens, 1)
     if tokens.numel() < windows * length + 1:
-        raise ValueError("Insufficient tokens for disjoint targets")
+        raise InvalidInputError("Insufficient tokens for disjoint targets")
     last = tokens.numel() - length - 1
     starts = [i * last // max(1, windows - 1) for i in range(windows)]
     scores = []
@@ -88,7 +95,7 @@ def window_perplexity(model, tokens, *, windows=32, length=512):
         sample = tokens[start:start + length + 1]
         logits = model(input_ids=sample[:-1].unsqueeze(0), use_cache=False).logits
         if logits.ndim != 3 or logits.shape[:2] != (1, length):
-            raise ValueError("Expected one logit vector per input token")
+            raise InvalidInputError("Expected one logit vector per input token")
         losses = []
         for i in range(0, length, 64):
             scores_chunk = logits[0, i:i + 64].float()
@@ -96,7 +103,7 @@ def window_perplexity(model, tokens, *, windows=32, length=512):
             losses.append(F.cross_entropy(scores_chunk, labels, reduction="none"))
         loss = torch.cat(losses).double().sum().item()
         if not math.isfinite(loss):
-            raise ValueError("Nonfinite next-token loss")
+            raise InvalidInputError("Nonfinite next-token loss")
         scores.append(loss)
         del logits, scores_chunk, losses
     nll = math.fsum(scores) / (windows * length)

@@ -16,6 +16,12 @@ future use after 1.0.0.
 
 Use a clean checkout. Update `quantgran/_version.py` and `CHANGELOG.md`. Build both distributions and inspect their contents.
 
+Follow the [Python compatibility policy](api.md). Review changes to
+`tests/api_v1.py` against the last release. Keep the historical fixtures
+and verify their digests with the installed wheel. Run the client type
+check from outside the checkout with `python -m mypy --strict path/to/tests/typecheck_api.py`.
+Review any new required inputs or removed fields before tagging.
+
 ```sh
 python -m pip install build twine
 python -m build

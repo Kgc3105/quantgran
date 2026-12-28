@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.0.0 in development
+## 1.0.0rc1
+
+- Define the [Python API for 1.x](docs/api.md), including report fields, deprecation rules and saved-file compatibility.
+- Ship inline types, typed reports and a session protocol. Check a typed client against the installed wheel.
+- Introduce domain exceptions with compatible Python base classes. Show concise errors in the optimizer CLI.
+- Expose direct CUDA controls through `quantgran.experimental` while retaining existing imports.
+- Test reconstructed tensors against historical 0.2.0 projections, 0.7.0 dense exports and 0.9.0.dev0 routed exports.
 
 - Add `plan_runtime` for weights, KV cache, hybrid state, workspace and allocator headroom.
 - Add `optimize` and `quantgran-optimize` for automatic precision assignment, validation and inference.

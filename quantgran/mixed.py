@@ -1,5 +1,6 @@
 """Plan and export local checkpoints with per-projection storage formats."""
 from collections import Counter
+from typing import Any
 from contextlib import contextmanager, ExitStack
 from heapq import heappop, heappush
 import json
@@ -13,7 +14,10 @@ from safetensors import safe_open
 from safetensors.torch import save_file
 import torch
 
+from .errors import BudgetError, CheckpointError, InvalidInputError
+from .types import Budget, Checkpoint, Device, MixedPlan, Progress
 from ._version import __version__
+from ._validation import _packed_file
 from ._moe import MOE_TEXT, install_experts, mixtral_name
 from .packing import PackedWeight, _decode4, _NF4, pack_weight
 from .qwen35 import _budget, _prepare
@@ -66,7 +70,7 @@ def _measure(w):
     energy = 0.
     for chunk in _chunks(w):
         if not torch.isfinite(chunk).all():
-            raise ValueError("Nonfinite weights in projection")
+            raise CheckpointError("Nonfinite weights in projection")
         original = chunk.double()
         energy += original.square().sum().item()
         for method in _FORMATS[:-1]:
@@ -102,7 +106,7 @@ def _allocate(options, retained, budget, limit, weights=None):
         if budget is not None:
             upgrades(name)
     if budget is not None and used > budget:
-        raise ValueError(f"Budget of {budget} bytes is infeasible. Need at least {used} payload bytes.")
+        raise BudgetError(f"Budget of {budget} bytes is infeasible. Need at least {used} payload bytes.")
     while heap:
         _, cost, name, previous, method = heappop(heap)
         if selected[name]["method"] != previous or used + cost > budget:
@@ -127,29 +131,29 @@ def _weights(folder, tensors, names):
 @torch.no_grad()
 def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress=None, minimize_size=False):
     if type(minimize_size) is not bool or (minimize_size and routing_profile is not None):
-        raise ValueError("minimize_size must be boolean and cannot use routing upgrades")
+        raise InvalidInputError("minimize_size must be boolean and cannot use routing upgrades")
     if progress is not None and not callable(progress):
         raise TypeError("progress must be callable")
     if routing_profile is not None and memory_budget is None:
-        raise ValueError("Routing-aware allocation requires a memory budget")
+        raise InvalidInputError("Routing-aware allocation requires a memory budget")
     if memory_budget is None and max_relative_mse is None:
-        raise ValueError("Supply a memory_budget or max_relative_mse")
+        raise InvalidInputError("Supply a memory_budget or max_relative_mse")
     budget = memory_budget if type(memory_budget) is int else _budget(memory_budget)
     if budget is not None and budget <= 0:
-        raise ValueError("Expected a positive budget in bytes, GB or GiB")
+        raise InvalidInputError("Expected a positive budget in bytes, GB or GiB")
     if max_relative_mse is not None and (type(max_relative_mse) not in (int, float)
             or not math.isfinite(max_relative_mse) or max_relative_mse < 0):
-        raise ValueError("Expected a finite nonnegative relative MSE limit")
+        raise InvalidInputError("Expected a finite nonnegative relative MSE limit")
     folder = Path(checkpoint)
     if not folder.is_dir():
-        raise ValueError("Use a local checkpoint directory")
+        raise InvalidInputError("Use a local checkpoint directory")
     _, tensors, projections, report = _prepare(folder, None, None)
     rates = None if routing_profile is None else _routing_weights(routing_profile, report, projections)
     retained = report["retained_bytes"]
     minimum = retained + sum(_sizes(tensors[n].shape, tensors[n].dtype, "uniform")
                              for n, _, _ in projections)
     if budget is not None and budget < minimum:
-        raise ValueError(f"Budget is infeasible. Need at least {minimum} payload bytes.")
+        raise BudgetError(f"Budget is infeasible. Need at least {minimum} payload bytes.")
     names = (name for name, _, _ in projections)
     options = {}
     for name, weight in _weights(folder, tensors, names):
@@ -158,7 +162,7 @@ def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress
             progress("measure", len(options), len(projections))
     total, chosen = _allocate(options, retained, None if minimize_size else budget, max_relative_mse, rates)
     if budget is not None and total > budget:
-        raise ValueError(f"Budget is infeasible for the error limit. Need at least {total} payload bytes.")
+        raise BudgetError(f"Budget is infeasible for the error limit. Need at least {total} payload bytes.")
     rows = [dict(name=name, **choice, candidates=options[name]) for name, choice in chosen.items()]
     plan = dict(model_type=report["model_type"], checkpoint_bytes=report["checkpoint_bytes"],
                 retained_bytes=retained, payload_bytes=total, budget_bytes=budget,
@@ -174,8 +178,9 @@ def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress
     return plan, tensors
 
 
-def plan_mixed(checkpoint, *, memory_budget=None, max_relative_mse=None, routing_profile=None, progress=None,
-               minimize_size=False):
+def plan_mixed(checkpoint: Checkpoint, *, memory_budget: Budget | None = None,
+               max_relative_mse: float | None = None, routing_profile: dict[str, Any] | None = None,
+               progress: Progress | None = None, minimize_size: bool = False) -> MixedPlan:
     """Choose formats under a tensor budget. Optionally call progress('measure', done, total)."""
     return _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress, minimize_size)[0]
 
@@ -225,7 +230,7 @@ def _save_shards(folder, items, packed):
     for name, values in items:
         for key, value in zip((name, name + ".scales"), values):
             if key in pending or key in index:
-                raise ValueError(f"Duplicate export key {key}")
+                raise CheckpointError(f"Duplicate export key {key}")
             pending[key] = value
             size += value.numel() * value.element_size()
         if size >= _SHARD_BYTES:
@@ -236,8 +241,9 @@ def _save_shards(folder, items, packed):
 
 
 @torch.no_grad()
-def export_mixed(checkpoint, destination, *, memory_budget=None, max_relative_mse=None, routing_profile=None,
-                 progress=None, minimize_size=False):
+def export_mixed(checkpoint: Checkpoint, destination: Checkpoint, *, memory_budget: Budget | None = None,
+                 max_relative_mse: float | None = None, routing_profile: dict[str, Any] | None = None,
+                 progress: Progress | None = None, minimize_size: bool = False) -> MixedPlan:
     """Pack a new checkpoint. Optional progress(stage, done, total) tracks measurement and encoding."""
     folder = Path(checkpoint)
     with _destination(folder, destination) as out:
@@ -264,11 +270,31 @@ def export_mixed(checkpoint, destination, *, memory_budget=None, max_relative_ms
 
 
 def _read_manifest(folder):
-    meta = json.loads((folder / "quantgran.json").read_bytes())
+    # The file format is independent of the producing package version.
+    try:
+        meta = json.loads((folder / "quantgran.json").read_bytes())
+    except ValueError as exc:
+        raise CheckpointError("Invalid JSON in quantgran.json") from exc
     if (not isinstance(meta, dict) or meta.get("format") != _FORMAT
             or not isinstance(meta.get("plan"), dict) or meta["plan"].get("group") != _GROUP
             or not isinstance(meta.get("tensors"), dict) or not meta["tensors"]):
-        raise ValueError("Expected a QuantGran mixed v1 checkpoint")
+        raise CheckpointError("Expected a QuantGran mixed v1 checkpoint")
+    plan = meta["plan"]
+    if (not isinstance(plan.get("model_type"), str) or not isinstance(plan.get("counts"), dict)
+            or any(type(plan.get(k)) is not int or plan[k] <= 0 for k in ("payload_bytes", "checkpoint_bytes"))):
+        raise CheckpointError("Invalid model type, counts or payload size in quantgran.json")
+    for name, info in meta["tensors"].items():
+        if (not isinstance(info, dict) or not name or info.get("method") not in _FORMATS
+                or not isinstance(info.get("dtype"), str) or info["dtype"] not in _DTYPES):
+            raise CheckpointError(f"Invalid tensor metadata for {name}")
+        shape = info.get("shape")
+        if not isinstance(shape, list) or any(type(i) is not int or i < 0 for i in shape):
+            raise CheckpointError(f"Invalid shape for {name}")
+        if "stack" in info:
+            moe = plan.get("moe")
+            if (not isinstance(info["stack"], str) or type(info.get("index")) is not int
+                    or not isinstance(moe, dict) or type(moe.get("experts_per_layer")) is not int):
+                raise CheckpointError(f"Invalid expert stack metadata for {name}")
     return meta
 
 
@@ -276,57 +302,58 @@ def _stored(folder, meta):
     """Read each shard by its generated basename. Validate before decoding any codes."""
     shards = {}
     for name, info in meta["tensors"].items():
-        if not isinstance(info, dict) or not name or info.get("method") not in _FORMATS:
-            raise ValueError(f"Invalid tensor metadata for {name}")
         filename = info.get("file")
         if not isinstance(filename, str) or not re.fullmatch(r"quantgran-[0-9]{5}\.safetensors", filename):
-            raise ValueError("Invalid shard name")
+            raise CheckpointError("Invalid shard name")
         shards.setdefault(filename, []).append(name)
     total = 0
     for filename, names in shards.items():
         path = folder / filename
         if path.is_symlink():
-            raise ValueError("Expected regular shard files")
-        with safe_open(path, framework="pt", device="cpu") as f:
+            raise CheckpointError("Expected regular shard files")
+        with _packed_file(path) as f:
             remaining = set(f.keys())
             if (f.metadata() or {}).get("format") != _FORMAT:
-                raise ValueError("Invalid mixed checkpoint shard")
+                raise CheckpointError("Invalid mixed checkpoint shard")
             for name in names:
                 info = meta["tensors"][name]
                 method = info["method"]
                 dtype = _DTYPES.get(info.get("dtype"))
                 if name not in remaining or dtype is None:
-                    raise ValueError(f"Missing tensor or invalid dtype for {name}")
+                    raise CheckpointError(f"Missing tensor or invalid dtype for {name}")
                 remaining.remove(name)
                 data = f.get_tensor(name)
                 shape = info.get("shape")
-                if not isinstance(shape, list) or any(type(i) is not int or i < 0 for i in shape):
-                    raise ValueError(f"Invalid shape for {name}")
                 scales = None
                 if method == "original":
                     if list(data.shape) != shape or data.dtype != dtype:
-                        raise ValueError(f"Original shape or dtype mismatch for {name}")
+                        raise CheckpointError(f"Original shape or dtype mismatch for {name}")
                 else:
                     key = name + ".scales"
                     if (key not in remaining or len(shape) != 2 or not all(shape)
                             or shape[1] % _GROUP or not name.endswith(".weight")):
-                        raise ValueError(f"Invalid packed entry for {name}")
+                        raise CheckpointError(f"Invalid packed entry for {name}")
                     remaining.remove(key)
                     scales = f.get_tensor(key)
                     if (scales.shape != (shape[0], shape[1] // _GROUP) or scales.dtype != torch.float32
                             or not torch.isfinite(scales).all() or (scales < 0).any()):
-                        raise ValueError(f"Invalid scales for {name}")
+                        raise CheckpointError(f"Invalid scales for {name}")
                     if method == "int8":
                         if data.dtype != torch.int8 or list(data.shape) != shape or (data == -128).any():
-                            raise ValueError(f"Invalid INT8 data for {name}")
-                    elif list(PackedWeight(method, data, scales).shape) != shape:
-                        raise ValueError(f"Invalid INT4 data for {name}")
+                            raise CheckpointError(f"Invalid INT8 data for {name}")
+                    else:
+                        try:
+                            actual = PackedWeight(method, data, scales).shape
+                        except InvalidInputError as exc:
+                            raise CheckpointError(f"Invalid INT4 data for {name} ({exc})") from exc
+                        if list(actual) != shape:
+                            raise CheckpointError(f"Invalid INT4 data for {name}")
                 total += _sizes(shape, dtype, method)
                 yield name, method, dtype, data, scales
             if remaining:
-                raise ValueError(f"Unexpected tensors in {filename}")
+                raise CheckpointError(f"Unexpected tensors in {filename}")
     if total != meta["plan"].get("payload_bytes"):
-        raise ValueError("Mismatched payload size")
+        raise CheckpointError("Mismatched payload size")
 
 
 def _reassemble(items, meta):
@@ -337,33 +364,33 @@ def _reassemble(items, meta):
         entry = meta["tensors"][name]
         stack = entry.get("stack")
         if current is not None and stack != current:
-            raise ValueError("Interrupted expert stack")
+            raise CheckpointError("Interrupted expert stack")
         if stack is None:
             yield name, values
             continue
         weight, = values
         if current is None:
             if not stack.endswith((".experts.gate_up_proj", ".experts.down_proj")) or weight.ndim != 2:
-                raise ValueError("Invalid expert stack")
+                raise CheckpointError("Invalid expert stack")
             parts = 2 if stack.endswith(".gate_up_proj") else 1
             count = counts[stack]
             if count != parts * meta["plan"]["moe"]["experts_per_layer"]:
-                raise ValueError("Incomplete expert stack")
+                raise CheckpointError("Incomplete expert stack")
             current, position = stack, 0
             combined = weight.new_empty((count, *weight.shape))
         if (entry.get("index") != position or weight.shape != combined.shape[1:]
                 or weight.dtype != combined.dtype):
-            raise ValueError("Invalid expert slice")
+            raise CheckpointError("Invalid expert slice")
         combined[position].copy_(weight)
         position += 1
         if position == count:
             yield stack, [combined.view(count // parts, -1, weight.size(1))]
             current = combined = None
     if current is not None:
-        raise ValueError("Incomplete expert stack")
+        raise CheckpointError("Incomplete expert stack")
 
 
-def restore_mixed(checkpoint, destination):
+def restore_mixed(checkpoint: Checkpoint, destination: Checkpoint) -> int:
     """Write standard dense sharded safetensors with the reconstructed weights."""
     folder = Path(checkpoint)
     meta = _read_manifest(folder)
@@ -387,7 +414,7 @@ def restore_mixed(checkpoint, destination):
     with _destination(folder, destination) as out:
         index = _save_shards(out, _reassemble(items(), meta), False)
         if total != meta["plan"].get("checkpoint_bytes"):
-            raise ValueError("Mismatched reconstructed size")
+            raise CheckpointError("Mismatched reconstructed size")
         _write(out / "model.safetensors.index.json", dict(metadata={"total_size": total}, weight_map=index))
     return total
 
@@ -420,25 +447,25 @@ class _MixedLinear(torch.nn.Module):
         return parts[0] if len(parts) == 1 else torch.cat(parts, dim=-1)
 
 
-def load_mixed(checkpoint, *, device="cpu", compute_dtype=None):
+def load_mixed(checkpoint: Checkpoint, *, device: Device = "cpu",
+               compute_dtype: torch.dtype | None = None) -> torch.nn.Module:
     """Load a text decoder. Optional FP16 compute keeps group scales and NF4 tables in FP32."""
-    from accelerate import init_empty_weights
-    from transformers import AutoConfig, AutoModelForCausalLM
-
-    from .decode_graph import FAMILIES
-
     if compute_dtype not in (None, torch.float16):
-        raise ValueError("Use compute_dtype=torch.float16 or leave it unset")
+        raise InvalidInputError("Use compute_dtype=torch.float16 or leave it unset")
     folder = Path(checkpoint)
     meta = _read_manifest(folder)
+    from accelerate import init_empty_weights
+    from transformers import AutoConfig, AutoModelForCausalLM
+    from .decode_graph import FAMILIES
+
     config = AutoConfig.from_pretrained(folder, trust_remote_code=False, local_files_only=True)
     multimodal = config.model_type in ("qwen3_5", "qwen3_5_moe")
     if config.model_type != meta["plan"].get("model_type") or getattr(config, "quantization_config", None):
-        raise ValueError("Expected the original model configuration")
+        raise CheckpointError("Expected the original model configuration")
     if multimodal:
         config = config.text_config
     if config.model_type not in (*FAMILIES, *MOE_TEXT) or getattr(config, "quantization_config", None):
-        raise ValueError("Direct loading requires a supported text decoder")
+        raise CheckpointError("Direct loading requires a supported text decoder")
     with init_empty_weights(include_buffers=False):
         model = AutoModelForCausalLM.from_config(config, trust_remote_code=False)
     if config.model_type in MOE_TEXT:
@@ -461,7 +488,7 @@ def load_mixed(checkpoint, *, device="cpu", compute_dtype=None):
         parent, _, field = module_name.rpartition(".")
         linear = model.get_submodule(module_name)
         if type(linear) is not torch.nn.Linear or list(linear.weight.shape) != shape:
-            raise ValueError(f"Expected a matching linear projection at {name}")
+            raise CheckpointError(f"Expected a matching linear projection at {name}")
         setattr(model.get_submodule(parent), field, _MixedLinear(linear, method, data, scales, compute_dtype or dtype))
         state[module_name + ".codes"] = data
         state[module_name + ".scales"] = scales

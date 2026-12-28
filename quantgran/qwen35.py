@@ -1,6 +1,8 @@
 """Read dense and routed decoder projections from local or public safetensors checkpoints."""
 
 from collections import Counter
+from collections.abc import Iterable
+from typing import Any
 from dataclasses import dataclass
 import http.client
 import json
@@ -12,6 +14,9 @@ from urllib.request import Request, urlopen
 
 import torch
 
+from .errors import CheckpointError, InvalidInputError
+from .types import Checkpoint, Device
+from ._validation import _device
 from ._moe import MOE_TYPES, expert_id, prepare_experts
 
 
@@ -198,13 +203,13 @@ def _budget(value):
         size = float(match[1]) * (10**9 if match[2].lower() == "gb" else 2**30)
         if math.isfinite(size) and size >= 1:
             return int(size)
-    raise ValueError("Use a positive memory budget with units such as 4GB or 4GiB")
+    raise InvalidInputError("Use a positive memory budget with units such as 4GB or 4GiB")
 
 
-class ModelReport(dict):
+class ModelReport(dict[str, Any]):
     """JSON-compatible report with a short text summary."""
 
-    def show(self):
+    def show(self) -> None:
         print(f"{self['model']} | {self['projection_count']} text projections")
         if "moe" in self:
             m = self["moe"]
@@ -239,8 +244,10 @@ def _prepare(model, revision, memory_budget):
         tensors = source.tensors()
         moe = {}
         projections = list(_projections(config, tensors, moe))
+    except ValueError as e:
+        raise CheckpointError(str(e)) from e
     except (KeyError, TypeError, AttributeError) as e:
-        raise ValueError("Malformed decoder configuration or checkpoint metadata") from e
+        raise CheckpointError("Malformed decoder configuration or checkpoint metadata") from e
     total = sum(t.size for t in tensors.values())
     retained = total - sum(tensors[name].size for name, _, _ in projections)
     weights = sum(math.prod(tensors[name].shape) for name, _, _ in projections)
@@ -255,7 +262,8 @@ def _prepare(model, revision, memory_budget):
     return source, tensors, projections, report
 
 
-def plan_model(model, *, memory_budget=None, revision=None):
+def plan_model(model: Checkpoint, *, memory_budget: str | None = None,
+               revision: str | None = None) -> ModelReport:
     """Estimate storage for all decoder projections using headers alone."""
     return _prepare(model, revision, memory_budget)[-1]
 
@@ -273,39 +281,42 @@ def _width_summary(report):
     return note + " This lower bound does not guarantee all projections pass at that width."
 
 
-def analyze_model(model, *, layers=None, components=None, experts=None, memory_budget=None, revision=None,
-                  max_relative_mse=None, device="cpu", codebook=False):
+def analyze_model(model: Checkpoint, *, layers: Iterable[int] | None = None,
+                  components: Iterable[str] | None = None, experts: Iterable[int] | None = None,
+                  memory_budget: str | None = None, revision: str | None = None,
+                  max_relative_mse: float | None = None, device: Device = "cpu",
+                  codebook: bool = False) -> ModelReport:
     """Analyze selected text projections, one matrix at a time. Storage covers the entire checkpoint."""
     from . import analyze
 
-    device = torch.device(device)
+    device = _device(device)
     if device.type not in ("cpu", "cuda") or (device.type == "cuda" and
             (not torch.cuda.is_available() or (device.index or 0) >= torch.cuda.device_count())):
-        raise ValueError("Choose cpu or an available CUDA device")
+        raise InvalidInputError("Choose cpu or an available CUDA device")
     if max_relative_mse is not None and (type(max_relative_mse) not in (int, float)
             or not math.isfinite(max_relative_mse) or max_relative_mse < 0):
-        raise ValueError("Use a finite nonnegative relative MSE limit")
+        raise InvalidInputError("Use a finite nonnegative relative MSE limit")
     source, tensors, projections, report = _prepare(model, revision, memory_budget)
     requested = {i for _, i, _ in projections} if layers is None else set(layers)
     allowed = set(_COMPONENTS) | {"experts", "shared_expert"}
     groups = allowed if components is None else set(components)
     if not requested or any(type(i) is not int for i in requested) or requested - {i for _, i, _ in projections}:
-        raise ValueError("Select valid zero-based decoder layers")
+        raise InvalidInputError("Select valid zero-based decoder layers")
     if not groups or groups - allowed:
-        raise ValueError(f"Choose components from {sorted(allowed)}")
+        raise InvalidInputError(f"Choose components from {sorted(allowed)}")
     indices = None
     if experts is not None:
         indices = set(experts)
         count = report.get("moe", {}).get("experts_per_layer", 0)
         if not indices or any(type(i) is not int or not 0 <= i < count for i in indices):
-            raise ValueError("Choose valid zero-based routed expert IDs for an MoE checkpoint")
+            raise InvalidInputError("Choose valid zero-based routed expert IDs for an MoE checkpoint")
         if components is not None and groups != {"experts"}:
-            raise ValueError("Expert IDs select routed experts only")
+            raise InvalidInputError("Expert IDs select routed experts only")
         groups = {"experts"}
     selected = [name for name, i, group in projections if i in requested and group in groups
                 and (indices is None or expert_id(name) in indices)]
     if not selected:
-        raise ValueError("No matching projections for those layers and attention types")
+        raise InvalidInputError("No matching projections for those layers and attention types")
 
     def items():
         for name in selected:

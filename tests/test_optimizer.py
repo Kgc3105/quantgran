@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import torch
 from safetensors.torch import save_file
 
-from quantgran import export_mixed, optimize, plan_runtime
+from quantgran import BudgetError, QualityError, export_mixed, optimize, plan_runtime
+from quantgran.types import QualityReport
 from quantgran.optimizer import _check_quality
 from quantgran.runtime import _state
 from quantgran.inference import _cpu_cache, _tune
@@ -76,7 +77,7 @@ class RuntimeTests(unittest.TestCase):
             for kw in (dict(max_accuracy_loss=.01),dict(objective="bad"),dict(repeats=False),dict(validation=[])):
                 with self.assertRaises(ValueError):
                     optimize(self.folder,device="cpu",memory_budget="2GiB",prompt_tokens=5,**kw)
-            with self.assertRaisesRegex(ValueError,"estimated"):
+            with self.assertRaisesRegex(BudgetError,"estimated"):
                 optimize(self.folder,device="cpu",memory_budget=1024,prompt_tokens=5)
             export.assert_not_called()
 
@@ -107,8 +108,10 @@ class RuntimeTests(unittest.TestCase):
             out[:,0,:] = out[:,0,:].roll(1,-1)
             return out
         samples = [torch.tensor([[0,1,2,3,0]])]
-        self.assertEqual(_check_quality(baseline,candidate,samples,.25)["accuracy_loss"],.25)
-        with self.assertRaisesRegex(ValueError,"accuracy loss"):
+        report = _check_quality(baseline,candidate,samples,.25)
+        self.assertEqual(report["accuracy_loss"],.25)
+        self.assertTrue(QualityReport.__required_keys__ <= report.keys())
+        with self.assertRaisesRegex(QualityError,"accuracy loss"):
             _check_quality(baseline,candidate,samples,.2499)
 
     def test_cpu_cache_is_scoped_and_preserves_weights(self):

@@ -1,11 +1,15 @@
 """Measured backend selection for fixed-size, unpadded greedy requests."""
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager, ExitStack, nullcontext
 from dataclasses import dataclass
 from statistics import median
 import time
+from typing import Protocol
 
 import torch
 
+from .errors import InvalidInputError, SessionError
+from .types import InferenceOptions, Session
 from .cuda_nf4 import _install, _layout
 from .mixed import _MixedLinear, _chunks, _unpack
 from ._moe import MOE_TEXT
@@ -24,7 +28,7 @@ class _Eager:
         result = self.model(input_ids=ids, past_key_values=cache, use_cache=True, logits_to_keep=1)
         self.cache = result.past_key_values
         if self.cache is None:
-            raise ValueError("Expected a model with a working cache")
+            raise InvalidInputError("Expected a model with a working cache")
         self.logits = result.logits[:, -1]
         self.token = self.logits.argmax(-1, keepdim=True)
         return self.token
@@ -96,7 +100,7 @@ def _moe_backend(model, prompt, count, name):
         return
     if (model.config.model_type != "qwen3_moe" or not prompt.is_cuda or count < 2
             or not 2 <= prompt.size(1) <= 2048):
-        raise ValueError("MoE graph requires a CUDA Qwen3-MoE prompt of length 2 to 2048 and at least two tokens")
+        raise InvalidInputError("MoE graph requires a CUDA Qwen3-MoE prompt of length 2 to 2048 and at least two tokens")
     with torch.cuda.device(prompt.device):
         stream = torch.cuda.Stream(device=prompt.device)
         stream.wait_stream(torch.cuda.current_stream())
@@ -119,7 +123,7 @@ def _moe_backend(model, prompt, count, name):
 def _cpu_cache(model):
     """Cache dequantized projection weights for repeated CPU requests."""
     if getattr(model, "_quantgran_active", False) or not getattr(model, "_quantgran_mixed", False):
-        raise ValueError("Expected an idle QuantGran packed model")
+        raise InvalidInputError("Expected an idle QuantGran packed model")
     with torch.inference_mode(), ExitStack() as stack:
         model._quantgran_active = True
         stack.callback(delattr, model, "_quantgran_active")
@@ -127,7 +131,7 @@ def _cpu_cache(model):
             if not isinstance(layer, _MixedLinear):
                 continue
             if layer.codes.device.type != "cpu" or layer.training:
-                raise ValueError("Expected eval-mode CPU projections")
+                raise InvalidInputError("Expected eval-mode CPU projections")
             weight = torch.empty(layer.out_features, layer.in_features, dtype=layer.dtype, device="cpu")
             start = 0
             for chunk in _chunks(weight):
@@ -167,18 +171,18 @@ def _quality(decoder, prompt, count, reference):
         forced = torch.cat((first.flatten(), expected.argmax(-1)[:-1].to(prompt.device)))
     token, actual = _trace(decoder, prompt, count, forced)
     if not torch.equal(token, first):
-        raise ValueError("Prefill top prediction changed")
+        raise InvalidInputError("Prefill top prediction changed")
     if actual is None:
         return {"positions": 0}
     targets = expected.argmax(-1)
     kl = _scores(actual, targets, expected)["kl_sum"] / len(actual)
     match = (actual.argmax(-1) == targets).float().mean().item()
     if kl > .005 or match < .95:
-        raise ValueError(f"Cached output check failed (KL {kl}, agreement {match})")
+        raise InvalidInputError(f"Cached output check failed (KL {kl}, agreement {match})")
     decoder.prefill(prompt)
     decoder.step(first)
     if not torch.allclose(decoder.logits[0].float().cpu(), actual[0], rtol=1e-4, atol=1e-5):
-        raise ValueError("Cache reset check failed")
+        raise InvalidInputError("Cache reset check failed")
     return dict(positions=len(actual), kl=kl, top1_agreement=match)
 
 
@@ -204,38 +208,46 @@ def _time_requests(decoder, prompt, count, repeats):
     return samples
 
 
+class _Decoder(Protocol):
+    def prefill(self, ids: torch.Tensor) -> torch.Tensor: ...
+    def step(self) -> torch.Tensor: ...
+
+
 @dataclass
 class _Session:
     backend: str
     measurements: dict
-    _decoder: object
+    _decoder: _Decoder | None
     _shape: torch.Size
     _device: torch.device
     _count: int
     _streaming: bool = False
 
-    def _check_request(self, prompt):
+    def _check_request(self, prompt: torch.Tensor) -> _Decoder:
         if self._decoder is None:
-            raise RuntimeError("Inference session is closed")
+            raise SessionError("Inference session is closed")
         if self._streaming:
-            raise RuntimeError("Finish or close the active token stream first")
-        if prompt.device != self._device or prompt.dtype != torch.long or prompt.shape != self._shape:
-            raise ValueError("Prompt must have the original shape, device and torch.long dtype")
+            raise SessionError("Finish or close the active token stream first")
+        if (not isinstance(prompt, torch.Tensor) or prompt.device != self._device
+                or prompt.dtype != torch.long or prompt.shape != self._shape):
+            raise InvalidInputError("Prompt must have the original shape, device and torch.long dtype")
+        return self._decoder
 
-    def generate(self, prompt):
+    def generate(self, prompt: torch.Tensor) -> torch.Tensor:
         """Return just the new token IDs, in owned storage. Does not stop on EOS."""
-        self._check_request(prompt)
-        return _generate(self._decoder, prompt, self._count)
+        return _generate(self._check_request(prompt), prompt, self._count)
 
-    def stream(self, prompt):
+    def stream(self, prompt: torch.Tensor) -> Generator[torch.Tensor, None, None]:
         """Yield one owned [1, 1] tensor per new token. Close the iterator to cancel."""
-        self._check_request(prompt)
+        decoder = self._check_request(prompt)
         self._streaming = True
         try:
-            yield self._decoder.prefill(prompt).clone()
+            first = decoder.prefill(prompt).clone()
+            del decoder  # A suspended stream must not keep the session's cache alive.
+            yield first
             for _ in range(1, self._count):
                 if self._decoder is None:
-                    raise RuntimeError("Inference session is closed")
+                    raise SessionError("Inference session is closed")
                 yield self._decoder.step().clone()
         finally:
             self._streaming = False
@@ -262,7 +274,7 @@ def _tune(model, prompt, count, repeats, paths, *, budget=None):
     with _open(model, prompt, count, "eager") as baseline:
         reference = _trace(baseline, prompt, count)
         if reference[1] is not None and not torch.isfinite(reference[1]).all():
-            raise ValueError("Nonfinite reference logits")
+            raise InvalidInputError("Nonfinite reference logits")
         measurements["eager"] = record(_time_requests(baseline, prompt, count, repeats))
     del baseline
     for path in paths[1:]:
@@ -283,24 +295,26 @@ def _tune(model, prompt, count, repeats, paths, *, budget=None):
 
 
 def _validate(model, prompt, new_tokens):
-    if (model.training or model.config.model_type not in (*FAMILIES, *MOE_TEXT)
+    if (not isinstance(prompt, torch.Tensor) or model.training or model.config.model_type not in (*FAMILIES, *MOE_TEXT)
             or prompt.ndim != 2 or prompt.size(0) != 1 or not prompt.size(1) or prompt.dtype != torch.long
             or prompt.device != model.get_input_embeddings().weight.device):
-        raise ValueError("Expected a supported eval-mode decoder and [1, length] long IDs on its embedding device")
+        raise InvalidInputError("Expected a supported eval-mode decoder and [1, length] long IDs on its embedding device")
     if type(new_tokens) is not int or new_tokens < 1:
-        raise ValueError("Expected positive new_tokens")
+        raise InvalidInputError("Expected positive new_tokens")
     if prompt.size(1) + new_tokens - 1 > model.config.max_position_embeddings:
-        raise ValueError("Prompt and generation exceed the context length")
+        raise InvalidInputError("Prompt and generation exceed the context length")
 
 
-def inference_options(model, prompt, *, new_tokens=32):
+def inference_options(model: torch.nn.Module, prompt: torch.Tensor, *,
+                      new_tokens: int = 32) -> InferenceOptions:
     """List candidate paths without executing the model. Setup and quality checks still apply."""
     _validate(model, prompt, new_tokens)
     return _options(model, prompt, new_tokens)
 
 
 @contextmanager
-def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3):
+def inference_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens: int = 32,
+                      backend: str = "auto", repeats: int = 3) -> Iterator[Session]:
     """Select a backend for repeated fixed-size text requests, including packed Qwen MoE.
 
     Auto times warm prefill plus greedy generation, excluding tuning and graph setup.
@@ -309,15 +323,15 @@ def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3
     """
     _validate(model, prompt, new_tokens)
     if type(repeats) is not int or repeats < 1:
-        raise ValueError("Expected positive repeats")
+        raise InvalidInputError("Expected positive repeats")
     if backend in _MOE_PATHS and backend not in _options(model, prompt, new_tokens)["candidates"]:
-        raise ValueError("Requested MoE backend is unavailable for this model, device or shape")
+        raise InvalidInputError("Requested MoE backend is unavailable for this model, device or shape")
     if backend == "cpu_cached" and (not getattr(model, "_quantgran_mixed", False) or prompt.device.type != "cpu"):
-        raise ValueError("cpu_cached requires a packed CPU model")
+        raise InvalidInputError("cpu_cached requires a packed CPU model")
     if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager", "cpu_cached", *_MOE_PATHS):
-        raise ValueError("Packed weights require eager inference or a compatible MoE backend")
-    if model.config.model_type in MOE_TEXT and backend not in ("auto", "eager", "cpu_cached", *_MOE_PATHS):
-        raise ValueError("MoE routing requires eager inference")
+        raise InvalidInputError("Packed weights require eager inference or a compatible MoE backend")
+    if getattr(model, "config").model_type in MOE_TEXT and backend not in ("auto", "eager", "cpu_cached", *_MOE_PATHS):
+        raise InvalidInputError("MoE routing requires eager inference")
     with torch.inference_mode():
         measurements = {}
         if backend == "auto":

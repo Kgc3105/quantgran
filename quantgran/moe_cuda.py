@@ -1,6 +1,7 @@
 """Opt-in CUDA execution for top-eight packed Qwen MoE experts."""
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
+from collections.abc import Iterator
 
 import torch
 
@@ -154,7 +155,8 @@ class _Grouped:
 
 
 @contextmanager
-def moe_decode(model, *, prefill=False, cache_attention=False):
+def moe_decode(model: torch.nn.Module, *, prefill: bool = False,
+               cache_attention: bool = False) -> Iterator[MoEStats]:
     """Group top-eight projections on one CUDA stream for an idle QuantGran FP16-compute model.
 
     Keep the model and its storage unchanged. Set prefill=True for grouped

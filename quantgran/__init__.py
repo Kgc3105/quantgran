@@ -1,5 +1,7 @@
 """Diagnostics and mixed-precision export for dense and routed transformer projections."""
 
+from collections.abc import Iterable, Iterator
+from typing import Any
 import math
 from pathlib import Path
 import re
@@ -8,20 +10,21 @@ import torch
 from safetensors import safe_open
 
 from ._version import __version__
+from .types import Checkpoint
+from .errors import (QuantGranError, InvalidInputError, BudgetError, CheckpointError,
+                     QualityError, SessionError, DeviceMemoryError)
+from . import experimental as experimental
 from .codebook import inspect_codebook, optimal_codebook, simulate_codebook, summarize_codebooks
 from .sensitivity import empirical_fisher, layer_sensitivity
 from .selection import recommend
 from .hardware import load_benchmark, recommend_hardware
 from .throughput import measure_throughput, window_perplexity
-from .cuda_nf4 import qwen_nf4_decode
-from .decode_graph import qwen_decode_graph
+from .experimental import qwen_nf4_decode, qwen_decode_graph, moe_decode, benchmark_moe
 from .inference import inference_options, inference_session, qwen_inference
 from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
 from .routing import profile_routing
-from .moe_cuda import moe_decode
-from .moe_benchmark import benchmark_moe
 from .runtime import plan_runtime
 from .optimizer import optimize, OptimizedModel
 from .projections import compare_projections
@@ -29,6 +32,8 @@ from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
+    "QuantGranError", "InvalidInputError", "BudgetError", "CheckpointError",
+    "QualityError", "SessionError", "DeviceMemoryError",
     "__version__", "DEFAULT_PATTERN", "matrices", "analyze", "inspect_matrix", "simulate",
     "minimum_bits", "inspect_codebook", "optimal_codebook", "simulate_codebook",
     "summarize_codebooks", "empirical_fisher", "layer_sensitivity", "recommend",
@@ -46,36 +51,36 @@ __all__ = [
 DEFAULT_PATTERN = r"(?:^|\.)(?:layers|h|blocks)\.\d+\..*\.weight$"
 
 
-def matrices(path, pattern=DEFAULT_PATTERN):
+def matrices(path: Checkpoint, pattern: str = DEFAULT_PATTERN) -> Iterator[tuple[str, torch.Tensor]]:
     """Stream selected 2-D weights. Do not execute checkpoint code."""
     path = Path(path)
     files = sorted(path.glob("*.safetensors")) if path.is_dir() else [path]
     try:
         match = re.compile(pattern).search
     except re.error as exc:
-        raise ValueError(f"Invalid weight name pattern ({exc})") from exc
+        raise InvalidInputError(f"Invalid weight name pattern ({exc})") from exc
     if not files:
-        raise ValueError(f"No safetensors files in {path}")
+        raise InvalidInputError(f"No safetensors files in {path}")
     seen = set()
     for file in files:
         with safe_open(file, framework="pt", device="cpu") as f:
             for name in sorted(f.keys()):
                 if match(name) and len(f.get_slice(name).get_shape()) == 2:
                     if name in seen:
-                        raise ValueError(f"Duplicate weight {name}. Select only one checkpoint.")
+                        raise InvalidInputError(f"Duplicate weight {name}. Select only one checkpoint.")
                     seen.add(name)
                     yield name, f.get_tensor(name)
 
 
 @torch.no_grad()
-def simulate(weight, bits=4, group=None):
+def simulate(weight: torch.Tensor, bits: int = 4, group: int | None = None) -> torch.Tensor:
     """Symmetric round-to-nearest with one FP32 scale per tensor or input group."""
     if type(bits) is not int or not 2 <= bits <= 16:
-        raise ValueError("Expected 2 to 16 integer bits")
+        raise InvalidInputError("Expected 2 to 16 integer bits")
     if weight.ndim != 2 or not weight.is_floating_point() or not weight.numel():
-        raise ValueError("Expected a nonempty floating-point matrix")
+        raise InvalidInputError("Expected a nonempty floating-point matrix")
     if group is not None and (type(group) is not int or group < 1 or weight.shape[1] % group):
-        raise ValueError("Group size must divide the input width")
+        raise InvalidInputError("Group size must divide the input width")
     x = weight.float().reshape(-1, group or weight.numel())
     limit = (1 << (bits - 1)) - 1
     scale = x.abs().amax(dim=1, keepdim=True) / limit
@@ -84,7 +89,8 @@ def simulate(weight, bits=4, group=None):
 
 
 @torch.no_grad()
-def minimum_bits(weight, *, max_relative_mse, candidates=range(2, 9), group=64):
+def minimum_bits(weight: torch.Tensor, *, max_relative_mse: float,
+                 candidates: Iterable[int] = range(2, 9), group: int | None = 64) -> int | None:
     """Find the lowest tested precision meeting a relative squared weight error limit.
 
     Measures symmetric round-to-nearest reconstruction. Returns None if no
@@ -92,15 +98,15 @@ def minimum_bits(weight, *, max_relative_mse, candidates=range(2, 9), group=64):
     """
     if (type(max_relative_mse) not in (int, float) or not math.isfinite(max_relative_mse)
             or max_relative_mse < 0):
-        raise ValueError("Use a finite nonnegative relative MSE limit")
+        raise InvalidInputError("Use a finite nonnegative relative MSE limit")
     widths = list(candidates)
     if not widths or any(type(v) is not int or not 2 <= v <= 16 for v in widths):
-        raise ValueError("Supply one or more integer widths from 2 to 16")
+        raise InvalidInputError("Supply one or more integer widths from 2 to 16")
     if weight.ndim != 2 or not weight.numel() or not weight.is_floating_point():
-        raise ValueError("Expected a nonempty floating-point matrix")
+        raise InvalidInputError("Expected a nonempty floating-point matrix")
     x = weight.float()
     if not torch.isfinite(x).all():
-        raise ValueError("Nonfinite weight")
+        raise InvalidInputError("Nonfinite weight")
     energy = x.double().square_().sum().item()
     for bits in sorted(set(widths)):
         error = (x - simulate(x, bits=bits, group=group)).double().square_().sum().item()
@@ -124,16 +130,16 @@ def _equivalent(tensor, grouped):
 
 
 @torch.no_grad()
-def inspect_matrix(weight, *, codebook=False):
+def inspect_matrix(weight: torch.Tensor, *, codebook: bool = False) -> dict[str, Any]:
     """Return INT4 reconstruction diagnostics. Abstain on undefined ratios."""
     if weight.ndim != 2 or not weight.numel() or not weight.is_floating_point():
-        raise ValueError("Expected a nonempty floating-point matrix")
+        raise InvalidInputError("Expected a nonempty floating-point matrix")
     if weight.shape[1] % 64:
-        raise ValueError("Input width must be divisible by 64")
+        raise InvalidInputError("Input width must be divisible by 64")
     x = weight.float()
     a = x.abs()
     if not torch.isfinite(a).all():
-        raise ValueError("Nonfinite weight")
+        raise InvalidInputError("Nonfinite weight")
     rt = _rho(a.reshape(1, -1))
     rg = _rho(a.reshape(-1, 64))
     peak = int(a.argmax())
@@ -152,7 +158,8 @@ def inspect_matrix(weight, *, codebook=False):
     return result
 
 
-def analyze(items, *, codebook=False, max_relative_mse=None):
+def analyze(items: Iterable[tuple[str, torch.Tensor]], *, codebook: bool = False,
+            max_relative_mse: float | None = None) -> dict[str, Any]:
     """Consume a stream of (name, matrix) pairs. Aggregate by parameter count."""
     rows = []
     for name, weight in items:
@@ -162,9 +169,9 @@ def analyze(items, *, codebook=False, max_relative_mse=None):
                 row["minimum_bits_g64"] = minimum_bits(weight, max_relative_mse=max_relative_mse)
             rows.append(row)
         except ValueError as error:
-            raise ValueError(f"{name} - {error}") from error
+            raise InvalidInputError(f"{name} - {error}") from error
     if not rows:
-        raise ValueError("No matching projection matrices. Check path and pattern.")
+        raise InvalidInputError("No matching projection matrices. Check path and pattern.")
     n = sum(r["weights"] for r in rows)
 
     def mean(key):

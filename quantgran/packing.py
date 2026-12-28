@@ -4,8 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import torch
-from safetensors import safe_open
 from safetensors.torch import save_file
+
+from .types import Checkpoint
+from .errors import CheckpointError, InvalidInputError
+from ._validation import _packed_file
 
 
 _NF4 = (-1., -.6961928009986877, -.5250730514526367, -.39491748809814453,
@@ -27,36 +30,36 @@ class PackedWeight:
     def __post_init__(self):
         c, s = self.codes, self.scales
         if self.method not in METHODS:
-            raise ValueError("Unknown packing method")
+            raise InvalidInputError("Unknown packing method")
         if c.ndim != 2 or not c.numel() or c.dtype != torch.uint8:
-            raise ValueError("Expected a nonempty uint8 code matrix")
+            raise InvalidInputError("Expected a nonempty uint8 code matrix")
         if (s.ndim != 2 or not s.numel() or s.shape[0] != c.shape[0]
                 or c.shape[1] % s.shape[1] or s.device != c.device or s.dtype != torch.float32
                 or not torch.isfinite(s).all() or (s < 0).any()):
-            raise ValueError("Invalid group scales")
+            raise InvalidInputError("Invalid group scales")
         a = self.input_scale
         if (a is not None) != (self.method == "awq"):
-            raise ValueError("Only AWQ requires an input scale")
+            raise InvalidInputError("Only AWQ requires an input scale")
         if a is not None and (a.shape != (self.shape[1],) or a.dtype != torch.float32
                               or a.device != c.device or not torch.isfinite(a).all() or (a <= 0).any()):
-            raise ValueError("Invalid input scale")
+            raise InvalidInputError("Invalid input scale")
         if self.method != "nf4" and ((c >> 4 == 0).any() or (c & 15 == 0).any()):
-            raise ValueError("Reserved symmetric code")
+            raise InvalidInputError("Reserved symmetric code")
 
     @property
-    def shape(self):
+    def shape(self) -> tuple[int, int]:
         return self.codes.shape[0], self.codes.shape[1] * 2
 
     @property
-    def group(self):
+    def group(self) -> int:
         return self.shape[1] // self.scales.shape[1]
 
     @property
-    def payload_bytes(self):
+    def payload_bytes(self) -> int:
         return sum(t.numel() * t.element_size() for t in self._tensors().values())
 
     @property
-    def bpw(self):
+    def bpw(self) -> float:
         return 8 * self.payload_bytes / (2 * self.codes.numel())
 
     def _tensors(self):
@@ -65,29 +68,32 @@ class PackedWeight:
             data["input_scale"] = self.input_scale
         return data
 
-    def save(self, path):
+    def save(self, path: Checkpoint) -> None:
         """Write a single projection to a new QuantGran safetensors file."""
         path = Path(path)
         if path.suffix != ".safetensors":
-            raise ValueError("Expected a .safetensors output")
+            raise InvalidInputError("Expected a .safetensors output")
         if path.exists():
             raise FileExistsError(path)
         save_file(self._tensors(), path, metadata={"format": "quantgran-v1", "method": self.method})
 
     @classmethod
-    def load(cls, path):
-        with safe_open(path, framework="pt", device="cpu") as f:
+    def load(cls, path: Checkpoint) -> "PackedWeight":
+        with _packed_file(path) as f:
             meta = f.metadata() or {}
             if meta.get("format") != "quantgran-v1" or meta.get("method") not in METHODS:
-                raise ValueError("Expected a QuantGran v1 projection")
+                raise CheckpointError("Expected a QuantGran v1 projection")
             keys = {"codes", "scales"}
             if meta["method"] == "awq":
                 keys.add("input_scale")
             if set(f.keys()) != keys:
-                raise ValueError("Unexpected tensor names")
-            return cls(meta["method"], **{k: f.get_tensor(k) for k in keys})
+                raise CheckpointError("Unexpected tensor names")
+            try:
+                return cls(meta["method"], **{k: f.get_tensor(k) for k in keys})
+            except InvalidInputError as exc:
+                raise CheckpointError(str(exc)) from exc
 
-    def dequantize(self):
+    def dequantize(self) -> torch.Tensor:
         """Return the effective FP32 weight, including inverse AWQ rescaling."""
         table = self.scales.new_tensor(_NF4) if self.method == "nf4" else None
         values = _decode4(self.codes, self.scales, table)
@@ -125,7 +131,7 @@ def _uniform(w, group):
 def _nf4(w, group, backend):
     if backend == "bitsandbytes":
         if group not in (64, 128, 256, 512, 1024, 2048, 4096):
-            raise ValueError("Unsupported bitsandbytes block size")
+            raise InvalidInputError("Unsupported bitsandbytes block size")
         try:
             from bitsandbytes.functional import quantize_4bit
         except ImportError as error:
@@ -185,7 +191,7 @@ def _awq(w, x, group):
         if loss < best:
             best, scale = loss, s
     if not torch.isfinite(mean).all() or best == float("inf"):
-        raise ValueError("Activation scale search overflowed")
+        raise InvalidInputError("Activation scale search overflowed")
     # Search group-local clipping ranges in bounded batches. Keep the original
     # candidate if clipping makes the full linear output worse.
     scaled = w * scale
@@ -212,19 +218,20 @@ def _awq(w, x, group):
 
 
 @torch.no_grad()
-def pack_weight(weight, method, *, group=64, calibration=None, backend="torch"):
+def pack_weight(weight: torch.Tensor, method: str, *, group: int = 64,
+                calibration: torch.Tensor | None = None, backend: str = "torch") -> PackedWeight:
     """Pack one dense linear matrix. GPTQ and AWQ need observed input activations."""
     if method not in METHODS:
-        raise ValueError(f"Choose a method from {METHODS}")
+        raise InvalidInputError(f"Choose a method from {METHODS}")
     if weight.ndim != 2 or not weight.numel() or not weight.is_floating_point():
-        raise ValueError("Expected a nonempty floating-point weight matrix")
+        raise InvalidInputError("Expected a nonempty floating-point weight matrix")
     if type(group) is not int or group < 2 or group % 2 or weight.shape[1] % group:
-        raise ValueError("Group must be even and divide the input width")
+        raise InvalidInputError("Group must be even and divide the input width")
     if backend != "torch" and (method != "nf4" or backend != "bitsandbytes"):
-        raise ValueError("Only NF4 supports the optional bitsandbytes backend")
+        raise InvalidInputError("Only NF4 supports the optional bitsandbytes backend")
     w = weight.float().contiguous()
     if not torch.isfinite(w).all():
-        raise ValueError("Nonfinite weights")
+        raise InvalidInputError("Nonfinite weights")
     if method == "nf4":
         return _nf4(w, group, backend)
     if method == "uniform":
@@ -232,8 +239,8 @@ def pack_weight(weight, method, *, group=64, calibration=None, backend="torch"):
         return _pack(method, codes + 8, steps)
     if (calibration is None or not calibration.is_floating_point() or calibration.ndim < 2
             or calibration.shape[-1] != w.shape[1] or not calibration.numel()):
-        raise ValueError("Supply calibration activations shaped [..., input width]")
+        raise InvalidInputError("Supply calibration activations shaped [..., input width]")
     x = calibration.to(w).reshape(-1, w.shape[1])
     if not torch.isfinite(x).all():
-        raise ValueError("Nonfinite calibration inputs")
+        raise InvalidInputError("Nonfinite calibration inputs")
     return (_gptq if method == "gptq" else _awq)(w, x, group)

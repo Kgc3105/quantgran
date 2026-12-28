@@ -78,6 +78,8 @@ def main(argv=None):
             with args.json.open("x", encoding="utf8") as dest:
                 dest.write(result+"\n")
         print(result, file=sys.stdout if args.plan else sys.stderr)
+    except (OSError, ValueError, MemoryError, ImportError, RuntimeError) as exc:
+        parser.error(str(exc))
     finally:
         torch.set_num_threads(previous)
 

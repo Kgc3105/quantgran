@@ -1,5 +1,6 @@
 """Fixed-size greedy text decode using a static cache and CUDA graph replay."""
 from contextlib import contextmanager, nullcontext
+from collections.abc import Iterator
 
 import torch
 
@@ -128,7 +129,8 @@ class _DecodeState:
 
 
 @contextmanager
-def qwen_decode_graph(model, ids, *, max_steps=64, backend="stock"):
+def qwen_decode_graph(model: torch.nn.Module, ids: torch.Tensor, *, max_steps: int = 64,
+                      backend: str = "stock") -> Iterator[_DecodeState]:
     """Capture one greedy decode step for a fixed-length Qwen, Llama or Mistral text prompt.
 
     The yielded decoder starts prefilled. Its token and logits are reused on

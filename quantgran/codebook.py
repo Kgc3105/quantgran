@@ -3,20 +3,25 @@
 import math
 import random
 
+from collections.abc import Sequence
+from typing import Any
+
 import numpy as np
 import torch
+
+from .errors import InvalidInputError
 
 
 def _histogram(weight):
     if weight.ndim != 2 or not weight.numel() or not weight.is_floating_point():
-        raise ValueError("Expected a nonempty floating-point matrix")
+        raise InvalidInputError("Expected a nonempty floating-point matrix")
     x = weight.detach().cpu()
     x = (x.float() if x.dtype == torch.bfloat16 else x).numpy().reshape(-1)
     if not np.isfinite(x).all():
-        raise ValueError("Nonfinite weight")
+        raise InvalidInputError("Nonfinite weight")
     values, counts = np.unique(x, return_counts=True)
     if len(values) > 65536:
-        raise ValueError("Exact codebooks support at most 65,536 distinct values per matrix")
+        raise InvalidInputError("Exact codebooks support at most 65,536 distinct values per matrix")
     return values.astype(np.float64), counts
 
 
@@ -65,15 +70,15 @@ def _optimal(x, counts, k):
     return centers, float(np.sum(counts * (x - centers[ids]) ** 2))
 
 
-def optimal_codebook(weight, levels=16):
+def optimal_codebook(weight: torch.Tensor, levels: int = 16) -> dict[str, Any]:
     """Return unrounded scalar centers and the minimum total squared error."""
     if type(levels) is not int or not 1 <= levels <= 256:
-        raise ValueError("Expected 1 to 256 integer levels")
+        raise InvalidInputError("Expected 1 to 256 integer levels")
     centers, sse = _optimal(*_histogram(weight), levels)
     return dict(levels=centers.tolist(), sse=sse)
 
 
-def inspect_codebook(weight):
+def inspect_codebook(weight: torch.Tensor) -> dict[str, Any]:
     """Test the bulk/spike criterion and measure an optimized 16-level grid."""
     x, counts = _histogram(weight)
     # Match the first absolute maximum in row-major order when signs tie.
@@ -119,20 +124,21 @@ def inspect_codebook(weight):
 def exception_count(size, ppm):
     """Integer ceiling of the per-matrix parts-per-million budget."""
     if type(ppm) is not int or not 0 <= ppm <= 1_000_000:
-        raise ValueError("ppm must be an integer from 0 to 1,000,000")
+        raise InvalidInputError("ppm must be an integer from 0 to 1,000,000")
     return (size * ppm + 999_999) // 1_000_000
 
 
 @torch.no_grad()
-def simulate_codebook(weight, levels, *, ppm=0, random_seed=None):
+def simulate_codebook(weight: torch.Tensor, levels: Sequence[float] | torch.Tensor, *,
+                      ppm: int = 0, random_seed: int | None = None) -> torch.Tensor:
     """Hold centers fixed. Restore largest magnitudes or a matched random set."""
     if weight.ndim != 2 or not weight.is_floating_point() or not weight.numel():
-        raise ValueError("Expected a nonempty floating-point matrix")
+        raise InvalidInputError("Expected a nonempty floating-point matrix")
     x = weight.float().reshape(-1)
     c = torch.as_tensor(levels, device=x.device, dtype=torch.float32)
     if (c.ndim != 1 or not 1 <= c.numel() <= 256 or not torch.isfinite(c).all()
             or (c[1:] < c[:-1]).any() or not torch.isfinite(x).all()):
-        raise ValueError("Expected finite weights and 1 to 256 sorted finite centers")
+        raise InvalidInputError("Expected finite weights and 1 to 256 sorted finite centers")
     n = exception_count(x.numel(), ppm)
     y = c[torch.bucketize(x, (c[:-1] + c[1:]) / 2)]
     if n:
@@ -148,7 +154,7 @@ def simulate_codebook(weight, levels, *, ppm=0, random_seed=None):
     return y.reshape_as(weight)
 
 
-def summarize_codebooks(rows):
+def summarize_codebooks(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     fits = [row["codebook"] for row in rows]
     eligible = [fit for fit in fits if fit["predicted_reach"] is not None]
     n = sum(row["weights"] for row in rows)

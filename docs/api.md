@@ -1,0 +1,146 @@
+# Python API for QuantGran 1.x
+
+This contract is under review in **1.0.0rc1**. The compatibility promise
+starts with 1.0.0. Install the checkout with `python -m pip install ".[mixed]"`
+for direct model loading. The base installation supports planning, analysis,
+packing and restoration.
+
+## Start with a memory budget
+
+```python
+import quantgran as qg
+
+path = "./checkpoint"
+plan = qg.plan_runtime(path, memory_budget="24GiB", prompt_tokens=512, device="cuda")
+print(plan["estimated_bytes"], plan["fits"])
+
+if plan["fits"]:
+    try:
+        with qg.optimize(path, memory_budget="24GiB", prompt_tokens=512,
+                         device="cuda", destination="./packed") as handle:
+            print(handle.generate("Explain quantization."))
+            print(handle.report["selections"])
+    except (qg.BudgetError, qg.DeviceMemoryError) as exc:
+        print(f"Recheck memory or shorten the prompt. {exc}")
+```
+
+Use a fresh destination. To reuse the result, pass `"./packed"` as the first
+argument and omit `destination`. Planning reads headers. Generation requires
+a compatible device and the text example requires a tokenizer. The memory
+estimate includes headroom and can still be low. See the [measured results](validation.md)
+and [optimizer options](optimizer.md).
+
+## Stable imports and results
+
+Import functions from `quantgran`. Named report types and the `Session`
+protocol live in [quantgran.types](../quantgran/types.py). Reports are
+ordinary dictionaries. A required key keeps its meaning, units and type.
+Code should tolerate additional fields. Treat returned reports as read-only.
+
+| Entry points | Result and behavior |
+| --- | --- |
+| `plan_model`, `analyze_model` | A `ModelReport` dictionary with `.show()`. Planning covers the whole checkpoint. Analysis adds measurements for the selected matrices. |
+| `plan_runtime` | A `RuntimePlan` including `fits`, `estimated_bytes`, `payload_budget_bytes`, `kv_cache_bytes`, `workspace_bytes` and `headroom_bytes`. A budget below the estimate returns a plan with `fits=False`. |
+| `plan_mixed`, `export_mixed` | A `MixedPlan` with `payload_bytes`, `checkpoint_bytes`, `counts` and per-projection `rows`. The optional progress callback receives a stage string, completed count and total. |
+| `load_mixed`, `restore_mixed` | An eval-mode PyTorch module, or the integer number of reconstructed payload bytes written to a new directory, respectively. |
+| `optimize` | An `OptimizedModel` handle with `path`, `report`, `generate`, `session` and `close`. Obtain it through the factory. Its constructor is internal. |
+| `inference_options`, `inference_session`, `qwen_inference` | `InferenceOptions` lists candidates. The two session functions are aliases and return a context manager that yields a `Session`. |
+| `empirical_fisher`, `layer_sensitivity` | A parameter-name mapping of FP32 diagonals matching weight shapes, or a list of `SensitivityRow` with KL, MSE and position count. Supplying a Fisher diagonal adds `fisher_score`. |
+| `measure_throughput`, `window_perplexity` | `ThroughputReport` separates median prefill milliseconds and cached decode tokens per second. `PerplexityReport` records position count, mean negative log likelihood and perplexity. |
+| `pack_weight`, `PackedWeight` | A single packed projection with `save`, `load` and `dequantize`. The effective reconstructed tensor uses FP32. |
+
+The existing analysis helpers also keep their top-level names and calling
+conventions. These include `matrices`, `DEFAULT_PATTERN`, `analyze`, `inspect_matrix`,
+`simulate`, `minimum_bits`, `inspect_codebook`, `optimal_codebook`, `simulate_codebook`,
+`summarize_codebooks`, `compare_models`, `compare_projections`, `read_packed_linear`,
+`profile_routing`, `recommend`, `load_benchmark` and `recommend_hardware`.
+See the [guide](guide.md) for examples. The [signature baseline](../tests/api_v1.py)
+records parameter names, position and defaults.
+
+### Report details
+
+- `ModelReport` contains `model`, `model_type`, `revision`, `checkpoint_bytes`,
+  `retained_bytes`, `projection_count`, `projection_weights`, `components`,
+  `budget_bytes`, `highest_fitting_bits` and `storage`. Each storage entry
+  includes `bits`, `bytes` and `fits`, which is `None` without a budget.
+  Analysis adds `device`, `analyzed_bytes`, `matrices`, `weights` and `rows`.
+  Each row has `name`, `shape`, `tensor` and `g64` diagnostics. A requested
+  error threshold adds `minimum_bits_g64`, which can be `None`.
+- `OptimizationReport` contains `runtime`, `objective`, `reused`, `counts`
+  and `selections`. After the first request for a prompt length, look up its
+  string key in `selections` for `backend` and `measurements`. A validation
+  run also returns `quality`. Its `accuracy_loss` is source minus packed
+  next-token accuracy in absolute fractions. A value of 0.01 means one
+  percentage point. Per-backend measurement details may evolve.
+- Model storage scans accept GB or GiB strings. Runtime and mixed budgets
+  also accept positive integer bytes. Mixed precision uses a tensor payload
+  budget. Runtime planning includes generation overhead.
+
+### Generation and lifetime
+
+`handle.generate(str)` returns new text. `handle.generate(torch.Tensor)`
+returns just the new `torch.long` IDs shaped `[1, new_tokens]`. Inputs are
+one unpadded sequence of IDs shaped `[1, length]`. Generation is greedy
+and continues for the requested token count through EOS.
+
+For repeated requests, enter `with handle.session(prompt) as (session, ids)`.
+The session exposes `backend`, `measurements`, `generate(ids)` and
+`stream(ids)`. Reuse the original shape, dtype and device. Each streamed
+tensor has shape `[1, 1]` and owns its storage. Finish or close the iterator
+before reusing the session. Only one session may be active per handle.
+Exiting the handle closes it and cleans up temporary exports. Calling
+`close()` again is safe. Permanent exports remain on disk.
+
+## Exceptions
+
+Catch classes rather than comparing message text. Import these from
+`quantgran` or `quantgran.errors`. All inherit `QuantGranError`.
+The more specific validation errors also inherit `InvalidInputError`.
+
+| Error | Standard base | Typical action |
+| --- | --- | --- |
+| `InvalidInputError` | `ValueError` | Correct an invalid option, device or token shape. |
+| `CheckpointError` | `ValueError` | Check config, manifest version, tensor metadata and shards. |
+| `BudgetError` | `ValueError` | Revisit the requested tensor or runtime budget. |
+| `QualityError` | `ValueError` | Review the held-out accuracy loss before exporting. |
+| `DeviceMemoryError` | `MemoryError` | The free GPU memory check failed. Reduce the workload or free device memory. |
+| `SessionError` | `RuntimeError` | End a conflicting stream or open a new session. |
+
+Python argument errors, filesystem errors including `FileExistsError`,
+missing dependencies, user callbacks and underlying runtime errors can
+propagate directly. A PyTorch allocation failure can still raise its native
+out-of-memory error. Handle these separately when appropriate.
+
+## Experimental features
+
+Use `from quantgran import experimental` to access `qwen_nf4_decode`,
+`qwen_decode_graph`, `moe_decode` and `benchmark_moe`. Existing top-level
+aliases still work. Direct kernel controls, backend-specific options and
+timing details can change in minor versions. Use `backend="auto"` or
+`"eager"` to avoid relying on individual kernel names. Selection can vary
+with device, shape and software versions. The contract covers the session
+interface. It does not promise a particular backend, speed or identical
+floating-point results across machines.
+
+## Versioning, deprecation and saved files
+
+- **Patch releases** fix defects while preserving documented usage.
+  **Minor releases** may add functions, optional keyword parameters,
+  report fields and backends. Existing supported calls keep working.
+- For a breaking change to a stable API, document the replacement in the
+  changelog and issue a `DeprecationWarning` at the caller for at least
+  one minor release. Removal waits for the next major release, at earliest
+  2.0.0. Use `python -Wd` to see warnings during migration. Underscore-prefixed
+  helpers, module internals, terminal formatting and development builds are
+  outside this policy.
+- The 1.x readers keep supporting valid `quantgran-v1` projections and
+  `quantgran-mixed-v1` model exports. Format identifiers determine decoding.
+  The producer's package version is informational. Unknown formats fail
+  explicitly. Keep the original configuration, manifest and shards together.
+  Direct inference still requires a supported decoder and compatible optional
+  dependencies. Restoration recovers the quantized reconstruction.
+- The [offline tests](../tests/test_api.py) check signatures, return fields,
+  errors, session lifetime and saved data from 0.2.0, 0.7.0 and 0.9.0.dev0.
+  Fixtures contain small synthetic tensors generated by the historical wheels.
+  Each fixture includes a digest of the tensors reconstructed by its original
+  reader. Preserve these fixtures when adding new ones.

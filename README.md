@@ -4,7 +4,9 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. The 1.0 development build includes [automatic optimization](docs/optimizer.md),
+Use Python 3.10 or newer. The 1.0.0rc1 release candidate includes a
+[typed Python API and compatibility policy](docs/api.md),
+[automatic optimization](docs/optimizer.md),
 [MoE inference and streaming](docs/moe-speed.md),
 [full-model MoE benchmarking](docs/moe-benchmark.md),
 [GPU compatibility checks](docs/compatibility.md) and [automatic mixed-precision export](docs/mixed.md).

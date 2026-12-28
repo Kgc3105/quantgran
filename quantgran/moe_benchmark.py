@@ -3,6 +3,8 @@ from dataclasses import asdict
 import math
 from statistics import median
 import time
+from collections.abc import Iterable
+from typing import Any
 
 import torch
 
@@ -48,7 +50,8 @@ def _trial(model, ids, steps, repeats, reference=None):
 
 
 @torch.inference_mode()
-def benchmark_moe(model, samples, *, steps=16, repeats=3, grouped=True):
+def benchmark_moe(model: torch.nn.Module, samples: Iterable[torch.Tensor], *, steps: int = 16,
+                  repeats: int = 3, grouped: bool = True) -> dict[str, Any]:
     """Compare packed eager and grouped execution on the same idle eval model.
 
     Each unpadded long tensor of shape [1, prompt length + steps + 1] supplies

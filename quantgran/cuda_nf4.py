@@ -2,6 +2,7 @@
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 import math
+from collections.abc import Iterator
 
 import torch
 
@@ -253,7 +254,8 @@ def _layout(model):
 
 
 @contextmanager
-def qwen_nf4_decode(model, *, custom_down=True, custom_attention=False, _delta=False, _norm=False):
+def qwen_nf4_decode(model: torch.nn.Module, *, custom_down: bool = True, custom_attention: bool = False,
+                    _delta: bool = False, _norm: bool = False) -> Iterator[DecodeStats]:
     """Temporarily accelerate eligible Qwen, Llama or Mistral calls.
 
     Requires an idle, eval-mode, FP16-compute bitsandbytes NF4 model on the

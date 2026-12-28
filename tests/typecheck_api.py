@@ -1,0 +1,35 @@
+"""Static client tests. Run with mypy --strict against the installed wheel."""
+from typing_extensions import assert_type
+import torch
+import quantgran as qg
+from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, ThroughputReport
+
+
+def use_model(path: str, ids: torch.Tensor) -> None:
+    plan = qg.plan_runtime(path, memory_budget="24GiB", prompt_tokens=64)
+    assert_type(plan, RuntimePlan)
+    assert_type(plan["estimated_bytes"], int)
+    assert_type(plan["fits"], bool)
+    assert_type(qg.analyze_model(path), qg.ModelReport)
+    assert_type(qg.plan_mixed(path, memory_budget=123456), MixedPlan)
+    assert_type(qg.export_mixed(path, "./out", max_relative_mse=.01), MixedPlan)
+    with qg.optimize(path, memory_budget="24GiB", objective="memory") as handle:
+        assert_type(handle, qg.OptimizedModel)
+        assert_type(handle.report["selections"]["64"]["backend"], str)
+        assert_type(handle.generate("hello"), str)
+        assert_type(handle.generate(ids), torch.Tensor)
+        with handle.session(ids) as (session, tokens):
+            assert_type(session, Session)
+            assert_type(next(session.stream(tokens)), torch.Tensor)
+    model = qg.load_mixed("./out")
+    with qg.inference_session(model, ids) as session:
+        assert_type(session.generate(ids), torch.Tensor)
+    assert_type(qg.measure_throughput(model, ids), ThroughputReport)
+    fisher = qg.empirical_fisher(model, [ids], ["weight"])
+    assert_type(fisher, dict[str, torch.Tensor])
+    assert_type(qg.layer_sensitivity(model, [ids], {"weight": {"a": ids}}), list[SensitivityRow])
+    # If these annotations degrade to Any, --strict flags the unused ignores.
+    qg.optimize(path)  # type: ignore[call-arg]
+    qg.optimize(path, memory_budget=1, objective="unknown")  # type: ignore[arg-type]
+    qg.plan_runtime(path, prompt_tokens="64", memory_budget=1)  # type: ignore[arg-type]
+    print(plan["missing"])  # type: ignore[typeddict-item]
