@@ -1,12 +1,13 @@
 """Measured backend selection for fixed-size, unpadded greedy requests."""
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, ExitStack, nullcontext
 from dataclasses import dataclass
 from statistics import median
 import time
 
 import torch
 
-from .cuda_nf4 import _layout
+from .cuda_nf4 import _install, _layout
+from .mixed import _MixedLinear, _chunks, _unpack
 from ._moe import MOE_TEXT
 from .decode_graph import FAMILIES, _check_graph_config, _DecodeState, qwen_decode_graph
 from .moe_cuda import moe_decode
@@ -114,9 +115,37 @@ def _moe_backend(model, prompt, count, name):
                 state.graph = None
 
 
+@contextmanager
+def _cpu_cache(model):
+    """Cache dequantized projection weights for repeated CPU requests."""
+    if getattr(model, "_quantgran_active", False) or not getattr(model, "_quantgran_mixed", False):
+        raise ValueError("Expected an idle QuantGran packed model")
+    with torch.inference_mode(), ExitStack() as stack:
+        model._quantgran_active = True
+        stack.callback(delattr, model, "_quantgran_active")
+        for layer in model.modules():
+            if not isinstance(layer, _MixedLinear):
+                continue
+            if layer.codes.device.type != "cpu" or layer.training:
+                raise ValueError("Expected eval-mode CPU projections")
+            weight = torch.empty(layer.out_features, layer.in_features, dtype=layer.dtype, device="cpu")
+            start = 0
+            for chunk in _chunks(weight):
+                end = start + len(chunk)
+                chunk.copy_(_unpack(layer.method, layer.codes[start:end], layer.scales[start:end], layer.dtype))
+                start = end
+
+            def forward(x, w=weight, bias=layer.bias):
+                return torch.nn.functional.linear(x, w, bias)
+            _install(stack, layer, forward)
+        yield _Eager(model)
+
+
 def _open(model, prompt, count, name):
     if name == "eager":
         return nullcontext(_Eager(model))
+    if name == "cpu_cached":
+        return _cpu_cache(model)
     if name in _MOE_PATHS:
         return _moe_backend(model, prompt, count, name)
     return qwen_decode_graph(model, prompt, max_steps=max(1, count - 1), backend=name)
@@ -164,11 +193,13 @@ def _generate(decoder, prompt, count):
 def _time_requests(decoder, prompt, count, repeats):
     samples = []
     _generate(decoder, prompt, count)
-    torch.cuda.synchronize(prompt.device)
+    if prompt.is_cuda:
+        torch.cuda.synchronize(prompt.device)
     for _ in range(repeats):
         start = time.perf_counter()
         _generate(decoder, prompt, count)
-        torch.cuda.synchronize(prompt.device)
+        if prompt.is_cuda:
+            torch.cuda.synchronize(prompt.device)
         samples.append((time.perf_counter() - start) * 1000)
     return samples
 
@@ -210,25 +241,44 @@ class _Session:
             self._streaming = False
 
 
-def _tune(model, prompt, count, repeats, paths):
+def _tune(model, prompt, count, repeats, paths, *, budget=None):
     measurements = {}
+    def start():
+        if budget is not None:
+            # A previously rejected path may have left a large unused cache.
+            with torch.cuda.device(prompt.device):
+                torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(prompt.device)
+
+    def record(samples, **details):
+        if budget is not None:
+            peak = torch.cuda.max_memory_reserved(prompt.device)
+            details["peak_reserved_bytes"] = peak
+            if peak > budget:
+                return dict(error="Peak reserved memory exceeds budget", **details)
+        return dict(raw_ms=samples, **details)
+
+    start()
     with _open(model, prompt, count, "eager") as baseline:
         reference = _trace(baseline, prompt, count)
         if reference[1] is not None and not torch.isfinite(reference[1]).all():
             raise ValueError("Nonfinite reference logits")
-        measurements["eager"] = dict(raw_ms=_time_requests(baseline, prompt, count, repeats))
+        measurements["eager"] = record(_time_requests(baseline, prompt, count, repeats))
     del baseline
     for path in paths[1:]:
         try:
+            start()
             with _open(model, prompt, count, path) as decoder:
                 quality = _quality(decoder, prompt, count, reference)
                 samples = _time_requests(decoder, prompt, count, repeats)
-                measurements[path] = dict(quality=quality, raw_ms=samples)
+                measurements[path] = record(samples, quality=quality)
         except (ValueError, RuntimeError, TypeError, LookupError, AttributeError, OSError, ImportError) as exc:
             measurements[path] = dict(error=str(exc))
         finally:
             decoder = None  # Release graph pools before timing the next candidate.
     accepted = [name for name in paths if "raw_ms" in measurements[name]]
+    if not accepted:
+        raise RuntimeError("No validated inference path fits the reserved memory budget")
     return min(accepted, key=lambda name: median(measurements[name]["raw_ms"])), measurements
 
 
@@ -262,9 +312,11 @@ def inference_session(model, prompt, *, new_tokens=32, backend="auto", repeats=3
         raise ValueError("Expected positive repeats")
     if backend in _MOE_PATHS and backend not in _options(model, prompt, new_tokens)["candidates"]:
         raise ValueError("Requested MoE backend is unavailable for this model, device or shape")
-    if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager", *_MOE_PATHS):
+    if backend == "cpu_cached" and (not getattr(model, "_quantgran_mixed", False) or prompt.device.type != "cpu"):
+        raise ValueError("cpu_cached requires a packed CPU model")
+    if getattr(model, "_quantgran_mixed", False) and backend not in ("auto", "eager", "cpu_cached", *_MOE_PATHS):
         raise ValueError("Packed weights require eager inference or a compatible MoE backend")
-    if model.config.model_type in MOE_TEXT and backend not in ("auto", "eager", *_MOE_PATHS):
+    if model.config.model_type in MOE_TEXT and backend not in ("auto", "eager", "cpu_cached", *_MOE_PATHS):
         raise ValueError("MoE routing requires eager inference")
     with torch.inference_mode():
         measurements = {}

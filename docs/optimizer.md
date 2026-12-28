@@ -1,0 +1,110 @@
+# Optimize a local decoder
+
+Install the development checkout with `python -m pip install ".[mixed]"`. Use
+a local unquantized safetensors directory, a model ID already in your Hugging
+Face cache, or a QuantGran mixed export. Cached IDs never trigger a download.
+Supply a revision to select a cached snapshot.
+
+## Check fit first
+
+```sh
+python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24GiB --prompt-tokens 512 --new-tokens 32 --plan
+```
+
+This reads tensor headers or the packed manifest. It works on a CPU laptop
+when planning for a CUDA machine. The budget includes the tensor payload,
+FP32 scale and codebook storage, the KV cache, hybrid recurrent state, an
+estimate of live activations and scratch memory, and a reserve for allocator
+overhead. The default reserve on CUDA is the larger of 512 MiB or 10% of
+the budget. On CPU it is 128 MiB. Override it with `--headroom 2GiB`.
+
+For standard attention, the KV estimate in bytes is
+`2 × batch × attention layers × (prompt + new tokens − 1) × KV heads × head width × element bytes`.
+Sliding layers count the full context conservatively. For linear attention
+the estimator adds the convolution history and FP32 recurrent state instead.
+The workspace includes one layer of live activations, a full score matrix,
+64 MiB of decoding scratch and last-token logits. Actual implementations can
+use different workspaces. Plans support batch estimates. Generation supports
+one unpadded sequence.
+
+Read `fits` before exporting. On a source model, `minimum_payload_bytes` uses
+four-bit codes with one FP32 scale per 64 weights and retained tensors at
+their source dtype. `payload_budget_bytes` is the upper bound available to
+the allocator after runtime overhead. On an export, `payload_bytes` is the
+recorded payload. `estimated_bytes` includes an eligible attention cache
+when it fits. For CPU expansion add `cpu_cache_bytes` to the estimate and
+check `cpu_cache_fits`. A source can be feasible at four bits and still
+fail a strict weight error requirement.
+
+The estimate is a target for generation on an idle device. It cannot cap
+allocator behavior, other processes, host RAM for the source, or validation
+logits. CUDA tuning resets peak statistics, frees unused allocator blocks
+between candidates and checks PyTorch peak reserved bytes. Tuning may
+temporarily exceed the target. Driver allocations are outside PyTorch's
+memory counters. Keep free space for the export and model loading.
+
+## Pack, validate and generate
+
+```sh
+python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24GiB --prompt "Explain sparse routing." --prompt-tokens 512 --new-tokens 32 --destination ./packed --validation-text evaluation.txt --max-accuracy-loss 0.01 --json run.json
+```
+
+The prompt determines the actual request shape. The declared capacity is
+the maximum prompt length. The optimizer refuses larger prompts. A fresh
+destination is required. Omit it for a temporary export. Reuse an existing
+export by passing its directory in place of `./checkpoint` and omitting
+`--destination`. In that case validation requires `--reference ./checkpoint`.
+
+```python
+import quantgran as qg
+
+with qg.optimize("./packed", memory_budget="24GiB", device="cuda",
+                 prompt_tokens=512, new_tokens=32) as model:
+    print(model.generate("Explain sparse routing."))
+    print(model.report["selections"])
+
+    with model.session("What is a KV cache?") as (session, ids):
+        print(session.backend)
+        for token in session.stream(ids):
+            print(token.item(), flush=True)
+```
+
+Strings use the checkpoint tokenizer without a chat template. Tensor input
+must contain unpadded long IDs shaped `[1, length]`. The return is only the
+new text or IDs. Generation is greedy and uses the requested token count
+through EOS. Reuse a session for repeated requests of the same shape to
+amortize setup. The handle caches the selected backend by prompt length.
+Opening a new session recreates the cached weights or graph.
+
+### Selection and accuracy
+
+- With `objective="throughput"` the existing mixed allocator starts with the
+  cheapest passing option per matrix. It spends the remaining payload budget
+  on lower measured weight error. A routing profile can prioritize frequently
+  selected experts. On eligible GPUs, the plan reserves room to cache attention
+  projections. Backend selection then minimizes median warm request time on
+  this one export. This is a heuristic, with no global speed guarantee.
+- With `objective="memory"` the allocator stops at the cheapest passing
+  choices and excludes expanded weight caches. Set `max_relative_mse` to
+  control reconstruction error per projection. The error and accuracy
+  requirements are separate.
+- A requested `max_accuracy_loss` needs a nonempty validation set. In Python
+  pass `validation=[ids1, ids2, ...]`, with each sample shaped `[1, T]` for
+  2 through `prompt_tokens + 1` tokens. The CLI splits a UTF-8 file into
+  adjacent windows with disjoint prediction targets. The check compares
+  pooled next-token hits against the unquantized CPU reference and reports
+  perplexity and forward KL. A limit of 0.01 allows one percentage point of
+  absolute loss. It rejects a failing export before saving it. Use separate
+  data for final testing. This checks packed eager inference before kernel
+  selection and only applies to the supplied samples.
+- CUDA uses FP16 compute. The [MoE selection checks](moe-speed.md) cover
+  grouped experts, attention caching and graph replay where eligible.
+  Unsupported models stay on the packed eager path. For CPU throughput,
+  a packed model with enough headroom can compare eager unpacking against
+  `cpu_cached`. This path keeps the codes and adds a full-width copy of
+  each packed projection for the session. Its setup and the reference
+  measurements can be expensive. CPU throughputs depend on hardware and
+  thread count. Use `model.report` to inspect raw measurements and rejections.
+
+Run `python -m examples.optimizer_smoke` to test both dense and routed
+models offline. See [release checks](validation.md) for recorded experiments.

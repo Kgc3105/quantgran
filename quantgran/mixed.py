@@ -125,7 +125,9 @@ def _weights(folder, tensors, names):
 
 
 @torch.no_grad()
-def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress=None):
+def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress=None, minimize_size=False):
+    if type(minimize_size) is not bool or (minimize_size and routing_profile is not None):
+        raise ValueError("minimize_size must be boolean and cannot use routing upgrades")
     if progress is not None and not callable(progress):
         raise TypeError("progress must be callable")
     if routing_profile is not None and memory_budget is None:
@@ -154,7 +156,9 @@ def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress
         options[name] = _measure(weight)
         if progress is not None:
             progress("measure", len(options), len(projections))
-    total, chosen = _allocate(options, retained, budget, max_relative_mse, rates)
+    total, chosen = _allocate(options, retained, None if minimize_size else budget, max_relative_mse, rates)
+    if budget is not None and total > budget:
+        raise ValueError(f"Budget is infeasible for the error limit. Need at least {total} payload bytes.")
     rows = [dict(name=name, **choice, candidates=options[name]) for name, choice in chosen.items()]
     plan = dict(model_type=report["model_type"], checkpoint_bytes=report["checkpoint_bytes"],
                 retained_bytes=retained, payload_bytes=total, budget_bytes=budget,
@@ -170,9 +174,10 @@ def _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress
     return plan, tensors
 
 
-def plan_mixed(checkpoint, *, memory_budget=None, max_relative_mse=None, routing_profile=None, progress=None):
+def plan_mixed(checkpoint, *, memory_budget=None, max_relative_mse=None, routing_profile=None, progress=None,
+               minimize_size=False):
     """Choose formats under a tensor budget. Optionally call progress('measure', done, total)."""
-    return _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress)[0]
+    return _plan(checkpoint, memory_budget, max_relative_mse, routing_profile, progress, minimize_size)[0]
 
 
 @contextmanager
@@ -232,11 +237,11 @@ def _save_shards(folder, items, packed):
 
 @torch.no_grad()
 def export_mixed(checkpoint, destination, *, memory_budget=None, max_relative_mse=None, routing_profile=None,
-                 progress=None):
+                 progress=None, minimize_size=False):
     """Pack a new checkpoint. Optional progress(stage, done, total) tracks measurement and encoding."""
     folder = Path(checkpoint)
     with _destination(folder, destination) as out:
-        plan, tensors = _plan(folder, memory_budget, max_relative_mse, routing_profile, progress)
+        plan, tensors = _plan(folder, memory_budget, max_relative_mse, routing_profile, progress, minimize_size)
         choices = {row["name"]: row["method"] for row in plan["rows"]}
         entries = {}
 

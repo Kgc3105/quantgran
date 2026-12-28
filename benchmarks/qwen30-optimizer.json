@@ -1,0 +1,172 @@
+{
+  "version": "1.0.0.dev0",
+  "environment": {
+    "python": "3.10.12",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "accelerate": "1.15.0",
+      "bitsandbytes": "0.50.2",
+      "numpy": "2.2.6",
+      "safetensors": "0.8.0"
+    },
+    "cuda_build": "12.6",
+    "cuda_available": true,
+    "gpu": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "free_bytes": 50580291584,
+    "total_bytes": 50753241088
+  },
+  "report": {
+    "runtime": {
+      "model_type": "qwen3_moe",
+      "packed": true,
+      "device": "cuda:0",
+      "budget_bytes": 25769803776,
+      "prompt_tokens": 512,
+      "new_tokens": 5,
+      "batch_size": 1,
+      "capacity": 516,
+      "kv_cache_bytes": 50724864,
+      "recurrent_bytes": 0,
+      "table_bytes": 1100032,
+      "workspace_bytes": 143738368,
+      "headroom_bytes": 2576980377,
+      "minimum_payload_bytes": 19326988288,
+      "payload_budget_bytes": 21185320807,
+      "payload_bytes": 19326988288,
+      "attention_cache_bytes": 1811939328,
+      "cpu_cache_bytes": 0,
+      "cpu_cache_fits": false,
+      "cache_fits": true,
+      "estimated_bytes": 23911471257,
+      "without_attention_cache_bytes": 22099531929,
+      "fits": true
+    },
+    "objective": "throughput",
+    "reused": true,
+    "counts": {
+      "nf4": 17188,
+      "int8": 1436
+    },
+    "selections": {
+      "64": {
+        "backend": "moe_graph",
+        "measurements": {
+          "eager": {
+            "raw_ms": [
+              6811.542991548777,
+              6814.279440790415
+            ],
+            "peak_reserved_bytes": 22015901696
+          },
+          "moe": {
+            "raw_ms": [
+              878.3851750195026,
+              878.74935567379
+            ],
+            "quality": {
+              "positions": 4,
+              "kl": 0.0011553358424814062,
+              "top1_agreement": 1.0
+            },
+            "peak_reserved_bytes": 22015901696
+          },
+          "moe_cached": {
+            "raw_ms": [
+              353.9722226560116,
+              356.2459610402584
+            ],
+            "quality": {
+              "positions": 4,
+              "kl": 0.001302398626992879,
+              "top1_agreement": 1.0
+            },
+            "peak_reserved_bytes": 23928504320
+          },
+          "moe_graph": {
+            "raw_ms": [
+              167.13229194283485,
+              167.04854369163513
+            ],
+            "quality": {
+              "positions": 4,
+              "kl": 0.0010813327088297162,
+              "top1_agreement": 1.0
+            },
+            "peak_reserved_bytes": 23936892928
+          }
+        }
+      },
+      "512": {
+        "backend": "moe_graph",
+        "measurements": {
+          "eager": {
+            "raw_ms": [
+              8737.386364489794,
+              8691.65064394474
+            ],
+            "peak_reserved_bytes": 22347251712
+          },
+          "moe": {
+            "raw_ms": [
+              1074.0961246192455,
+              1073.491409420967
+            ],
+            "quality": {
+              "positions": 4,
+              "kl": 0.0015159536484842572,
+              "top1_agreement": 1.0
+            },
+            "peak_reserved_bytes": 22326280192
+          },
+          "moe_cached": {
+            "raw_ms": [
+              593.5003086924553,
+              589.9527966976166
+            ],
+            "quality": {
+              "positions": 4,
+              "kl": 0.001111174571641409,
+              "top1_agreement": 1.0
+            },
+            "peak_reserved_bytes": 24129830912
+          },
+          "moe_graph": {
+            "raw_ms": [
+              376.5093572437763,
+              375.9457431733608
+            ],
+            "quality": {
+              "positions": 4,
+              "kl": 0.00129955142923666,
+              "top1_agreement": 1.0
+            },
+            "peak_reserved_bytes": 24131928064
+          }
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "prompt_tokens": 64,
+      "backend": "moe_graph",
+      "stream_match": true,
+      "tuning_and_setup_s": 45.05191683769226,
+      "peak_reserved_bytes": 23938990080,
+      "peak_allocated_bytes": 21251940352
+    },
+    {
+      "prompt_tokens": 512,
+      "backend": "moe_graph",
+      "stream_match": true,
+      "tuning_and_setup_s": 55.86415758356452,
+      "peak_reserved_bytes": 24157093888,
+      "peak_allocated_bytes": 21344878592
+    }
+  ]
+}

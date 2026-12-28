@@ -2,6 +2,9 @@
 
 Run commands from the root of the source distribution.
 
+Start with [automatic optimization](optimizer.md) for an end-to-end workflow
+with a runtime memory budget, optional accuracy check and measured selection.
+
 Check [decoder and GPU compatibility](compatibility.md) before choosing an inference backend.
 For [mixed-precision export](mixed.md), start with a supported local checkpoint.
 For routed models, see [MoE storage, selective scans and routing profiles](moe.md)

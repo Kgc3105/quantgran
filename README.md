@@ -4,7 +4,8 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. The 0.9 development build includes [MoE inference and streaming](docs/moe-speed.md),
+Use Python 3.10 or newer. The 1.0 development build includes [automatic optimization](docs/optimizer.md),
+[MoE inference and streaming](docs/moe-speed.md),
 [full-model MoE benchmarking](docs/moe-benchmark.md),
 [GPU compatibility checks](docs/compatibility.md) and [automatic mixed-precision export](docs/mixed.md).
 Run the following from the repository root. PyPI still carries 0.2.0.
@@ -19,6 +20,21 @@ The demo runs on CPU without downloading a model. Open `scan.html` in a browser 
 If PowerShell cannot find a command, use `python -m quantgran`, `python -m quantgran.compare_cli` or `python -m quantgran.hardware_cli` with the same arguments.
 
 The demo tests two matrices. The regular one first meets the error limit at 4 bits. The matrix with an outlier passes at 2 bits because the single large weight dominates the denominator. Check the fraction of weights rounded to zero alongside the error score.
+
+### Run a model under a memory budget
+
+Install `python -m pip install ".[mixed]"` and supply a local floating-point
+checkpoint or an existing QuantGran export. The first command estimates the
+weights, KV cache, workspace and allocator headroom. The second selects
+precision per projection, runs inference and saves a reusable mixed export.
+
+```sh
+python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24GiB --plan
+python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24GiB --prompt "Explain sparsity." --destination ./packed --json metrics.json
+```
+
+The estimate is a planning target. Use [the optimizer guide](docs/optimizer.md)
+for validation data, accuracy limits and backend selection.
 
 ### Inspect one expert in a large MoE model
 
@@ -146,7 +162,7 @@ quantgran-hardware benchmarks/gpu --max-gib 2 --min-tokens-s 30 --max-kl 0.10 --
 
 These limits select NF4 for Pythia and Phi. Neither measured Qwen configuration meets all three requirements. Use your own measurements for deployment decisions.
 
-See the [user guide](docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and four command-line tools. Tests, examples and [benchmark data](benchmarks) ship in the source distribution.
+See the [user guide](docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and five command-line tools. Tests, examples and [benchmark data](benchmarks) ship in the source distribution.
 
 ## License
 

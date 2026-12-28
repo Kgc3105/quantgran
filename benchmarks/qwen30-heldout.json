@@ -1,0 +1,217 @@
+{
+  "starts": [
+    0,
+    42652,
+    85304,
+    127956,
+    170608,
+    213260,
+    255912,
+    298565
+  ],
+  "window_length": 512,
+  "total_tokens": 299078,
+  "scores": {
+    "source": {
+      "positions": 4096,
+      "correct": 2182,
+      "accuracy": 0.53271484375,
+      "perplexity": 11.72466076332764,
+      "kl": 0.0,
+      "windows": [
+        {
+          "positions": 512,
+          "nll_sum": 1083.590832645282,
+          "kl_sum": 0.0,
+          "correct": 307
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1202.7999499138996,
+          "kl_sum": 0.0,
+          "correct": 268
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1464.5382192919346,
+          "kl_sum": 0.0,
+          "correct": 251
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1389.565642325454,
+          "kl_sum": 0.0,
+          "correct": 242
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1205.5957002205873,
+          "kl_sum": 0.0,
+          "correct": 278
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1172.4759995220063,
+          "kl_sum": 0.0,
+          "correct": 270
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1412.464948020026,
+          "kl_sum": 0.0,
+          "correct": 270
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1152.068893245268,
+          "kl_sum": 0.0,
+          "correct": 296
+        }
+      ]
+    },
+    "packed_eager": {
+      "positions": 4096,
+      "correct": 2184,
+      "accuracy": 0.533203125,
+      "perplexity": 11.85924331055261,
+      "kl": 0.039959373481922474,
+      "windows": [
+        {
+          "positions": 512,
+          "nll_sum": 1086.691384094687,
+          "kl_sum": 18.96793510971399,
+          "correct": 309
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1211.9078176601167,
+          "kl_sum": 17.013887928453244,
+          "correct": 271
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1473.9860217358614,
+          "kl_sum": 21.393615027472503,
+          "correct": 251
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1372.3014622838223,
+          "kl_sum": 16.84618911643897,
+          "correct": 244
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1212.5781383059332,
+          "kl_sum": 15.183454974609429,
+          "correct": 279
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1202.4579799187534,
+          "kl_sum": 24.234060079848415,
+          "correct": 263
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1407.0509439600423,
+          "kl_sum": 26.53102209846379,
+          "correct": 263
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1162.8749395575678,
+          "kl_sum": 23.5034294469541,
+          "correct": 304
+        }
+      ]
+    },
+    "packed_prefill": {
+      "positions": 4096,
+      "correct": 2186,
+      "accuracy": 0.53369140625,
+      "perplexity": 11.857585261535645,
+      "kl": 0.040055354373422516,
+      "windows": [
+        {
+          "positions": 512,
+          "nll_sum": 1086.6364793269913,
+          "kl_sum": 19.00522351407974,
+          "correct": 309
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1213.2271138583271,
+          "kl_sum": 16.924506085713777,
+          "correct": 273
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1472.1719579566907,
+          "kl_sum": 21.595893583377265,
+          "correct": 252
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1371.4513703112684,
+          "kl_sum": 16.639025477084353,
+          "correct": 243
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1215.6048365766128,
+          "kl_sum": 15.203083195474033,
+          "correct": 278
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1202.4066345289657,
+          "kl_sum": 23.761059691918454,
+          "correct": 261
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1407.620064212029,
+          "kl_sum": 26.74721991432541,
+          "correct": 266
+        },
+        {
+          "positions": 512,
+          "nll_sum": 1160.1575261143407,
+          "kl_sum": 24.190720051565584,
+          "correct": 304
+        }
+      ]
+    }
+  },
+  "version": "1.0.0.dev0",
+  "environment": {
+    "python": "3.10.12",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "accelerate": "1.15.0",
+      "bitsandbytes": "0.50.2",
+      "numpy": "2.2.6",
+      "safetensors": "0.8.0"
+    },
+    "cuda_build": "12.6",
+    "cuda_available": true,
+    "gpu": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "free_bytes": 26450460672,
+    "total_bytes": 50753241088
+  },
+  "model_type": "qwen3_moe",
+  "text_sha256": "696cca6b65a171b0a358a4be6732cdfdf2dd6164a32e20fd70e3c13fc4dfae83",
+  "payload_bytes": 19326988288,
+  "counts": {
+    "nf4": 17188,
+    "int8": 1436
+  },
+  "reference_dtype": "torch.bfloat16",
+  "compute_dtype": "torch.float16"
+}

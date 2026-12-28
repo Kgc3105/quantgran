@@ -1,0 +1,269 @@
+{
+  "scope": "CPU, batch one, warm wall time including prefill. Restored BF16 for external engines.",
+  "reports": [
+    {
+      "engine": "quantgran",
+      "version": "1.0.0.dev0",
+      "workload": {
+        "device": "cpu",
+        "cpu": "AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics",
+        "threads": 4,
+        "new_tokens": 8,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "repeats": 3,
+        "warmup": 1,
+        "packed_manifest_sha256": "fd909bc7b36346216a800a57da76d5c88e8190d114dd22243ac6459815db6b6f",
+        "payload_bytes": 1342041088
+      },
+      "rows": [
+        {
+          "prompt_tokens": 64,
+          "prompt_sha256": "ed5162816869d40ec57813844bd6815507d81da0618ca2e04efbfcfb66d11120",
+          "output_ids": [
+            2615,
+            311,
+            279,
+            67209,
+            11,
+            990,
+            279,
+            1207
+          ],
+          "raw_request_ms": [
+            39612.06525500006,
+            38645.676626000066,
+            41711.000868999916
+          ],
+          "request_ms": 39612.06525500006,
+          "end_to_end_tokens_s": 0.20195866962503792,
+          "matching_greedy_positions": 8
+        },
+        {
+          "prompt_tokens": 512,
+          "prompt_sha256": "7f4bad75c62842af3cb49a5a73add85994a6d9ac9030c5f5583c809b08e36a66",
+          "output_ids": [
+            21,
+            760,
+            220,
+            17,
+            23,
+            13,
+            18,
+            23
+          ],
+          "raw_request_ms": [
+            46009.65901800009,
+            43725.089919000086,
+            43003.83994599997
+          ],
+          "request_ms": 43725.089919000086,
+          "end_to_end_tokens_s": 0.18296131614182728,
+          "matching_greedy_positions": 8
+        }
+      ]
+    },
+    {
+      "engine": "quantgran_cached",
+      "version": "1.0.0.dev0",
+      "workload": {
+        "device": "cpu",
+        "cpu": "AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics",
+        "threads": 4,
+        "new_tokens": 8,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "repeats": 3,
+        "warmup": 1,
+        "packed_manifest_sha256": "fd909bc7b36346216a800a57da76d5c88e8190d114dd22243ac6459815db6b6f",
+        "payload_bytes": 1342041088
+      },
+      "rows": [
+        {
+          "prompt_tokens": 64,
+          "prompt_sha256": "ed5162816869d40ec57813844bd6815507d81da0618ca2e04efbfcfb66d11120",
+          "output_ids": [
+            2615,
+            311,
+            279,
+            67209,
+            11,
+            990,
+            279,
+            1207
+          ],
+          "raw_request_ms": [
+            3925.6023780001215,
+            3059.297873999867,
+            2957.8468390000126
+          ],
+          "request_ms": 3059.297873999867,
+          "end_to_end_tokens_s": 2.614979099612955,
+          "matching_greedy_positions": 8
+        },
+        {
+          "prompt_tokens": 512,
+          "prompt_sha256": "7f4bad75c62842af3cb49a5a73add85994a6d9ac9030c5f5583c809b08e36a66",
+          "output_ids": [
+            21,
+            760,
+            220,
+            17,
+            23,
+            13,
+            18,
+            23
+          ],
+          "raw_request_ms": [
+            6971.260712999992,
+            6714.1549990001295,
+            7048.693808000053
+          ],
+          "request_ms": 6971.260712999992,
+          "end_to_end_tokens_s": 1.1475686148248074,
+          "matching_greedy_positions": 8
+        }
+      ]
+    },
+    {
+      "engine": "vllm",
+      "version": "0.36.0+cpu",
+      "workload": {
+        "device": "cpu",
+        "cpu": "AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics",
+        "threads": 4,
+        "new_tokens": 8,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "repeats": 3,
+        "warmup": 1,
+        "packed_manifest_sha256": "fd909bc7b36346216a800a57da76d5c88e8190d114dd22243ac6459815db6b6f",
+        "payload_bytes": 1342041088
+      },
+      "rows": [
+        {
+          "prompt_tokens": 64,
+          "prompt_sha256": "ed5162816869d40ec57813844bd6815507d81da0618ca2e04efbfcfb66d11120",
+          "output_ids": [
+            2615,
+            311,
+            279,
+            67209,
+            11,
+            990,
+            279,
+            1207
+          ],
+          "raw_request_ms": [
+            2458.8344730000244,
+            2668.843627999877,
+            2502.2163419998833
+          ],
+          "request_ms": 2502.2163419998833,
+          "end_to_end_tokens_s": 3.1971655950444484,
+          "matching_greedy_positions": 8
+        },
+        {
+          "prompt_tokens": 512,
+          "prompt_sha256": "7f4bad75c62842af3cb49a5a73add85994a6d9ac9030c5f5583c809b08e36a66",
+          "output_ids": [
+            17,
+            760,
+            220,
+            17,
+            23,
+            13,
+            18,
+            19
+          ],
+          "raw_request_ms": [
+            5748.003178999852,
+            5623.720929000001,
+            6661.266876000127
+          ],
+          "request_ms": 5748.003178999852,
+          "end_to_end_tokens_s": 1.3917876784111303,
+          "matching_greedy_positions": 6
+        }
+      ]
+    },
+    {
+      "engine": "llama.cpp",
+      "version": "0.3.38",
+      "workload": {
+        "device": "cpu",
+        "cpu": "AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics",
+        "threads": 4,
+        "new_tokens": 8,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "repeats": 3,
+        "warmup": 1,
+        "packed_manifest_sha256": "fd909bc7b36346216a800a57da76d5c88e8190d114dd22243ac6459815db6b6f",
+        "payload_bytes": 1342041088
+      },
+      "rows": [
+        {
+          "prompt_tokens": 64,
+          "prompt_sha256": "ed5162816869d40ec57813844bd6815507d81da0618ca2e04efbfcfb66d11120",
+          "output_ids": [
+            2615,
+            311,
+            279,
+            67209,
+            11,
+            990,
+            279,
+            1207
+          ],
+          "raw_request_ms": [
+            3234.289481000019,
+            3255.485900999929,
+            3938.6930100000654
+          ],
+          "request_ms": 3255.485900999929,
+          "end_to_end_tokens_s": 2.457390461295742,
+          "matching_greedy_positions": 8
+        },
+        {
+          "prompt_tokens": 512,
+          "prompt_sha256": "7f4bad75c62842af3cb49a5a73add85994a6d9ac9030c5f5583c809b08e36a66",
+          "output_ids": [
+            21,
+            760,
+            220,
+            17,
+            23,
+            13,
+            18,
+            23
+          ],
+          "raw_request_ms": [
+            19217.483526000025,
+            17019.136115000038,
+            17534.392303999994
+          ],
+          "request_ms": 17534.392303999994,
+          "end_to_end_tokens_s": 0.4562462080978431,
+          "matching_greedy_positions": 8
+        }
+      ]
+    }
+  ]
+}

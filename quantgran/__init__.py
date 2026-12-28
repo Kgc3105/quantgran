@@ -22,6 +22,8 @@ from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
 from .routing import profile_routing
 from .moe_cuda import moe_decode
 from .moe_benchmark import benchmark_moe
+from .runtime import plan_runtime
+from .optimizer import optimize, OptimizedModel
 from .projections import compare_projections
 from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
@@ -35,6 +37,7 @@ __all__ = [
     "compare_projections", "read_packed_linear",
     "analyze_model", "plan_model", "ModelReport",
     "inference_options", "inference_session",
+    "plan_runtime", "optimize", "OptimizedModel",
     "export_mixed", "load_mixed", "plan_mixed", "restore_mixed",
     "profile_routing", "moe_decode", "benchmark_moe",
 ]

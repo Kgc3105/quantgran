@@ -40,6 +40,7 @@ quantgran = "quantgran.__main__:main"
 quantgran-compare = "quantgran.compare_cli:main"
 quantgran-hardware = "quantgran.hardware_cli:main"
 quantgran-mixed = "quantgran.mixed_cli:main"
+quantgran-optimize = "quantgran.optimize_cli:main"
 
 [tool.setuptools]
 packages = ["quantgran"]

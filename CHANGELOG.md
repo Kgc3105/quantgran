@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.9.0 in development
+## 1.0.0 in development
+
+- Add `plan_runtime` for weights, KV cache, hybrid state, workspace and allocator headroom.
+- Add `optimize` and `quantgran-optimize` for automatic precision assignment, validation and inference.
+- Compare eligible kernels under a GPU memory target. Allow a reusable CPU cache of expanded projection weights.
+- Add reproducible held-out scoring and CPU engine comparisons.
+- Record [the 24 GiB target check](docs/validation.md) on Qwen3-30B-A3B. The planner estimated 22.27 GiB and observed peak reservation reached 22.50 GiB. Allow additional headroom.
+
+## 0.9 development milestone
 
 - Group routed prompt tokens on the GPU and optionally cache unpacked attention weights for packed Qwen3 and Qwen3.5 MoE decoders.
 - Add full-model CUDA Graph replay for supported Qwen3-MoE decoders. Automatic selection checks predictions and compares warm request times on the user's GPU.

@@ -1,6 +1,6 @@
 # MoE inference and streaming
 
-Use the 0.9 development checkout and a local [mixed export](mixed.md). The fastest
+Use this checkout and a local [mixed export](mixed.md). The fastest
 path tested here targets repeated, fixed-size text requests. Setup includes
 kernel checks and graph capture. Keep the session open to reuse that work.
 
