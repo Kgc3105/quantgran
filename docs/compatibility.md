@@ -71,3 +71,27 @@ Llama and Mistral models on CPU. The last requires an NVIDIA GPU, compares rando
 to bitsandbytes and records raw timings. No checkpoint download is needed. Compilation alone
 provides no evidence about runtime accuracy or speed on another device. Validate your full model
 on representative prompts before deployment.
+
+## Verify another NVIDIA GPU
+
+Use the installed wheel and a CUDA-enabled PyTorch build with matching NVRTC.
+No model files or bitsandbytes are required for this check.
+
+```sh
+python -m quantgran.gpu_check --run --output gpu-check.json
+```
+
+This compiles the combined sources and launches four NF4 output projections
+on each visible NVIDIA GPU. The check compares synthetic outputs with
+PyTorch using the same packed weights and FP16 inputs. Each relative L2
+error must be finite and at most 0.005. A kernel failure, compiler failure
+or absence of a device returns a nonzero exit status. Check `mode` is
+`runtime`, inspect each device's `passed` flag and keep the JSON with the
+device name and capability. The output file must be new.
+
+The [release candidate's offline report](../benchmarks/cuda-compile-rc2.json)
+records successful NVRTC 12.9.86 compilation for SM 75, 80, 86, 89, 90, 100
+and 120. All seven targets were compiled on a CPU machine. The runtime
+projection check still needs a physical GPU. Full-model performance, MoE
+kernels, CUDA Graph replay and peak memory need separate measurements on
+each device.

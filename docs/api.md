@@ -1,6 +1,6 @@
 # Python API for QuantGran 1.x
 
-This contract is under review in **1.0.0rc1**. The compatibility promise
+This contract is under review in **1.0.0rc2**. The compatibility promise
 starts with 1.0.0. Install the checkout with `python -m pip install ".[mixed]"`
 for direct model loading. The base installation supports planning, analysis,
 packing and restoration.
@@ -43,7 +43,7 @@ Code should tolerate additional fields. Treat returned reports as read-only.
 | `plan_runtime` | A `RuntimePlan` including `fits`, `estimated_bytes`, `payload_budget_bytes`, `kv_cache_bytes`, `workspace_bytes` and `headroom_bytes`. A budget below the estimate returns a plan with `fits=False`. |
 | `plan_mixed`, `export_mixed` | A `MixedPlan` with `payload_bytes`, `checkpoint_bytes`, `counts` and per-projection `rows`. The optional progress callback receives a stage string, completed count and total. |
 | `load_mixed`, `restore_mixed` | An eval-mode PyTorch module, or the integer number of reconstructed payload bytes written to a new directory, respectively. |
-| `optimize` | An `OptimizedModel` handle with `path`, `report`, `generate`, `session` and `close`. Obtain it through the factory. Its constructor is internal. |
+| `optimize` | An `OptimizedModel` handle with `path`, `report`, `generate`, `generate_batch`, `session` and `close`. Obtain it through the factory. Its constructor is internal. |
 | `inference_options`, `inference_session`, `qwen_inference` | `InferenceOptions` lists candidates. The two session functions are aliases and return a context manager that yields a `Session`. |
 | `empirical_fisher`, `layer_sensitivity` | A parameter-name mapping of FP32 diagonals matching weight shapes, or a list of `SensitivityRow` with KL, MSE and position count. Supplying a Fisher diagonal adds `fisher_score`. |
 | `measure_throughput`, `window_perplexity` | `ThroughputReport` separates median prefill milliseconds and cached decode tokens per second. `PerplexityReport` records position count, mean negative log likelihood and perplexity. |
@@ -82,6 +82,13 @@ records parameter names, position and defaults.
 returns just the new `torch.long` IDs shaped `[1, new_tokens]`. Inputs are
 one unpadded sequence of IDs shaped `[1, length]`. Generation is greedy
 and continues for the requested token count through EOS.
+
+`handle.generate_batch` accepts a sequence of strings, a sequence of
+unpadded `[1, length]` long tensors, or a single unpadded `[batch, length]`
+long tensor. It returns an ordered list of strings or independent
+`[1, generated_length]` long tensors. Set `batch_size` on `optimize` to
+reserve capacity. Per-row limits and explicit EOS handling are described
+in the [batch guide](optimizer.md#generate-a-batch).
 
 For repeated requests, enter `with handle.session(prompt) as (session, ids)`.
 The session exposes `backend`, `measurements`, `generate(ids)` and

@@ -76,6 +76,12 @@ class PublicAPI(unittest.TestCase):
                     if p.name != "self":
                         self.assertIsNot(p.annotation, sig.empty, p.name)
                 self.assertIsNot(sig.return_annotation, sig.empty)
+                if name == "optimize":
+                    # RC2 adds a single optional keyword. Keep the RC1 baseline intact.
+                    batch = sig.parameters["batch_size"]
+                    self.assertEqual(batch.kind, inspect.Parameter.KEYWORD_ONLY)
+                    self.assertEqual(batch.default, 1)
+                    sig = sig.replace(parameters=[p for p in sig.parameters.values() if p != batch])
                 bare = sig.replace(parameters=[p.replace(annotation=sig.empty) for p in sig.parameters.values()],
                                    return_annotation=sig.empty)
                 self.assertEqual(str(bare), expected)

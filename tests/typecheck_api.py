@@ -18,6 +18,9 @@ def use_model(path: str, ids: torch.Tensor) -> None:
         assert_type(handle.report["selections"]["64"]["backend"], str)
         assert_type(handle.generate("hello"), str)
         assert_type(handle.generate(ids), torch.Tensor)
+        assert_type(handle.generate_batch(["one", "two"], new_tokens=[2, 3]), list[str])
+        assert_type(handle.generate_batch([ids, ids], eos_token_id=0), list[torch.Tensor])
+        assert_type(handle.generate_batch(ids), list[torch.Tensor])
         with handle.session(ids) as (session, tokens):
             assert_type(session, Session)
             assert_type(next(session.stream(tokens)), torch.Tensor)

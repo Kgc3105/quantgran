@@ -4,7 +4,8 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-Use Python 3.10 or newer. The 1.0.0rc1 release candidate includes a
+Use Python 3.10 or newer. The 1.0.0rc2 release candidate includes
+[variable-length batches](docs/optimizer.md#generate-a-batch),
 [typed Python API and compatibility policy](docs/api.md),
 [automatic optimization](docs/optimizer.md),
 [MoE inference and streaming](docs/moe-speed.md),
@@ -37,6 +38,20 @@ python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24Gi
 
 The estimate is a planning target. Use [the optimizer guide](docs/optimizer.md)
 for validation data, accuracy limits and backend selection.
+
+To generate several responses at once, reserve batch capacity when planning.
+The batch path uses eager decoding with a KV cache and accepts different
+prompt lengths and output limits.
+
+```python
+import quantgran as qg
+
+with qg.optimize("./packed", memory_budget="24GiB", batch_size=2,
+                 prompt_tokens=128, new_tokens=32) as model:
+    answers = model.generate_batch(["What is NF4?", "Explain how a KV cache works."],
+                                   new_tokens=[16, 32])
+    print(answers)
+```
 
 ### Inspect one expert in a large MoE model
 

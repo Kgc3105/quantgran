@@ -88,3 +88,26 @@ class CompatibilityTests(unittest.TestCase):
             self.assertEqual(rows[1]["cubin_bytes"], 3)
         with patch("torch.cuda.is_available", return_value=False):
             self.assertEqual(gpu_check()["targets"], [])
+
+    def test_runtime_cannot_be_simulated_by_offline_compilation(self):
+        with self.assertRaises(ValueError):
+            gpu_check(targets=[75], run=True)
+        with self.assertRaises(ValueError):
+            gpu_check(library="some.dll", run=True)
+        with patch("torch.cuda.is_available", return_value=False):
+            self.assertEqual(gpu_check(run=True)["targets"], [])
+
+    def test_reports_late_failure_separately_from_compile(self):
+        with patch("torch.cuda.is_available", return_value=True), patch("torch.version.hip", None), \
+                patch("torch.cuda.device_count", return_value=2), \
+                patch("torch.cuda.get_device_capability", return_value=(8, 6)), \
+                patch("torch.cuda.get_device_name", return_value="test"), \
+                patch("quantgran.gpu_check.compile_kernel", return_value=b"image"), \
+                patch("quantgran.gpu_check._verify_device", side_effect=[
+                    ValueError("mismatch"), {"attn_out": 0.0001}]):
+            first, second = gpu_check(run=True)["targets"]
+        self.assertTrue(first["compiled"])
+        self.assertFalse(first["passed"])
+        self.assertIn("mismatch", first["error"])
+        self.assertTrue(second["passed"])
+        self.assertEqual(second["index"], 1)

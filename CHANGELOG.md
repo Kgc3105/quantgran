@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0rc2
+
+- Add `optimize(..., batch_size=...)` and `generate_batch` with variable prompt lengths, per-row limits and optional EOS IDs.
+- Accept repeated prompts in the optimizer CLI and test six tiny packed decoder families offline.
+- Add `python -m quantgran.gpu_check --run` for synthetic NF4 checks on visible GPUs.
+  [Seven CUDA targets compiled offline](benchmarks/cuda-compile-rc2.json). Runtime verification on a second GPU remains open.
+
 ## 1.0.0rc1
 
 - Define the [Python API for 1.x](docs/api.md), including report fields, deprecation rules and saved-file compatibility.

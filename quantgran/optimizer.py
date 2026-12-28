@@ -1,5 +1,5 @@
 """Budget-aware mixed export and measured execution on one device."""
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any, overload
 import json
@@ -16,6 +16,7 @@ from .inference import _tune, inference_options, inference_session
 from .mixed import _read_manifest, export_mixed, load_mixed
 from .runtime import _folder, plan_runtime
 from ._validation import _device
+from ._batch import _decode, _limits, _stop_ids
 
 
 def _reference(folder):
@@ -158,6 +159,55 @@ class OptimizedModel:
             return self.tokenizer.decode(result[0], skip_special_tokens=True)
         return result
 
+    @overload
+    def generate_batch(self, prompts: Sequence[str], *, new_tokens: int | Sequence[int] | None = None,
+                       eos_token_id: int | Sequence[int] | None = None) -> list[str]: ...
+
+    @overload
+    def generate_batch(self, prompts: Sequence[torch.Tensor] | torch.Tensor, *,
+                       new_tokens: int | Sequence[int] | None = None,
+                       eos_token_id: int | Sequence[int] | None = None) -> list[torch.Tensor]: ...
+
+    def generate_batch(self, prompts: Sequence[str] | Sequence[torch.Tensor] | torch.Tensor, *,
+                       new_tokens: int | Sequence[int] | None = None,
+                       eos_token_id: int | Sequence[int] | None = None) -> list[str] | list[torch.Tensor]:
+        """Generate in input order, in groups up to the planned batch size.
+
+        Supply strings, unpadded [1, length] long tensors, or one unpadded
+        [batch, length] long tensor. Each returned tensor includes its first
+        requested EOS, if encountered. No EOS stopping by default.
+        """
+        if self._active:
+            raise SessionError("A session is already active")
+        if self.model is None:
+            raise SessionError("Optimizer is closed")
+        if isinstance(prompts, torch.Tensor):
+            if prompts.ndim != 2 or not prompts.numel():
+                raise InvalidInputError("Expected unpadded [batch, length] token IDs")
+            prompts = prompts.split(1, dim=0)
+        if isinstance(prompts, str) or not isinstance(prompts, Sequence) or not prompts:
+            raise InvalidInputError("Supply a nonempty sequence of prompts")
+        text = isinstance(prompts[0], str)
+        kind = str if text else torch.Tensor
+        if not all(isinstance(p, kind) for p in prompts):
+            raise InvalidInputError("Use either all text or all token tensors")
+        plan = self.report["runtime"]
+        limits = _limits(new_tokens, len(prompts), plan["new_tokens"])
+        vocab = getattr(self.model, "config").vocab_size
+        stops = _stop_ids(eos_token_id, vocab)
+        size = plan["batch_size"]
+        outputs: list[torch.Tensor] = []
+        self._active = True
+        try:
+            for i in range(0, len(prompts), size):
+                rows = [self._ids(p) for p in prompts[i:i+size]]
+                outputs.extend(_decode(self.model, rows, limits[i:i+size], stops))
+            if text:
+                return [self.tokenizer.decode(row[0], skip_special_tokens=True) for row in outputs]
+            return outputs
+        finally:
+            self._active = False
+
     def close(self) -> None:
         if self._active:
             raise SessionError("Close the active inference session first")
@@ -181,12 +231,13 @@ def optimize(checkpoint: Checkpoint, *, memory_budget: Budget, prompt_tokens: in
              max_relative_mse: float | None = None, routing_profile: dict[str, Any] | None = None,
              max_accuracy_loss: float | None = None, validation: Iterable[torch.Tensor] | None = None,
              reference: Checkpoint | torch.nn.Module | None = None, repeats: int = 3,
-             revision: str | None = None, progress: Progress | None = None) -> OptimizedModel:
+             revision: str | None = None, progress: Progress | None = None, batch_size: int = 1) -> OptimizedModel:
     """Plan and pack a local or cached decoder, or reuse a QuantGran mixed export.
 
     The budget includes generation overhead. A quality limit requires independent
     validation samples [1, length] and measures absolute next-token accuracy loss.
     CUDA selection runs on the first request for each prompt length.
+    batch_size reserves capacity for generate_batch, which uses eager cached decoding.
     """
     if progress is not None and not callable(progress):
         raise TypeError("progress must be callable")
@@ -202,7 +253,7 @@ def optimize(checkpoint: Checkpoint, *, memory_budget: Budget, prompt_tokens: in
 
     def estimate(path: Path):
         return plan_runtime(path, memory_budget=memory_budget, prompt_tokens=prompt_tokens,
-                            new_tokens=new_tokens, device=device, headroom=headroom)
+                            new_tokens=new_tokens, device=device, headroom=headroom, batch_size=batch_size)
 
     preflight = estimate(folder)
     packed = preflight["packed"]

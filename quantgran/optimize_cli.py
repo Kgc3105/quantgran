@@ -20,7 +20,9 @@ def main(argv=None):
     parser.add_argument("--new-tokens", type=int, default=32)
     parser.add_argument("--headroom", help="Override default allocator allowance, e.g. 2GiB")
     parser.add_argument("--plan", action="store_true", help="Only read headers and report the estimated fit")
-    parser.add_argument("--prompt")
+    parser.add_argument("--batch-size", type=int, default=1, help="Maximum prompts per forward pass")
+    parser.add_argument("--prompt", action="append", help="Repeat for ordered batch generation")
+    parser.add_argument("--eos-token-id", action="append", type=int, help="Stop each row on this ID. Repeatable.")
     parser.add_argument("--destination", type=Path, help="Keep a new mixed export")
     parser.add_argument("--objective", choices=("throughput","memory"), default="throughput")
     parser.add_argument("--max-relative-mse", type=float)
@@ -33,8 +35,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.json and (args.json.exists() or not args.json.parent.is_dir() or args.json == args.destination):
         parser.error("Choose a fresh JSON file in an existing directory")
-    if args.threads <= 0:
-        parser.error("Expected positive threads")
+    if args.threads <= 0 or args.batch_size <= 0:
+        parser.error("Expected positive threads and batch size")
+    if args.eos_token_id and any(token < 0 for token in args.eos_token_id):
+        parser.error("Expected nonnegative EOS token IDs")
     if not args.plan and not args.prompt:
         parser.error("Supply --prompt or --plan")
     if not args.plan and args.max_accuracy_loss is not None and not args.validation_text:
@@ -42,7 +46,7 @@ def main(argv=None):
     if args.validation_text and args.prompt_tokens < 2:
         parser.error("Validation requires prompt capacity of at least two tokens")
     opts = dict(memory_budget=args.memory_budget, prompt_tokens=args.prompt_tokens, new_tokens=args.new_tokens,
-                headroom=args.headroom, device=args.device)
+                headroom=args.headroom, device=args.device, batch_size=args.batch_size)
     previous = torch.get_num_threads()
     try:
         torch.set_num_threads(args.threads)
@@ -54,8 +58,8 @@ def main(argv=None):
             tok = AutoTokenizer.from_pretrained(folder, local_files_only=True, trust_remote_code=False)
             def ids(text):
                 return tok(text, return_tensors="pt", add_special_tokens=False, verbose=False).input_ids
-            prompt = ids(args.prompt)
-            if not 1 <= prompt.size(1) <= args.prompt_tokens:
+            prompts = [ids(text) for text in args.prompt]
+            if any(not 1 <= p.size(1) <= args.prompt_tokens for p in prompts):
                 parser.error("Prompt is empty or longer than --prompt-tokens")
             samples = None
             if args.validation_text:
@@ -70,8 +74,12 @@ def main(argv=None):
             with optimize(folder, **opts, objective=args.objective, max_relative_mse=args.max_relative_mse,
                           destination=args.destination, validation=samples, max_accuracy_loss=args.max_accuracy_loss,
                           reference=args.reference, repeats=args.repeats, progress=progress) as handle:
-                output = handle.generate(prompt)
-                print(tok.decode(output[0], skip_special_tokens=True))
+                if len(prompts) == 1 and args.eos_token_id is None:
+                    outputs = [handle.generate(prompts[0])]
+                else:
+                    outputs = handle.generate_batch(prompts, eos_token_id=args.eos_token_id)
+                texts = [tok.decode(row[0], skip_special_tokens=True) for row in outputs]
+                print(texts[0] if len(texts) == 1 else json.dumps(texts, ensure_ascii=False))
                 report = handle.report
         result = json.dumps(report, indent=2, allow_nan=False)
         if args.json:

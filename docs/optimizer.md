@@ -24,8 +24,8 @@ Sliding layers count the full context conservatively. For linear attention
 the estimator adds the convolution history and FP32 recurrent state instead.
 The workspace includes one layer of live activations, a full score matrix,
 64 MiB of decoding scratch and last-token logits. Actual implementations can
-use different workspaces. Plans support batch estimates. Generation supports
-one unpadded sequence.
+use different workspaces. Use the same `batch_size` in `plan_runtime` and
+`optimize` to plan for simultaneous requests.
 
 Read `fits` before exporting. On a source model, `minimum_payload_bytes` uses
 four-bit codes with one FP32 scale per 64 weights and retained tensors at
@@ -76,7 +76,51 @@ through EOS. Reuse a session for repeated requests of the same shape to
 amortize setup. The handle caches the selected backend by prompt length.
 Opening a new session recreates the cached weights or graph.
 
-### Selection and accuracy
+## Generate a batch
+
+Set `batch_size` to the maximum number of prompts processed together.
+The default is one. `generate_batch` splits a longer list into consecutive
+groups and returns one result per input in the original order.
+
+```python
+import quantgran as qg
+
+with qg.optimize("./packed", device="cpu", memory_budget="8GiB",
+                 prompt_tokens=128, new_tokens=32, batch_size=2) as model:
+    replies = model.generate_batch(
+        ["What is INT4?", "Explain the memory cost of attention.", "What is a router?"],
+        new_tokens=[8, 32, 16],
+    )
+```
+
+Each prompt must fit `prompt_tokens`. Each response limit must be between
+one and the planned `new_tokens`. Omit the limit to use the planned count
+or pass one integer for every row. Supply `eos_token_id` as an ID or list
+of IDs to stop each row at its first matching token. The default runs to
+the requested length. Returned token tensors include the stop token.
+Text decoding skips special tokens.
+
+The batch path uses eager PyTorch with a fresh KV cache for each group.
+It left pads to the longest prompt in that group, masks padding and tracks
+logical positions per row. Finished rows are masked until the last one
+finishes. It does not refill those rows or tune single-token CUDA kernels.
+For lower padding overhead group similar lengths yourself. The separate
+`generate` and `session` methods keep their single-request behavior.
+
+Repeat `--prompt` to get a JSON array on standard output. A single prompt
+still prints plain text. `--eos-token-id` is repeatable. The CLI uses one
+output limit for all rows.
+
+```sh
+python -m quantgran.optimize_cli ./packed --device cpu --memory-budget 8GiB --batch-size 2 --prompt-tokens 128 --new-tokens 32 --prompt "What is INT4?" --prompt "Explain a KV cache."
+```
+
+Run `python -m examples.batch_smoke` to compare single and batched predictions
+with tiny synthetic Qwen2, Llama, Mistral, Qwen3-MoE, Qwen3.5 and Qwen3.5-MoE
+decoders. This CPU test checks token agreement and independent stopping.
+It makes no performance claim.
+
+## Selection and accuracy
 
 - With `objective="throughput"` the existing mixed allocator starts with the
   cheapest passing option per matrix. It spends the remaining payload budget

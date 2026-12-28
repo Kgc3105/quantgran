@@ -1,0 +1,53 @@
+{
+  "quantgran": "1.0.0rc2",
+  "torch": "2.14.1+cpu",
+  "cuda_build": null,
+  "mode": "offline",
+  "targets": [
+    {
+      "sm": 75,
+      "compiled": true,
+      "cubin_bytes": 292128
+    },
+    {
+      "sm": 80,
+      "compiled": true,
+      "cubin_bytes": 290336
+    },
+    {
+      "sm": 86,
+      "compiled": true,
+      "cubin_bytes": 277408
+    },
+    {
+      "sm": 89,
+      "compiled": true,
+      "cubin_bytes": 277280
+    },
+    {
+      "sm": 90,
+      "compiled": true,
+      "cubin_bytes": 296632
+    },
+    {
+      "sm": 100,
+      "compiled": true,
+      "cubin_bytes": 360352
+    },
+    {
+      "sm": 120,
+      "compiled": true,
+      "cubin_bytes": 360736
+    }
+  ],
+  "note": "Compilation only. Use --run on a visible GPU for projection accuracy.",
+  "sources_sha256": {
+    "llama_mistral.cu": "be1ca4cc937a526ba790039aa2b166956b5cb1a7afa19a9930a8642ed4376788",
+    "moe.cu": "ba772bbd0d535943e0ee627baffb1ae8b84302a4c0ee2f36f028ae0781853e48",
+    "moe_prefill.cu": "38a7031c62eec00d6ddb33ad274bfd9a08ffdf0d60ab401f2ce785087f2cfc34",
+    "qwen14.cu": "722615dbb74cecb34c51a974e77159a25f74a5bb7ed494bf03ab26758ad887b3",
+    "qwen_delta.cu": "c0830ccb196e305ff3f8afaf367d078bfa5d5340a785295435cd21b40b330745",
+    "qwen_nf4.cu": "8c7473ce9e64152183488dce7b812ceb101a8a10014426fab42529cc80d82d7c"
+  },
+  "nvrtc": "12.9.86"
+}
