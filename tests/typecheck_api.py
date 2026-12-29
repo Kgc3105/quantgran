@@ -5,6 +5,13 @@ import quantgran as qg
 from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, ThroughputReport
 
 
+def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
+    with qg.enhance(model, x, dynamic=True, max_shapes=2, cache=True) as run:
+        assert_type(run, qg.EnhancedModel)
+        run(x)
+        run.report()
+
+
 def use_model(path: str, ids: torch.Tensor) -> None:
     plan = qg.plan_runtime(path, memory_budget="24GiB", prompt_tokens=64)
     assert_type(plan, RuntimePlan)

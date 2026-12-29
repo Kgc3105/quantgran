@@ -4,9 +4,15 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
-For ordinary PyTorch modules, see [enhance](docs/enhance.md) for verified
-CUDA Graph replay and automatic eager fallback. This feature requires the
-development checkout until the new version is published.
+### Development checkout for 1.2.0
+
+Use `python -m pip install .` from this checkout for [enhance](docs/enhance.md).
+It selects between eager execution and CUDA Graph replay for stateless PyTorch
+modules. Dynamic mode keeps a bounded set of exact input shapes. The optional
+disk cache saves backend choices between runs. Run `python -m examples.enhance_smoke`
+for a CPU check or add `--cuda` to exercise real graph capture.
+
+### Published 1.0.0
 
 Use Python 3.10 or newer. QuantGran 1.0.0 includes
 [variable-length batches](https://github.com/Kgc3105/quantgran/blob/v1.0.0/docs/optimizer.md#generate-a-batch),

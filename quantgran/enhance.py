@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+from collections import OrderedDict
+from pathlib import Path
 from statistics import median
 from threading import RLock
 from time import perf_counter
@@ -10,6 +12,7 @@ from typing import Any, Literal
 import torch
 
 from .errors import InvalidInputError, SessionError
+from ._tuning import Decisions, fingerprint
 
 
 def _inputs(example):
@@ -113,7 +116,7 @@ def _eligible(model, values):
 class EnhancedModel:
     """Callable inference handle returned by enhance. Keep the source model unchanged."""
 
-    def __init__(self, model, backend, objective, repeats, verify):
+    def __init__(self, model, backend, objective, repeats, verify, dynamic, max_shapes, cache, cache_key):
         self._model = model
         self._backend = backend
         self._objective = objective
@@ -121,7 +124,12 @@ class EnhancedModel:
         self._verify = verify
         self._lock = RLock()
         self._closed = False
-        self._entries = {}
+        self._entries = OrderedDict()
+        self._dynamic = dynamic
+        self._max_shapes = max_shapes
+        self._cache = Decisions(cache) if cache else None
+        self._namespace = cache_key
+        self._evictions = 0
         self._fallbacks = 0
 
     def _prepare(self, key, args, kwargs):
@@ -130,7 +138,8 @@ class EnhancedModel:
         device = values[0].device
         info = dict(backend="eager", shapes=[list(x.shape) for x in values],
                     dtypes=[str(x.dtype) for x in values], device=str(device),
-                    keywords=list(kwargs), verified=False, median_ms={}, reason="", calls=0)
+                    keywords=list(kwargs), verified=False, median_ms={}, reason="", calls=0,
+                    cache_hit=False, cache_written=False, timing_repeats=0)
         fn = self._model
         if self._backend == "eager":
             info["reason"] = "Requested eager"
@@ -139,6 +148,18 @@ class EnhancedModel:
                 reason = _eligible(self._model, values)
                 if reason:
                     raise SessionError(reason)
+                digest = None
+                choice = None
+                if self._cache and self._backend == "auto":
+                    digest = fingerprint(self._model, key, device, self._objective,
+                                         self._repeats, self._namespace)
+                    choice = self._cache.get(digest)
+                    info["cache_hit"] = choice is not None
+                if choice == "eager":
+                    info["reason"] = "Cached eager choice"
+                    info["setup_ms"] = (perf_counter() - start) * 1000
+                    self._entries[key] = (fn, info)
+                    return
                 with torch.cuda.device(device):
                     # No user input storage is exposed to warmup or verification.
                     a, k = _map(torch.clone, (args, kwargs))
@@ -147,14 +168,18 @@ class EnhancedModel:
                         _verify(self._model, graph, a, k)
                         info["verified"] = True
                     if self._backend == "auto":
-                        times = _time_pair(self._model, graph, a, k, device, self._repeats, self._objective)
+                        repeats = min(3, self._repeats) if choice == "cuda_graph" else self._repeats
+                        times = _time_pair(self._model, graph, a, k, device, repeats, self._objective)
+                        info["timing_repeats"] = repeats
                         info["median_ms"] = times
                         if times["cuda_graph"] >= times["eager"]:
                             info["reason"] = "Eager won or tied the warm benchmark"
                     if not info["reason"]:
                         fn = graph
                         info["backend"] = "cuda_graph"
-            except (RuntimeError, AssertionError, TypeError, ValueError, NotImplementedError) as exc:
+                    if digest is not None:
+                        info["cache_written"] = self._cache.put(digest, info["backend"])
+            except (RuntimeError, AssertionError, TypeError, ValueError) as exc:
                 if self._backend == "cuda_graph":
                     raise SessionError(f"CUDA Graph setup failed: {exc}") from exc
                 info["reason"] = f"{type(exc).__name__}: {str(exc)[:240]}"
@@ -168,10 +193,17 @@ class EnhancedModel:
                 raise SessionError("Use an open handle and keep the model in eval mode")
             key = _key(args, kwargs)
             if key not in self._entries:
-                if self._backend == "cuda_graph":
+                if self._dynamic:
+                    if len(self._entries) >= self._max_shapes:
+                        self._entries.popitem(last=False)
+                        self._evictions += 1
+                    self._prepare(key, args, kwargs)
+                elif self._backend == "cuda_graph":
                     raise InvalidInputError("Input signature differs from the capture example")
-                self._fallbacks += 1
-                return self._model(*args, **kwargs)
+                else:
+                    self._fallbacks += 1
+                    return self._model(*args, **kwargs)
+            self._entries.move_to_end(key)
             fn, info = self._entries[key]
             if info["backend"] == "cuda_graph" and torch.is_autocast_enabled():
                 raise SessionError("Autocast changed after CUDA Graph capture")
@@ -182,6 +214,7 @@ class EnhancedModel:
         """Return a detached snapshot of setup times, warm timings and decisions."""
         with self._lock:
             return dict(objective=self._objective, closed=self._closed, fallbacks=self._fallbacks,
+                        dynamic=self._dynamic, evictions=self._evictions, max_shapes=self._max_shapes,
                         signatures=copy.deepcopy([info for _, info in self._entries.values()]))
 
     def close(self) -> None:
@@ -202,8 +235,13 @@ class EnhancedModel:
 def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.Tensor, ...] | dict[str, torch.Tensor],
             *, backend: Literal["auto", "eager", "cuda_graph"] = "auto",
             objective: Literal["latency", "throughput"] = "latency",
-            verify: bool = True, repeats: int = 5) -> EnhancedModel:
-    """Prepare a fixed-shape inference callable for an idle, deterministic eval module."""
+            verify: bool = True, repeats: int = 5, dynamic: bool = False, max_shapes: int = 4,
+            cache: bool | str | Path = False, cache_key: str = "") -> EnhancedModel:
+    """Prepare stateless inference. Dynamic mode tunes each exact signature on first use.
+
+    cache=True or a directory persists only measured automatic backend choices.
+    Use a distinct cache_key for model revisions sharing the same architecture.
+    """
     if not isinstance(model, torch.nn.Module) or any(m.training for m in model.modules()):
         raise InvalidInputError("Call model.eval() before enhance")
     if backend not in ("auto", "eager", "cuda_graph") or objective not in ("latency", "throughput"):
@@ -212,9 +250,13 @@ def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.T
         raise InvalidInputError("Use positive integer repeats and a boolean verify flag")
     if not verify and backend == "auto":
         raise InvalidInputError("Automatic selection requires verification")
+    if type(dynamic) is not bool or type(max_shapes) is not int or max_shapes < 1:
+        raise InvalidInputError("Use a boolean dynamic flag and a positive max_shapes")
+    if not isinstance(cache, (bool, str, Path)) or cache == "" or not isinstance(cache_key, str):
+        raise InvalidInputError("Use a boolean or directory for cache and a string cache_key")
     args, kwargs = _inputs(example_inputs)
     key = _key(args, kwargs)
-    handle = EnhancedModel(model, backend, objective, repeats, verify)
+    handle = EnhancedModel(model, backend, objective, repeats, verify, dynamic, max_shapes, cache, cache_key)
     with torch.inference_mode():
         handle._prepare(key, args, kwargs)
     return handle

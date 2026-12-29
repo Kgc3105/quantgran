@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Opt into exact-shape specialization with bounded least-recently-used eviction.
+- Save automatic tuning choices in a JSON directory. Recapture, verify and remeasure graph hits.
+- Add a synthetic inference check with forced GPU replay, changing batches and cache reuse.
+
 ## 1.1.0
 
 - Add [enhance](docs/enhance.md) for stateless PyTorch inference with fixed shapes, CUDA Graph replay, output verification and measured eager fallback.

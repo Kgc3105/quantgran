@@ -1,0 +1,264 @@
+{
+  "1.1.0": {
+    "version": "1.1.0",
+    "torch": "2.8.0+cu126",
+    "device": "Quadro RTX 8000",
+    "cuda": "12.6",
+    "forced": {
+      "objective": "latency",
+      "closed": false,
+      "fallbacks": 0,
+      "signatures": [
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              1,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {},
+          "reason": "",
+          "calls": 2,
+          "setup_ms": 1435.818161815405
+        }
+      ]
+    },
+    "warm_us": {
+      "eager": 384.7327083349228,
+      "automatic": 72.15887308120728
+    },
+    "fixed": {
+      "objective": "latency",
+      "closed": false,
+      "fallbacks": 0,
+      "signatures": [
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              1,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {
+            "eager": 0.4605725407600403,
+            "cuda_graph": 0.11495500802993774
+          },
+          "reason": "",
+          "calls": 102,
+          "setup_ms": 60.85991486907005
+        }
+      ]
+    }
+  },
+  "1.2.0": {
+    "version": "1.2.0",
+    "torch": "2.8.0+cu126",
+    "device": "Quadro RTX 8000",
+    "cuda": "12.6",
+    "forced": {
+      "objective": "latency",
+      "closed": false,
+      "fallbacks": 0,
+      "dynamic": false,
+      "evictions": 0,
+      "max_shapes": 4,
+      "signatures": [
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              1,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {},
+          "reason": "",
+          "calls": 2,
+          "cache_hit": false,
+          "cache_written": false,
+          "timing_repeats": 0,
+          "setup_ms": 327.23479717969894
+        }
+      ]
+    },
+    "warm_us": {
+      "eager": 276.234932243824,
+      "automatic": 70.16099989414215
+    },
+    "fixed": {
+      "objective": "latency",
+      "closed": false,
+      "fallbacks": 0,
+      "dynamic": false,
+      "evictions": 0,
+      "max_shapes": 4,
+      "signatures": [
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              1,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {
+            "eager": 0.3260374069213867,
+            "cuda_graph": 0.10716915130615234
+          },
+          "reason": "",
+          "calls": 102,
+          "cache_hit": false,
+          "cache_written": false,
+          "timing_repeats": 5,
+          "setup_ms": 55.6817427277565
+        }
+      ]
+    },
+    "cold": {
+      "objective": "latency",
+      "closed": false,
+      "fallbacks": 0,
+      "dynamic": true,
+      "evictions": 2,
+      "max_shapes": 2,
+      "signatures": [
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              32,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {
+            "eager": 0.31445547938346863,
+            "cuda_graph": 0.09007751941680908
+          },
+          "reason": "",
+          "calls": 1,
+          "cache_hit": false,
+          "cache_written": true,
+          "timing_repeats": 5,
+          "setup_ms": 86.05605363845825
+        },
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              8,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {
+            "eager": 0.3181733191013336,
+            "cuda_graph": 0.08955597877502441
+          },
+          "reason": "",
+          "calls": 1,
+          "cache_hit": true,
+          "cache_written": true,
+          "timing_repeats": 3,
+          "setup_ms": 48.872701823711395
+        }
+      ]
+    },
+    "reopened": {
+      "objective": "latency",
+      "closed": false,
+      "fallbacks": 0,
+      "dynamic": true,
+      "evictions": 2,
+      "max_shapes": 2,
+      "signatures": [
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              32,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {
+            "eager": 0.33519789576530457,
+            "cuda_graph": 0.09003281593322754
+          },
+          "reason": "",
+          "calls": 1,
+          "cache_hit": true,
+          "cache_written": true,
+          "timing_repeats": 3,
+          "setup_ms": 48.94355684518814
+        },
+        {
+          "backend": "cuda_graph",
+          "shapes": [
+            [
+              8,
+              256
+            ]
+          ],
+          "dtypes": [
+            "torch.float16"
+          ],
+          "device": "cuda:0",
+          "keywords": [],
+          "verified": true,
+          "median_ms": {
+            "eager": 0.3201924264431,
+            "cuda_graph": 0.08974224328994751
+          },
+          "reason": "",
+          "calls": 1,
+          "cache_hit": true,
+          "cache_written": true,
+          "timing_repeats": 3,
+          "setup_ms": 47.91727289557457
+        }
+      ]
+    }
+  }
+}

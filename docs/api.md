@@ -31,6 +31,11 @@ and [optimizer options](optimizer.md).
 
 ## Stable imports and results
 
+Since 1.1.0, [`enhance`](enhance.md) returns an inference-only `EnhancedModel`
+with a callable forward pass, `report()` and `close()`. The 1.2.0 options add
+dynamic input signatures and an opt-in disk cache. Backend choices and timing
+details depend on hardware and workload.
+
 Import functions from `quantgran`. Named report types and the `Session`
 protocol live in [quantgran.types](../quantgran/types.py). Reports are
 ordinary dictionaries. A required key keeps its meaning, units and type.

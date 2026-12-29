@@ -1,6 +1,9 @@
 """CPU protocol tests and conditional CUDA integration tests."""
 from contextlib import nullcontext
 import importlib
+import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -89,6 +92,58 @@ class EnhanceTests(unittest.TestCase):
             self.assertEqual(info["backend"], "cuda_graph")
             self.assertTrue(info["verified"])
 
+    def test_dynamic_lru_and_strides(self):
+        with qg.enhance(self.m, self.x, dynamic=True, max_shapes=2) as run:
+            for x in (self.x[:1], self.x, self.x[:2]):
+                torch.testing.assert_close(run(x), self.m(x))
+            info = run.report()
+            self.assertEqual(info["evictions"], 1)
+            self.assertEqual([r["shapes"] for r in info["signatures"]], [[[3, 8]], [[2, 8]]])
+            run(torch.randn(8, 3).t())
+            self.assertEqual(run.report()["evictions"], 2)
+            self.assertEqual(run.report()["fallbacks"], 0)
+        for bad in [dict(dynamic="yes"), dict(max_shapes=False), dict(max_shapes=0),
+                    dict(cache=1), dict(cache=""), dict(cache_key=None)]:
+            with self.assertRaises(qg.InvalidInputError):
+                qg.enhance(self.m, self.x, **bad)
+
+    def test_cached_graph_recaptured_reverified_and_retimed(self):
+        timing = self.fake_cuda(lambda m, *args: m)
+        with tempfile.TemporaryDirectory() as td:
+            def create():
+                return qg.enhance(self.m, self.x, cache=td, repeats=7)
+            with create() as first:
+                self.assertTrue(first.report()["signatures"][0]["cache_written"])
+            with create() as second:
+                info = second.report()["signatures"][0]
+                self.assertTrue(info["cache_hit"] and info["verified"])
+                self.assertEqual(info["timing_repeats"], 3)
+            self.assertEqual(timing.call_count, 2)
+            with patch.object(impl, "_Graph", side_effect=lambda m, a, k, d: lambda x: m(*a)):
+                with create() as third:
+                    self.assertEqual(third.report()["signatures"][0]["backend"], "eager")
+            self.assertEqual(timing.call_count, 2)
+
+    def test_cached_eager_skips_capture_and_corruption_is_a_miss(self):
+        timing = self.fake_cuda(lambda m, *args: m, graph_ms=3)
+        with tempfile.TemporaryDirectory() as td:
+            def check(x, namespace="a", model=None):
+                with qg.enhance(self.m if model is None else model, x, cache=Path(td),
+                                cache_key=namespace) as run:
+                    return run.report()["signatures"][0]["cache_hit"]
+            self.assertFalse(check(self.x))
+            path, = Path(td).glob("*.json")
+            self.assertEqual(set(json.loads(path.read_bytes())), {"schema", "key", "backend"})
+            self.assertTrue(check(self.x))
+            self.assertEqual(timing.call_count, 1)
+            path.write_bytes(b"{")
+            self.assertFalse(check(self.x))
+            self.assertFalse(check(self.x[:1]))
+            self.assertFalse(check(self.x, "b"))
+            self.assertFalse(check(self.x, model=torch.nn.Linear(8, 5).eval()))
+            with qg.enhance(self.m, self.x, cache=path) as run:
+                self.assertFalse(run.report()["signatures"][0]["cache_written"])
+
     @unittest.skipUnless(torch.cuda.is_available() and not torch.version.hip, "requires CUDA")
     def test_real_replay(self):
         x = self.x.cuda()
@@ -98,3 +153,7 @@ class EnhanceTests(unittest.TestCase):
             second = run(x+1, x-2)
             torch.testing.assert_close(first, m(x, x))
             torch.testing.assert_close(second, m(x+1, x-2))
+        with qg.enhance(m, (x, x), backend="cuda_graph", dynamic=True, max_shapes=2) as run:
+            for n in (3, 1, 2, 3):
+                torch.testing.assert_close(run(x[:n], x[:n]), m(x[:n], x[:n]))
+            self.assertEqual(run.report()["evictions"], 2)
