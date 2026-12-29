@@ -10,6 +10,7 @@ import torch
 from safetensors import safe_open
 
 from ._version import __version__
+from .enhance import EnhancedModel, enhance
 from .types import Checkpoint
 from .errors import (QuantGranError, InvalidInputError, BudgetError, CheckpointError,
                      QualityError, SessionError, DeviceMemoryError)
@@ -32,6 +33,7 @@ from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
+    "enhance", "EnhancedModel",
     "QuantGranError", "InvalidInputError", "BudgetError", "CheckpointError",
     "QualityError", "SessionError", "DeviceMemoryError",
     "__version__", "DEFAULT_PATTERN", "matrices", "analyze", "inspect_matrix", "simulate",

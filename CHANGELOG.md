@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Add [enhance](docs/enhance.md) for stateless PyTorch inference with fixed shapes, CUDA Graph replay, output verification and measured eager fallback.
+
 ## 1.0.0
 
 - Establish the [stable Python API for 1.x](docs/api.md), including typed reports, documented exceptions and compatibility with earlier saved formats.

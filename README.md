@@ -4,6 +4,10 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
+For ordinary PyTorch modules, see [enhance](docs/enhance.md) for verified
+CUDA Graph replay and automatic eager fallback. This feature requires the
+development checkout until the new version is published.
+
 Use Python 3.10 or newer. QuantGran 1.0.0 includes
 [variable-length batches](https://github.com/Kgc3105/quantgran/blob/v1.0.0/docs/optimizer.md#generate-a-batch),
 [typed Python API and compatibility policy](https://github.com/Kgc3105/quantgran/blob/v1.0.0/docs/api.md),
