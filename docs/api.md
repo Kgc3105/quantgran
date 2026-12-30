@@ -34,6 +34,26 @@ and raises on setup failure or a changed static signature. Compilation requires
 a compatible PyTorch toolchain and can have high first-call cost. Use trusted
 models and keep weights, execution settings and control flow fixed.
 
+### Operator fusion in 1.4
+
+Pass `candidates=("cuda_graph", "fusion", "compile")` to compare all three
+independently, or just `candidates=("fusion",)` to compare FX with eager.
+Inspect `run.report()["signatures"][0]["fusions"]` for matched module paths
+when tracing succeeds. The separate `backend` field identifies the winner.
+Forced `backend="fusion"` raises if no pattern matches.
+
+- Consecutive ordinary Linear modules with the same input, dtype and bias
+  policy share one matrix multiplication. The result is split and copied
+  into independent tensors. Packed weights consume extra memory per signature.
+- An evaluation Conv1d/2d/3d followed by a matching BatchNorm with running
+  statistics folds into one convolution when it has no other consumer.
+
+Use FX-traceable stateless modules without hooks, input mutation or data-dependent
+Python branches. These transformations use PyTorch operations. Copy costs can
+outweigh savings. The two verification inputs cannot guarantee equivalence
+for every input. Rebuild the handle after changing parameters or buffers.
+See [the synthetic test](../examples/diagnose_smoke.py) for both patterns.
+
 ## Start with a memory budget
 
 ```python

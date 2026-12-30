@@ -6,6 +6,8 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 For the development checkout, install with `python -m pip install .` and see
 [inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).
+Run `python examples/diagnose_smoke.py` after installation to try 1.4 projection
+fusion and convolution folding. Add `--cuda --compile` on a GPU with a compiler.
 
 Use [`qg.enhance()`](https://github.com/Kgc3105/quantgran/blob/v1.2.0/docs/enhance.md)
 to compare eager inference with CUDA Graph replay on a stateless PyTorch module.

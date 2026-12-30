@@ -168,6 +168,9 @@ class EnhancedModel:
                     if name == "cuda_graph":
                         with torch.cuda.device(device):
                             candidate = _Graph(fn, a, k, device)
+                    elif name == "fusion":
+                        from ._fusion import fuse
+                        candidate, info["fusions"] = fuse(fn)
                     else:
                         candidate = torch.compile(fn, fullgraph=True, dynamic=False)
                     if self._verify:
@@ -245,11 +248,11 @@ class EnhancedModel:
 
 
 def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.Tensor, ...] | dict[str, torch.Tensor],
-            *, backend: Literal["auto", "eager", "cuda_graph", "compile"] = "auto",
+            *, backend: Literal["auto", "eager", "cuda_graph", "compile", "fusion"] = "auto",
             objective: Literal["latency", "throughput"] = "latency",
             verify: bool = True, repeats: int = 5, dynamic: bool = False, max_shapes: int = 4,
             cache: bool | str | Path = False, cache_key: str = "",
-            candidates: tuple[Literal["cuda_graph", "compile"], ...] = ("cuda_graph",)) -> EnhancedModel:
+            candidates: tuple[Literal["cuda_graph", "compile", "fusion"], ...] = ("cuda_graph",)) -> EnhancedModel:
     """Prepare stateless inference. Dynamic mode tunes each exact signature on first use.
 
     cache=True or a directory persists only measured automatic backend choices.
@@ -257,7 +260,7 @@ def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.T
     """
     if not isinstance(model, torch.nn.Module) or any(m.training for m in model.modules()):
         raise InvalidInputError("Call model.eval() before enhance")
-    if backend not in ("auto", "eager", "cuda_graph", "compile") or objective not in ("latency", "throughput"):
+    if backend not in ("auto", "eager", "cuda_graph", "compile", "fusion") or objective not in ("latency", "throughput"):
         raise InvalidInputError("Invalid backend or objective")
     if type(repeats) is not int or repeats < 1 or type(verify) is not bool:
         raise InvalidInputError("Use positive integer repeats and a boolean verify flag")
@@ -268,7 +271,7 @@ def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.T
     if not isinstance(cache, (bool, str, Path)) or cache == "" or not isinstance(cache_key, str):
         raise InvalidInputError("Use a boolean or directory for cache and a string cache_key")
     if (not isinstance(candidates, tuple) or not candidates
-            or any(n not in ("cuda_graph", "compile") for n in candidates)
+            or any(n not in ("cuda_graph", "compile", "fusion") for n in candidates)
             or len(set(candidates)) != len(candidates)):
         raise InvalidInputError("Supply a nonempty tuple of distinct candidate names")
     if candidates != ("cuda_graph",) and (backend != "auto" or cache):

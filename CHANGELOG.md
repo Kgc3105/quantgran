@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Add opt-in FX fusion for parallel linear projections and Conv–BatchNorm pairs.
+- Include a checkpoint-free diagnosis and backend comparison example.
+
 ## 1.3.0
 
 - Profile operator self times and synchronized inference latency with `diagnose`.
