@@ -54,6 +54,24 @@ outweigh savings. The two verification inputs cannot guarantee equivalence
 for every input. Rebuild the handle after changing parameters or buffers.
 See [the synthetic test](../examples/diagnose_smoke.py) for both patterns.
 
+### GPU verification
+
+Run `python examples/diagnose_smoke.py --cuda --compile` with 1.4 installed.
+The same script also runs against 1.3 with fusion disabled. These measurements
+used a Quadro RTX 8000 and PyTorch 2.8.0+cu126. Each entry is the median warm
+forward time in microseconds over 25 synchronized trials for a synthetic
+FP32 gated MLP with input shape (16, 512).
+
+| Version | Eager | CUDA Graph | Parallel linear fusion | Compile | Total setup |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.3.0 | 221.69 | 129.77 | unavailable | 329.65 | 10.49 s |
+| 1.4.0 | 168.02 | 115.23 | 216.41 | 266.18 | 2.84 s |
+
+Both runs selected CUDA Graphs. The 1.4 run also verified convolution folding
+for correctness. Setup includes preparing, verifying and timing the candidates.
+Compare backends within each row. The runs used separate processes with a shared
+cache directory. These results do not measure end-to-end language model throughput.
+
 ## Start with a memory budget
 
 ```python
