@@ -4,6 +4,36 @@ The 1.x compatibility policy applies from **1.0.0** onward. For direct model
 loading, run `python -m pip install "quantgran[mixed]>=1.0,<2"`. The base
 installation supports planning, analysis, packing and restoration.
 
+## Diagnosis and selection
+
+From 1.3, profile a stateless evaluation model on one CPU or CUDA device.
+
+```python
+import torch
+import quantgran as qg
+
+model = torch.nn.Sequential(torch.nn.Linear(64, 128), torch.nn.SiLU()).eval()
+x = torch.randn(16, 64)
+report = qg.diagnose(model, example_inputs=x, repeats=7, top_k=5)
+report.show()
+with qg.enhance(model, x, candidates=("cuda_graph", "compile")) as run:
+    y = run(x)
+    print(run.report())
+```
+
+`Diagnosis` is a JSON-compatible dictionary. The median in milliseconds excludes
+warmup and tracing. CPU and CUDA tables show self microseconds over one separate
+forward, with percentages relative to each table's full total before truncation.
+Times may overlap. Notes are heuristics. Missing profiler data leaves latency usable.
+
+The default comparison stays eager versus CUDA Graphs. Custom candidate tuples
+require automatic selection and cache disabled. Each viable candidate must pass
+the example and a second probe before timing. See `failures` per signature for
+skips. Forced `backend="compile"` uses `torch.compile(fullgraph=True, dynamic=False)`
+and raises on setup failure or a changed static signature. Compilation requires
+a compatible PyTorch toolchain and can have high first-call cost. Use trusted
+models and keep weights, execution settings and control flow fixed.
+
 ## Start with a memory budget
 
 ```python

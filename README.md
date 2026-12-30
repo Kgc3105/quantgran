@@ -4,6 +4,9 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
+For the development checkout, install with `python -m pip install .` and see
+[inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).
+
 Use [`qg.enhance()`](https://github.com/Kgc3105/quantgran/blob/v1.2.0/docs/enhance.md)
 to compare eager inference with CUDA Graph replay on a stateless PyTorch module.
 Dynamic mode keeps a bounded number of exact input shapes. The optional disk

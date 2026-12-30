@@ -84,18 +84,20 @@ def _verify(model, graph, args, kwargs):
         torch.testing.assert_close(actual, expected, check_device=True, check_dtype=True)
 
 
-def _time_pair(model, graph, args, kwargs, device, repeats, objective):
-    samples = {"eager": [], "cuda_graph": []}
-    pair = (("eager", model), ("cuda_graph", graph))
+def _time_pair(model, candidates, args, kwargs, device, repeats, objective):
+    pair = (("eager", model), *candidates.items())
+    samples = {name: [] for name, _ in pair}
     count = 1 if objective == "latency" else 10
     # Alternate ordering and include the graph's input copies and output clones.
     for i in range(repeats):
         for name, fn in (pair if i % 2 == 0 else reversed(pair)):
-            torch.cuda.synchronize(device)
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
             start = perf_counter()
             for _ in range(count):
                 fn(*args, **kwargs)
-            torch.cuda.synchronize(device)
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
             samples[name].append((perf_counter() - start) * 1000 / count)
     return {name: median(times) for name, times in samples.items()}
 
@@ -116,7 +118,8 @@ def _eligible(model, values):
 class EnhancedModel:
     """Callable inference handle returned by enhance. Keep the source model unchanged."""
 
-    def __init__(self, model, backend, objective, repeats, verify, dynamic, max_shapes, cache, cache_key):
+    def __init__(self, model, backend, objective, repeats, verify, dynamic, max_shapes, cache, cache_key, candidates):
+        self._candidates = candidates
         self._model = model
         self._backend = backend
         self._objective = objective
@@ -141,48 +144,57 @@ class EnhancedModel:
                     keywords=list(kwargs), verified=False, median_ms={}, reason="", calls=0,
                     cache_hit=False, cache_written=False, timing_repeats=0)
         fn = self._model
-        if self._backend == "eager":
-            info["reason"] = "Requested eager"
+        names = self._candidates if self._backend == "auto" else (self._backend,)
+        failures = info["failures"] = {}
+        eligible = _eligible(self._model, values) if "cuda_graph" in names else None
+        digest = choice = None
+        if self._cache and self._backend == "auto" and not eligible:
+            digest = fingerprint(self._model, key, device, self._objective,
+                                 self._repeats, self._namespace)
+            choice = self._cache.get(digest)
+            info["cache_hit"] = choice is not None
+        if self._backend == "eager" or choice == "eager":
+            info["reason"] = "Requested eager" if choice is None else "Cached eager choice"
         else:
-            try:
-                reason = _eligible(self._model, values)
-                if reason:
-                    raise SessionError(reason)
-                digest = None
-                choice = None
-                if self._cache and self._backend == "auto":
-                    digest = fingerprint(self._model, key, device, self._objective,
-                                         self._repeats, self._namespace)
-                    choice = self._cache.get(digest)
-                    info["cache_hit"] = choice is not None
-                if choice == "eager":
-                    info["reason"] = "Cached eager choice"
-                    info["setup_ms"] = (perf_counter() - start) * 1000
-                    self._entries[key] = (fn, info)
-                    return
-                with torch.cuda.device(device):
-                    # No user input storage is exposed to warmup or verification.
+            candidates = {}
+            for name in names:
+                try:
+                    if name == "cuda_graph" and eligible:
+                        raise SessionError(eligible)
+                    if device.type not in ("cpu", "cuda") or any(
+                            x.device != device for x in (*values, *fn.parameters(), *fn.buffers())):
+                        raise SessionError("Use a single CPU or CUDA device")
                     a, k = _map(torch.clone, (args, kwargs))
-                    graph = _Graph(self._model, a, k, device)
+                    if name == "cuda_graph":
+                        with torch.cuda.device(device):
+                            candidate = _Graph(fn, a, k, device)
+                    else:
+                        candidate = torch.compile(fn, fullgraph=True, dynamic=False)
                     if self._verify:
-                        _verify(self._model, graph, a, k)
-                        info["verified"] = True
-                    if self._backend == "auto":
-                        repeats = min(3, self._repeats) if choice == "cuda_graph" else self._repeats
-                        times = _time_pair(self._model, graph, a, k, device, repeats, self._objective)
-                        info["timing_repeats"] = repeats
-                        info["median_ms"] = times
-                        if times["cuda_graph"] >= times["eager"]:
-                            info["reason"] = "Eager won or tied the warm benchmark"
-                    if not info["reason"]:
-                        fn = graph
-                        info["backend"] = "cuda_graph"
-                    if digest is not None:
-                        info["cache_written"] = self._cache.put(digest, info["backend"])
-            except (RuntimeError, AssertionError, TypeError, ValueError) as exc:
-                if self._backend == "cuda_graph":
-                    raise SessionError(f"CUDA Graph setup failed: {exc}") from exc
-                info["reason"] = f"{type(exc).__name__}: {str(exc)[:240]}"
+                        _verify(fn, candidate, a, k)
+                    else:
+                        candidate(*a, **k)
+                    candidates[name] = candidate
+                except Exception as exc:
+                    if self._backend != "auto":
+                        raise SessionError(f"{name} setup failed: {exc}") from exc
+                    failures[name] = f"{type(exc).__name__}: {str(exc)[:240]}"
+            if not candidates:
+                info["reason"] = "; ".join(failures.values())
+            else:
+                info["verified"] = self._verify
+                winner = self._backend
+                if winner == "auto":
+                    repeats = min(3, self._repeats) if choice == "cuda_graph" else self._repeats
+                    times = _time_pair(fn, candidates, a, k, device, repeats, self._objective)
+                    info.update(timing_repeats=repeats, median_ms=times)
+                    winner = min(times, key=times.get)
+                    if winner == "eager":
+                        info["reason"] = "Eager won or tied the warm benchmark"
+                fn = candidates.get(winner, fn)
+                info["backend"] = winner
+                if digest is not None:
+                    info["cache_written"] = self._cache.put(digest, winner)
         info["setup_ms"] = (perf_counter() - start) * 1000
         self._entries[key] = (fn, info)
 
@@ -198,7 +210,7 @@ class EnhancedModel:
                         self._entries.popitem(last=False)
                         self._evictions += 1
                     self._prepare(key, args, kwargs)
-                elif self._backend == "cuda_graph":
+                elif self._backend not in ("eager", "auto"):
                     raise InvalidInputError("Input signature differs from the capture example")
                 else:
                     self._fallbacks += 1
@@ -233,10 +245,11 @@ class EnhancedModel:
 
 
 def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.Tensor, ...] | dict[str, torch.Tensor],
-            *, backend: Literal["auto", "eager", "cuda_graph"] = "auto",
+            *, backend: Literal["auto", "eager", "cuda_graph", "compile"] = "auto",
             objective: Literal["latency", "throughput"] = "latency",
             verify: bool = True, repeats: int = 5, dynamic: bool = False, max_shapes: int = 4,
-            cache: bool | str | Path = False, cache_key: str = "") -> EnhancedModel:
+            cache: bool | str | Path = False, cache_key: str = "",
+            candidates: tuple[Literal["cuda_graph", "compile"], ...] = ("cuda_graph",)) -> EnhancedModel:
     """Prepare stateless inference. Dynamic mode tunes each exact signature on first use.
 
     cache=True or a directory persists only measured automatic backend choices.
@@ -244,7 +257,7 @@ def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.T
     """
     if not isinstance(model, torch.nn.Module) or any(m.training for m in model.modules()):
         raise InvalidInputError("Call model.eval() before enhance")
-    if backend not in ("auto", "eager", "cuda_graph") or objective not in ("latency", "throughput"):
+    if backend not in ("auto", "eager", "cuda_graph", "compile") or objective not in ("latency", "throughput"):
         raise InvalidInputError("Invalid backend or objective")
     if type(repeats) is not int or repeats < 1 or type(verify) is not bool:
         raise InvalidInputError("Use positive integer repeats and a boolean verify flag")
@@ -254,9 +267,15 @@ def enhance(model: torch.nn.Module, example_inputs: torch.Tensor | tuple[torch.T
         raise InvalidInputError("Use a boolean dynamic flag and a positive max_shapes")
     if not isinstance(cache, (bool, str, Path)) or cache == "" or not isinstance(cache_key, str):
         raise InvalidInputError("Use a boolean or directory for cache and a string cache_key")
+    if (not isinstance(candidates, tuple) or not candidates
+            or any(n not in ("cuda_graph", "compile") for n in candidates)
+            or len(set(candidates)) != len(candidates)):
+        raise InvalidInputError("Supply a nonempty tuple of distinct candidate names")
+    if candidates != ("cuda_graph",) and (backend != "auto" or cache):
+        raise InvalidInputError("Custom candidates require automatic selection with cache disabled")
     args, kwargs = _inputs(example_inputs)
     key = _key(args, kwargs)
-    handle = EnhancedModel(model, backend, objective, repeats, verify, dynamic, max_shapes, cache, cache_key)
+    handle = EnhancedModel(model, backend, objective, repeats, verify, dynamic, max_shapes, cache, cache_key, candidates)
     with torch.inference_mode():
         handle._prepare(key, args, kwargs)
     return handle

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Profile operator self times and synchronized inference latency with `diagnose`.
+- Compare opt-in full-graph PyTorch compilation against eager and CUDA Graph replay.
+
 ## 1.2.0
 
 - Opt into exact-shape specialization with bounded least-recently-used eviction.
