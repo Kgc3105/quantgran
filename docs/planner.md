@@ -87,3 +87,21 @@ Inspect `layer_calibration`, `calibration_error`, `precision_policies` and
 The weight conversions leave the generation KV cache in its existing precision.
 For a reproducible comparison run `python examples/planner_smoke.py` with
 optional `--cuda` and `--output report.json`.
+
+### GPU check
+
+One Quadro RTX 8000 with PyTorch 2.8.0+cu126 ran the example on a four-block
+FP32 residual MLP, input shape (16, 512). Median microseconds per forward over
+seven blocks of ten calls were as follows.
+
+| Version | Eager | CUDA Graph | Fusion | Fusion + CUDA Graph |
+| --- | ---: | ---: | ---: | ---: |
+| 1.5.0 | 366.27 | 177.11 | 461.78 | 167.65 |
+| 1.6.0 | 373.34 | 176.92 | 468.69 | 167.21 |
+
+In a separate memory search, 1.6 selected INT8 on all twelve Linear layers
+with eager execution. Budgeted bytes fell from 13,852,672 to 5,660,672,
+while median latency rose from 0.425 to 1.021 ms. Held-out relative L2 was
+0.00144. Allocator state, including reusable workspaces, can change these
+measurements. These are synthetic forward passes. Measure generation and
+task quality on your own model before deploying.
