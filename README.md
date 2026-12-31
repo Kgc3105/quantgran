@@ -26,7 +26,9 @@ lossy. Use held-out validation to check accuracy. The memory budget covers
 estimated serving costs and excludes loading and conversion.
 
 See [stability checks and troubleshooting](docs/stability.md) for the
-tested scope, memory recovery behavior and offline verification steps.
+RC5 reload and memory checks. The [five-model GPU results](docs/stability.md#gpu-timings-on-rc2)
+show which earlier runs fit their memory targets and how prompt length
+affected first-token latency and decode speed.
 
 ## Existing APIs
 

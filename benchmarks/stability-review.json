@@ -1,0 +1,569 @@
+{
+  "gpu": {
+    "name": "Quadro RTX 8000",
+    "capability": [
+      7,
+      5
+    ],
+    "torch": "2.8.0+cu126",
+    "transformers": "5.18.0"
+  },
+  "wheel_sha256": {
+    "2.0.0rc2": "4025ca422bcc67ff8736b8989edd5f259d70a52c917306979b4b2fadedc354a5",
+    "2.0.0rc4": "ec8177ac59401e170637c0df934ec1a0bd36693170948fdfe97aee74209eec23",
+    "2.0.0rc5": "cbf873386ad005980bc4da6caf112810cdbea5c6bd9edcde04c07fec856191dd"
+  },
+  "stress": [
+    {
+      "version": "2.0.0rc2",
+      "device": "cuda",
+      "requests": 1000,
+      "cancellations": 143,
+      "snapshots": {
+        "live_tensors": [
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41
+        ],
+        "allocated": [
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784
+        ]
+      },
+      "after_close": {
+        "live_tensors": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "allocated": [
+          25559040,
+          42598400,
+          59637760,
+          76677120,
+          93716480
+        ]
+      },
+      "passed": false
+    },
+    {
+      "version": "2.0.0rc4",
+      "device": "cuda",
+      "requests": 1000,
+      "cancellations": 143,
+      "snapshots": {
+        "live_tensors": [
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41
+        ],
+        "allocated": [
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784
+        ]
+      },
+      "after_close": {
+        "live_tensors": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "allocated": [
+          17039360,
+          17039360,
+          17039360,
+          17039360,
+          17039360
+        ]
+      },
+      "passed": true
+    },
+    {
+      "version": "2.0.0rc5",
+      "device": "cuda",
+      "requests": 1000,
+      "cancellations": 143,
+      "snapshots": {
+        "live_tensors": [
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41
+        ],
+        "allocated": [
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784,
+          8822784
+        ]
+      },
+      "after_close": {
+        "live_tensors": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "allocated": [
+          17039360,
+          17039360,
+          17039360,
+          17039360,
+          17039360
+        ]
+      },
+      "passed": true
+    },
+    {
+      "version": "2.0.0rc5",
+      "device": "cpu",
+      "requests": 1000,
+      "cancellations": 143,
+      "snapshots": {
+        "live_tensors": [
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41,
+          41
+        ]
+      },
+      "after_close": {
+        "live_tensors": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "passed": true
+    }
+  ],
+  "cuda_recheck": {
+    "version": "2.0.0rc5",
+    "synthetic_llama_generation_stream_profile_reload_passed": true,
+    "budget_check": {
+      "model": "Qwen/Qwen3.5-4B",
+      "prompt": 16384,
+      "output": 256,
+      "weights": "int4",
+      "kv_cache": "k8v4",
+      "budget_bytes": 42949672960,
+      "estimated_minimum_bytes": 59169243392,
+      "result": "BudgetError"
+    }
+  },
+  "gpu_benchmark": {
+    "version": "2.0.0rc2",
+    "input_sha256": [
+      "d227216a172a427ec6be7d6031cc7d0a047e0fd5aa4579c7381238b9dd56bdf2",
+      "899813071e1e95efafec90f856e1987d2150fa4d020fc005df6962c259f660cd"
+    ],
+    "gpu_tests": {
+      "ran": 4,
+      "passed": true,
+      "skipped": 0
+    },
+    "errors": [
+      {
+        "model": "synthetic",
+        "stage": "stress",
+        "error": "RuntimeError"
+      },
+      {
+        "model": "qwen35",
+        "stage": "32768",
+        "error": "BudgetError"
+      }
+    ],
+    "models": {
+      "Qwen/Qwen2.5-1.5B": {
+        "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+        "timings": [
+          {
+            "length": 512,
+            "output": 1024,
+            "time_to_first_s": 5.371242683380842,
+            "decode_tokens_s": 114.29725518802623,
+            "peak_allocated": 1429819392,
+            "budget": 12884901888,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 1536
+          },
+          {
+            "length": 8192,
+            "output": 256,
+            "time_to_first_s": 17.39782951027155,
+            "decode_tokens_s": 77.20086329575629,
+            "peak_allocated": 1655377920,
+            "budget": 12884901888,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": 2048,
+            "max_context": 8448
+          },
+          {
+            "length": 16384,
+            "output": 256,
+            "time_to_first_s": 41.33701241388917,
+            "decode_tokens_s": 55.072206388508704,
+            "peak_allocated": 1878452224,
+            "budget": 12884901888,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": 2048,
+            "max_context": 16640
+          },
+          {
+            "length": 32768,
+            "output": 256,
+            "time_to_first_s": 122.78397259488702,
+            "decode_tokens_s": 35.15974987938861,
+            "peak_allocated": 2358454272,
+            "budget": 12884901888,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": 2048,
+            "max_context": 33024
+          }
+        ]
+      },
+      "TinyLlama/TinyLlama-1.1B-Chat-v1.0": {
+        "revision": "fe8a4ea1ffedaf415f4da2f062534de366a451e6",
+        "timings": [
+          {
+            "length": 512,
+            "output": 1024,
+            "time_to_first_s": 9.383786715567112,
+            "decode_tokens_s": 161.6198951838375,
+            "peak_allocated": 1147767808,
+            "budget": 8589934592,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 1536
+          },
+          {
+            "length": 1792,
+            "output": 256,
+            "time_to_first_s": 8.730431899428368,
+            "decode_tokens_s": 152.83403141141022,
+            "peak_allocated": 2097943552,
+            "budget": 8589934592,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 2048
+          }
+        ]
+      },
+      "Qwen/Qwen3.5-4B": {
+        "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+        "timings": [
+          {
+            "length": 512,
+            "output": 1024,
+            "time_to_first_s": 17.98519602417946,
+            "decode_tokens_s": 46.12918216508444,
+            "peak_allocated": 3810347008,
+            "budget": 42949672960,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 1536
+          },
+          {
+            "length": 8192,
+            "output": 256,
+            "time_to_first_s": 73.66116678714752,
+            "decode_tokens_s": 36.109269403440656,
+            "peak_allocated": 14614381056,
+            "budget": 42949672960,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": false,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 8448
+          },
+          {
+            "length": 16384,
+            "output": 256,
+            "time_to_first_s": 52.37317221611738,
+            "decode_tokens_s": 11.820750673839887,
+            "peak_allocated": 45411252224,
+            "budget": 42949672960,
+            "within_budget": false,
+            "backend": "reference",
+            "found_number": false,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 16640,
+            "recovery_stages": [
+              "prefill"
+            ]
+          }
+        ]
+      },
+      "Qwen/Qwen3-14B": {
+        "revision": "40c069824f4251a91eefaf281ebe4c544efd3e18",
+        "timings": [
+          {
+            "length": 512,
+            "output": 1024,
+            "time_to_first_s": 17.441326178610325,
+            "decode_tokens_s": 18.235131627283582,
+            "peak_allocated": 11177382400,
+            "budget": 25769803776,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "max_context": 1536
+          },
+          {
+            "length": 8192,
+            "output": 256,
+            "time_to_first_s": 98.30506324768066,
+            "decode_tokens_s": 13.039419753329618,
+            "peak_allocated": 11896311296,
+            "budget": 25769803776,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": 2048,
+            "max_context": 8448
+          },
+          {
+            "length": 16384,
+            "output": 256,
+            "time_to_first_s": 241.5908214598894,
+            "decode_tokens_s": 9.943092182600717,
+            "peak_allocated": 12664630784,
+            "budget": 25769803776,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": 2048,
+            "max_context": 16640
+          },
+          {
+            "length": 32768,
+            "output": 256,
+            "time_to_first_s": 667.6069680154324,
+            "decode_tokens_s": 6.7158480092517525,
+            "peak_allocated": 14470061568,
+            "budget": 25769803776,
+            "within_budget": true,
+            "backend": "kv_graph",
+            "found_number": true,
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": 2048,
+            "max_context": 33024
+          }
+        ]
+      },
+      "Qwen/Qwen3-30B-A3B": {
+        "revision": "packed-qwen30-ad44e777bcd18fa416d9da3bd8f70d33ebb85d39-18gib-v08",
+        "timings": [
+          {
+            "length": 512,
+            "output": 256,
+            "time_to_first_s": 48.824731685221195,
+            "decode_tokens_s": 1.5930226941463528,
+            "peak_allocated": 21344123392,
+            "budget": 42949672960,
+            "within_budget": true,
+            "backend": "reference",
+            "found_number": true,
+            "weights": "packed",
+            "kv_cache": "original",
+            "chunk": null,
+            "max_context": 8448
+          },
+          {
+            "length": 8192,
+            "output": 256,
+            "time_to_first_s": 293.64392179623246,
+            "decode_tokens_s": 8.49555499999815,
+            "peak_allocated": 42376068608,
+            "budget": 42949672960,
+            "within_budget": true,
+            "backend": "moe_cached",
+            "found_number": true,
+            "weights": "packed",
+            "kv_cache": "original",
+            "chunk": null,
+            "max_context": 8448
+          }
+        ]
+      }
+    }
+  },
+  "quality": [
+    {
+      "model": "Qwen/Qwen2.5-1.5B",
+      "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+      "version": "2.0.0rc2",
+      "device": "cuda",
+      "torch": "2.8.0+cu126",
+      "original_dtype": "fp16",
+      "matching_greedy_ids": 11,
+      "greedy_length": 32,
+      "original": {
+        "perplexity": 13.87258074560015,
+        "correct": 64,
+        "positions": 128,
+        "arc": {
+          "correct": 27,
+          "count": 32
+        },
+        "hellaswag": {
+          "correct": 13,
+          "count": 32
+        }
+      },
+      "int4_k8v4": {
+        "perplexity": 17.568364875601706,
+        "correct": 57,
+        "positions": 128,
+        "arc": {
+          "correct": 28,
+          "count": 32
+        },
+        "hellaswag": {
+          "correct": 14,
+          "count": 32
+        }
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+      "version": "2.0.0rc3",
+      "device": "cpu",
+      "torch": "2.14.1+cpu",
+      "original_dtype": "fp32",
+      "matching_greedy_ids": 12,
+      "greedy_length": 32,
+      "original": {
+        "perplexity": 21.84808685208767,
+        "correct": 57,
+        "positions": 128,
+        "arc": {
+          "correct": 22,
+          "count": 32
+        },
+        "hellaswag": {
+          "correct": 14,
+          "count": 32
+        }
+      },
+      "int4_k8v4": {
+        "perplexity": 27.236806654130724,
+        "correct": 52,
+        "positions": 128,
+        "arc": {
+          "correct": 22,
+          "count": 32
+        },
+        "hellaswag": {
+          "correct": 11,
+          "count": 32
+        }
+      }
+    }
+  ]
+}

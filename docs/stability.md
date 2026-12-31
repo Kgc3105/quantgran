@@ -4,6 +4,12 @@ The review branch is a release candidate. It targets one unpadded sequence
 on one CPU or CUDA device. The [API guide](inference.md) describes supported
 formats, devices, calibration and the lifetime of a stream.
 
+**RC5 passed the targeted checks on one Quadro RTX 8000.** The longer
+timings and quality probes come from earlier builds. The
+[benchmark data](../benchmarks/stability-review.json) identifies each build,
+the tested CUDA wheel hashes and the model revisions. All GPU results below
+used PyTorch 2.8.0+cu126 and Transformers 5.18.0 on compute capability 7.5.
+
 ## Reproduce without model downloads
 
 Use a fresh environment from the checkout with Python 3.10 through 3.12.
@@ -33,11 +39,27 @@ tensors at all eleven request samples. The workload included 1,000 complete
 generations, 143 cancellations and five fresh loads. The GPU-only tests
 in the CPU suite are separate from the CPU stress result.
 
-The RC2 GPU stress run on a Quadro RTX 8000 crossed the 1 MiB growth limit.
-RC4 reuses a side stream per thread and device and records the allocation
-series for both phases. Run old and new wheels in **separate Python
-processes** using the same RC4 stress script for comparison. A short run
-does not establish stability for other CUDA builds or concurrent use.
+## RC5 stability checks
+
+Each row used a fresh process running the same stress script. The first
+phase ran 1,000 complete INT4 and K8/V4 requests plus 143 cancelled streams.
+The second phase loaded and closed the original-precision decoder five times.
+Growth is the change in live allocated bytes from first to last sample
+within each phase.
+
+| CUDA wheel | Request growth | Reload growth | 1 MiB limit |
+| --- | ---: | ---: | --- |
+| RC2 | 0 MiB | 65 MiB | Failed |
+| RC4 | 0 MiB | 0 MiB | Passed |
+| RC5 | 0 MiB | 0 MiB | Passed |
+
+Starting in RC4, serial captures on the same thread and device reuse a CUDA
+side stream. After each RC5 close the live allocation was **16.25 MiB**.
+It stayed constant. RC5 also passed the CPU stress run. The separate CUDA
+test on a random Llama matched streamed IDs, generated IDs and decoded text
+for four settings. Reopening the saved throughput plan preserved the output
+IDs. The four CUDA unit tests ran on RC2. These checks cover serial usage
+on the tested device.
 
 CI tests the installed wheel outside the checkout. The three jobs exercise
 the base package on Python 3.10, PyTorch 2.8.0 and Transformers 5.18.0 on
@@ -87,13 +109,47 @@ separately. The benchmark writes a checkpoint after each stage.
   and report counts. A separate public greedy call records 32 output IDs.
   These small probes do not establish accuracy equivalence.
 
-During RC2 testing, Qwen3.5-4B at 16,384 input tokens peaked at 42.3 GiB
-against a 40 GiB target on the Quadro RTX 8000. The 32,768-token case
-was rejected. RC5 budgets for three FP32 attention matrices on unchunked
-pre-Ampere grouped attention and prevents a rejected plan from bypassing
-the budget. Expect earlier rejection on this configuration. For a shorter
-request reduce the planned context, or use a device with more free memory.
-The limit is checked after allocations and cannot enforce a hard CUDA quota.
+## GPU timings on RC2
+
+Of 15 timed requests, 14 stayed within the measured target and 13 retrieved
+the number. A separate 32K Qwen3.5-4B request raised `BudgetError` before
+timing. Each row is one run. Use the first-token column as well as decode
+speed when estimating end-to-end latency.
+
+| Model | Input | Output | First token (s) | Decode (tokens/s) | Peak / target (GiB) | Retrieval | Backend |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Qwen2.5-1.5B | 512 | 1,024 | 5.37 | 114.30 | 1.33 / 12 | hit | `kv_graph` |
+| Qwen2.5-1.5B | 8,192 | 256 | 17.40 | 77.20 | 1.54 / 12 | hit | `kv_graph` |
+| Qwen2.5-1.5B | 16,384 | 256 | 41.34 | 55.07 | 1.75 / 12 | hit | `kv_graph` |
+| Qwen2.5-1.5B | 32,768 | 256 | 122.78 | 35.16 | 2.20 / 12 | hit | `kv_graph` |
+| TinyLlama-1.1B-Chat | 512 | 1,024 | 9.38 | 161.62 | 1.07 / 8 | hit | `kv_graph` |
+| TinyLlama-1.1B-Chat | 1,792 | 256 | 8.73 | 152.83 | 1.95 / 8 | hit | `kv_graph` |
+| Qwen3.5-4B | 512 | 1,024 | 17.99 | 46.13 | 3.55 / 40 | hit | `kv_graph` |
+| Qwen3.5-4B | 8,192 | 256 | 73.66 | 36.11 | 13.61 / 40 | miss | `kv_graph` |
+| Qwen3.5-4B | 16,384 | 256 | 52.37 | 11.82 | **42.29 / 40** | miss | `reference` |
+| Qwen3-14B | 512 | 1,024 | 17.44 | 18.24 | 10.41 / 24 | hit | `kv_graph` |
+| Qwen3-14B | 8,192 | 256 | 98.31 | 13.04 | 11.08 / 24 | hit | `kv_graph` |
+| Qwen3-14B | 16,384 | 256 | 241.59 | 9.94 | 11.79 / 24 | hit | `kv_graph` |
+| Qwen3-14B | 32,768 | 256 | 667.61 | 6.72 | 13.48 / 24 | hit | `kv_graph` |
+| Qwen3-30B-A3B | 512 | 256 | 48.82 | 1.59 | 19.88 / 40 | hit | `reference` |
+| Qwen3-30B-A3B | 8,192 | 256 | 293.64 | 8.50 | 39.47 / 40 | hit | `moe_cached` |
+
+Dense models used INT4 weights and K8/V4 cache. Qwen2.5 and Qwen3 used
+2,048-token prefill chunks above 4K. Both MoE rows used a single loaded
+mixed-precision export with an 8,448-token capacity and original KV cache.
+The MoE backend changed between requests, so these two rows cannot isolate
+the effect of prompt length. The 8K request left just 0.53 GiB below target.
+
+### Qwen3.5 memory and retrieval
+
+RC2 missed the number at 8K and 16K. At 16K the reference fallback exceeded
+the 40 GiB target. RC5 accounts for three FP32 attention matrices on unchunked
+pre-Ampere grouped attention and blocks a retry of the same over-budget plan.
+On the actual checkpoint, RC5 estimated 55.11 GiB and raised `BudgetError`
+for 16,384 input plus 256 output tokens before generation. The fix prevents
+this overrun. It does not establish 16K support within 40 GiB or resolve
+retrieval misses. Choose a shorter context and validate on your own prompts.
+Peak checks during generation cannot enforce a hard CUDA quota.
 
 ## Quality observations during review
 
@@ -108,7 +164,9 @@ the 0.5B CPU run used RC3. This is a comparison within each model.
 | Qwen2.5-0.5B-Instruct | FP32 | 21.85 | 57/128 | 22/32 | 14/32 |
 | Qwen2.5-0.5B-Instruct | INT4 and K8/V4 | 27.24 | 52/128 | 22/32 | 11/32 |
 
-Perplexity rose by 26.6% and 24.7% respectively. Small differences on the
+Perplexity rose by 26.6% and 24.7% respectively. The 32-token greedy outputs
+matched at 11 positions on the 1.5B model and 12 on the 0.5B model. These
+sequences can diverge after a single changed token. Small differences on the
 multiple-choice probes do not establish preserved accuracy. To reproduce the
 CPU pair, use revision `7ae557604adf67be50417f59c2c2f167def9a775` and
 `examples.stability_gpu.quality` on the same windows as the GPU comparison.

@@ -6,6 +6,9 @@
   CUDA devices. Check measured allocation during budgeted generation even
   when using a saved or reference-only path. A plan rejected for exceeding
   its budget cannot be retried unchanged through the reference backend.
+- Verify zero growth in sampled live CUDA memory over five reloads on the
+  Quadro RTX 8000. Record the [RC5 recheck and earlier model results](docs/stability.md)
+  with their memory, retrieval and quality limitations.
 
 ## 2.0.0rc4
 

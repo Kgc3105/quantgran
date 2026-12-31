@@ -162,6 +162,32 @@ class Inference(unittest.TestCase):
             newer = plan()
         self.assertEqual(older.workspace_bytes - newer.workspace_bytes, 8*2*1024**2)
 
+    def test_qwen35_turing_context_budget(self):
+        from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
+        from quantgran._policy import candidates
+
+        # Match Qwen3.5-4B text shapes without allocating weights or using CUDA.
+        config = Qwen3_5TextConfig(
+            vocab_size=248320, hidden_size=2560, intermediate_size=9216,
+            num_hidden_layers=32, num_attention_heads=16, num_key_value_heads=4,
+            head_dim=256, tie_word_embeddings=True,
+            layer_types=(["linear_attention"] * 3 + ["full_attention"]) * 8,
+            linear_key_head_dim=128, linear_value_head_dim=128,
+            linear_num_key_heads=16, linear_num_value_heads=32, linear_conv_kernel_dim=4,
+        )
+        with torch.device("meta"):
+            model = Qwen3_5ForCausalLM(config).half().eval()
+
+        def plans(prompt):
+            return candidates(model, prompt + 256, torch.device("cuda:0"), 40 * 2**30,
+                              "int4", "k8v4", "auto", 64, "throughput")
+
+        with patch("torch.cuda.get_device_capability", return_value=(7, 5)):
+            self.assertIsNone(plans(8192)[0].chunk)
+            for prompt in (16384, 32768):
+                with self.subTest(prompt=prompt), self.assertRaises(qg.BudgetError):
+                    plans(prompt)
+
     def test_runtime_repack_and_quality_rejection(self):
         self.model.save_pretrained(self.folder)
         opts = dict(device="cpu", kv_cache="original", prefill="full")
