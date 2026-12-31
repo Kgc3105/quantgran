@@ -1,8 +1,30 @@
 # QuantGran
 
-Which weights lose precision at four bits? How much memory does NF4 save on your hardware? QuantGran helps you answer both questions with a CPU checkpoint scanner, PyTorch evaluation tools and offline HTML reports.
+QuantGran runs single-request text inference and analyzes LLM quantization.
+Choose a memory target, measure compatible precision and cache settings,
+and inspect the selected plan in Python.
 
 ## Get started
+
+Install the 2.0 checkout with `python -m pip install ".[mixed]"`. The
+[inference guide](docs/inference.md) covers local safetensors, Hugging Face
+IDs, mixed exports, streaming, calibration and per-device profiles.
+
+```python
+import quantgran as qg
+
+with qg.load("Qwen/Qwen2.5-1.5B", device="auto", max_context=4096,
+             memory_budget="8GiB", objective="balanced") as model:
+    print(model.generate("The capital of France is", max_new_tokens=16))
+    print(model.summary()["plan"])
+```
+
+Model IDs may download weights. Try `python -m examples.verify_inference`
+for an offline CPU check with a random model. Automatic precision can be
+lossy. Use held-out validation to check accuracy. The memory budget covers
+estimated serving costs and excludes loading and conversion.
+
+## Existing APIs
 
 For an already loaded text decoder, use the [unified inference API](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/unified.md).
 Pass one unpadded sequence of token IDs on the model device.
@@ -17,7 +39,7 @@ with qg.optimize(model.eval(), objective="balanced") as engine:
 
 The engine inspects the current device and measures eligible CUDA backends
 on first use. It leaves the weights and cache precision unchanged. Checkpoint
-paths still require an explicit memory budget.
+paths passed to `optimize` still require an explicit memory budget.
 
 For a local PyTorch model, [plan a verified inference pipeline](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/planner.md)
 from an example input with `qg.plan(model.eval(), x)` (1.5+). Install the
@@ -47,7 +69,7 @@ Dynamic mode keeps a bounded number of exact input shapes. The optional disk
 cache saves backend decisions between runs. The [GPU example](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/enhance.md#measured-gpu-example)
 includes setup costs and warm measurements on a synthetic MLP.
 
-Use Python 3.10 or newer. QuantGran 1.14.0 includes
+Use Python 3.10 or newer. QuantGran also includes
 [variable-length batches](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/optimizer.md#generate-a-batch),
 [typed Python API and compatibility policy](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/api.md),
 [automatic optimization](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/optimizer.md),
@@ -74,7 +96,7 @@ See the [Qwen3.5-4B GPU benchmark](https://github.com/Kgc3105/quantgran/blob/v1.
 
 ### Run a model under a memory budget
 
-Run `python -m pip install "quantgran[mixed]==1.14.0"` and supply a local floating-point
+Run `python -m pip install "quantgran[mixed]"` and supply a local floating-point
 checkpoint or an existing QuantGran export. The first command estimates the
 weights, KV cache, workspace and allocator headroom. The second selects
 precision per projection, runs inference and saves a reusable mixed export.
@@ -138,7 +160,7 @@ python -m quantgran.mixed_cli export ./checkpoint ./packed --memory-budget 6GiB
 python -m quantgran.mixed_cli restore ./packed ./reconstructed
 ```
 
-For direct packed inference, install `python -m pip install "quantgran[mixed]==1.14.0"` and use
+For direct packed inference, install `python -m pip install "quantgran[mixed]"` and use
 `quantgran.load_mixed("./packed")`. The [export guide](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/mixed.md) describes
 storage accounting, format compatibility and validation.
 
@@ -201,7 +223,7 @@ print(minimum_bits(weight, max_relative_mse=0.01))  # 4
 | Experiment with Qwen2.5-1.5B, Qwen3-14B and Qwen3.5-4B text NF4 decode | `qwen_nf4_decode`, `qwen_decode_graph` | `gpu` extra and supported NVIDIA hardware |
 | Select a backend for repeated Qwen requests | [`qwen_inference`](https://github.com/Kgc3105/quantgran/blob/v0.3.0/docs/qwen35.md#automatic-selection) | PyTorch and Transformers, `gpu` extra for fused NF4 |
 
-Install extras with `python -m pip install "quantgran[compare,nf4]==1.14.0"` or `python -m pip install "quantgran[gpu]==1.14.0"`. The projection comparison measures interventions on selected matrices.
+Install extras with `python -m pip install "quantgran[compare,nf4]"` or `python -m pip install "quantgran[gpu]"`. The projection comparison measures interventions on selected matrices.
 
 ## Experimental NF4 inference
 

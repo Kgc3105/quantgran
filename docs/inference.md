@@ -1,0 +1,178 @@
+# Text inference with QuantGran 2.0
+
+Install the local checkout with `python -m pip install ".[mixed]"`. Run
+`python -m examples.verify_inference --device cpu` for a reproducible test
+with a tiny, randomly initialized Llama and a local tokenizer. The command
+writes `inference.json` and requires no pretrained weights.
+
+## Generate a continuation
+
+```python
+import quantgran as qg
+
+with qg.load("Qwen/Qwen2.5-1.5B", device="auto", max_context=4096,
+             memory_budget="8GiB", profile_dir="./qg-profiles") as model:
+    print(model.generate("The capital of France is", max_new_tokens=16))
+    print(model.summary())
+```
+
+A Hub ID may download a snapshot. Set `revision` to a commit for reproducibility,
+or set `local_files_only=True` to require a cached snapshot. Local directories
+work offline. For ordinary checkpoints QuantGran requests safetensors and
+disables remote model code. It loads text weights on the host, using FP32
+for CPU and FP16 for CUDA. The budget applies to serving. The original
+weights, temporary packing buffers and a converted copy can coexist during
+setup. Leave sufficient host RAM. Supply a prebuilt [mixed export](mixed.md)
+to avoid converting the source on each run.
+
+You can also pass an unhooked, eval-mode Transformers decoder to `qg.load`.
+The model stays on its current device. Pass `tokenizer=...` to enable text.
+An unmodified model can be borrowed directly. A converted copy does not
+free the original. Disk profiles require a checkpoint path or Hub ID.
+
+### Output contract
+
+- Pass a raw completion prompt or one unpadded `torch.long` tensor of shape
+  `[1, T]`. To use chat formatting, call the tokenizer's chat template first.
+- `generate` returns just the continuation as a string or a tensor, matching the
+  input type. Text decoding skips special tokens. Token output includes EOS.
+- `stream` yields owned `[1, 1]` token tensors for either input type. Close a
+  partially consumed stream before starting another request. Keep the model
+  idle and unchanged while it is in use. Run one request at a time.
+- Generation is greedy, stops at model EOS and defaults to 32 new tokens.
+  Use `stop_on_eos=False` for fixed lengths. Prompt plus requested output
+  must fit `max_context`, which defaults to the smaller of 4096 and the
+  model's configured capacity.
+- `summary()` returns a detached JSON-compatible snapshot. `close()` releases
+  the handle's references and is safe to repeat. Context exit calls it.
+
+```python
+from contextlib import closing
+import quantgran as qg
+
+with qg.load("./checkpoint", local_files_only=True) as model:
+    with closing(model.stream("Write a haiku", max_new_tokens=32)) as tokens:
+        for token in tokens:
+            print(token.item())
+```
+
+## Plan precision and workspace
+
+| Setting | Choices | Scope |
+| --- | --- | --- |
+| weights | auto, original, int8, int4 | Uniform symmetric groupwise projection packing, FP32 scales per 64 weights |
+| kv_cache | auto, original, k8v8, k8v4 | Older full-attention keys and values, FP32 scales per head and token |
+| recent_tokens | positive integer, default 64 | Newest keys and values stay in compute precision |
+| prefill | auto, full or a positive chunk size | Causal prompt chunks on eligible full-attention SDPA models |
+| objective | balanced, throughput, memory | Preference among feasible plans |
+
+Dense Llama, Qwen2, Qwen3 and Qwen3.5 text support weight conversion when
+the ordinary decoder projection input widths are divisible by 64. Embeddings,
+biases and the language head stay in compute precision. Chunking supports
+Llama, Qwen2 and Qwen3 full attention. Qwen3.5 recurrent layers retain their
+state. For Mistral and supported MoE families use original weights or a
+QuantGran mixed export. Only Transformers full-attention DynamicLayer caches
+are eligible for packing. Explicit unsupported options fail.
+
+The planner estimates weights, retained cache, transient workspace and margin
+for the requested capacity. Its attention workspace includes a conservative
+score matrix. Estimated totals are planning targets, not hard allocator limits.
+GPU free memory is checked again before execution. Choose both `weights="original"`
+and `kv_cache="original"` on a floating-point source to disable compression.
+
+Without calibration the balanced policy prefers higher weight precision,
+then higher cache precision, then larger prompt chunks. Throughput prioritizes
+full prefill where possible. Memory chooses the lowest estimated total and
+skips graph tuning. Auto can select lossy formats. No accuracy guarantee is
+implied by fitting a memory budget.
+
+## Measure a joint choice
+
+```python
+from transformers import AutoTokenizer
+import quantgran as qg
+
+folder = "./checkpoint"
+tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
+probe = tokenizer("Explain attention in detail. " * 32, return_tensors="pt").input_ids
+with qg.load(folder, max_context=2048, objective="throughput",
+             tune_prompt=probe, profile_dir="./qg-profiles", repeats=3) as model:
+    print(model.summary()["trials"])
+    print(model.generate("Why does attention use a mask?", max_new_tokens=64))
+```
+
+Use representative token IDs with room for eight output tokens. Include
+enough prompt tokens to exceed the recent window when comparing KV formats.
+Tuning tries up to nine weight/cache pairs, each with its preferred feasible
+chunk size. It measures warm prompt processing plus eight greedy output tokens.
+Throughput chooses the fastest passing median. Balanced keeps the first
+precision-preferred plan within 5% of the best time. Memory benchmarks only
+the first passing plan. Tuning can be expensive and excludes packing, setup,
+tokenization, EOS checking and graph capture. Generation independently checks
+backends for the request shape, using up to eight tokens. A backend choice
+can change with input shape. CPU uses the reference implementation.
+
+### Quality limits
+
+Pass `validation=[ids1, ids2, ...]` with independent held-out sequences and
+`max_accuracy_loss=0.01` for an absolute next-token accuracy loss limit of
+one percentage point. Each sample must contain 2 through `max_context` IDs.
+For compressed KV each sample needs at least `recent_tokens + 3` IDs. The
+check uses the last up to 32 teacher-forced predictions per sample and compares
+total correct predictions to the source model. File inputs use a host reference
+and the candidate runs on the target device. The measurement includes numerical
+differences between devices. Supplying validation pins generation to the
+checked reference backend and reruns quality checks on every load. Already
+packed exports lack an original reference and cannot use this option.
+Inspect `summary()["validation"]`. This measures the supplied data only.
+
+### Profiles and hardware
+
+Set `profile_dir` to a dedicated writable cache folder. JSON records store a
+selection and a fingerprint, never prompts, tokens, models or executable
+code. Fingerprints include model path and file metadata, hardware, software,
+policy and shape. Calibration reuse is by prompt **length**. Use separate
+directories for different workload distributions. Delete the records to
+retune. Loading still converts the selected weights. `plan_reused` covers
+joint tuning and `profile_reused` covers backend selection. Reused accelerated
+backends still undergo a comparison against the reference. Treat the profile
+directory as local trusted state.
+
+Run the same verification on each GPU, saving a separate report per device.
+
+```sh
+python -m examples.verify_inference --device cuda:0 --output gpu0.json
+python -m examples.verify_inference --device cuda:1 --output gpu1.json
+python -m examples.verify_inference --device cuda:0 --checkpoint ./checkpoint --output pretrained.json
+```
+
+The verification example expects a dense checkpoint with the input widths,
+SDPA layout and capacity needed for the Llama/Qwen2/Qwen3 tests. It checks
+agreement among token, text and streaming output for each configuration.
+Use held-out data separately to assess compression quality. GPU results on one
+device do not establish support or performance on a different GPU.
+
+## Verification on the Quadro RTX 8000
+
+The [Qwen2.5-1.5B report](../benchmarks/inference-qwen-rtx8000.json)
+and [random Llama report](../benchmarks/inference-tiny-rtx8000.json)
+record a 2.0 development wheel before the disk cache for joint decisions
+was added. The reports include the wheel digest. The Qwen checkpoint was
+`Qwen/Qwen2.5-1.5B` at `8faed761d45a263340a0528343f099c05c9a4323`.
+Both models passed agreement checks across text, tensor and streamed output
+for each of the four tested policies.
+
+The table shows three of the nine Qwen joint trials. Each trial used the
+same synthetic IDs 0 to 95 and eight new tokens, with a 16-token recent
+window. Values are the median of two warm requests and the peak PyTorch
+allocation for the selected backend. The separately tokenized text check
+used 278 input tokens.
+
+| Weight and cache | Backend | Warm request | Peak allocated |
+| --- | --- | ---: | ---: |
+| FP16 and FP16 | stock graph | 91.28 ms | 3.00 GiB |
+| FP16 and K8/V4 | KV graph | 102.12 ms | 3.00 GiB |
+| INT4 and K8/V4 | KV graph | 118.00 ms | 1.31 GiB |
+
+The throughput policy chose the first row. These are short warm requests
+on one GPU. They exclude setup and tokenization and do not measure task accuracy.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0
+
+The 1.15 through 1.19 milestones are combined in this release.
+
+- Select original, INT8 or INT4 decoder projections and original, K8/V8 or
+  K8/V4 caches under a serving budget. Plan causal prompt chunks when supported.
+- Optionally benchmark joint configurations and check held-out next-token
+  accuracy. Reports distinguish memory estimates and measured trials.
+- Add `load` and `TextModel` for local and Hub safetensors, QuantGran mixed
+  exports and loaded models. Generate text or token IDs and stream tokens.
+- Persist device-specific choices in optional JSON profiles and provide an
+  offline verification command. Preserve the existing 1.x entry points.
+
 ## 1.14.0
 
 - Combine the 1.13 and 1.14 milestones. Pass a loaded eval decoder to

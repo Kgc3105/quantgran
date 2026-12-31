@@ -1,0 +1,449 @@
+{
+  "version": "2.0.0",
+  "torch": "2.8.0+cu126",
+  "transformers": "5.18.0",
+  "synthetic": false,
+  "rows": [
+    {
+      "model_type": "qwen2",
+      "max_context": 512,
+      "objective": "balanced",
+      "hardware": {
+        "device": "cuda:0",
+        "name": "Quadro RTX 8000",
+        "capability": [
+          7,
+          5
+        ],
+        "free_bytes": 47294054400,
+        "total_bytes": 50753241088,
+        "reserved_bytes": 3286237184,
+        "allocated_bytes": 3088347136
+      },
+      "memory_budget": null,
+      "validation": null,
+      "dtype": "torch.float16",
+      "plan": {
+        "weights": "original",
+        "kv_cache": "original",
+        "chunk": null,
+        "weight_bytes": 3087429120,
+        "cache_bytes": 14680064,
+        "workspace_bytes": 66143744,
+        "margin_bytes": 268435456,
+        "estimated_bytes": 3436688384
+      },
+      "backend": "stock",
+      "profile_reused": false,
+      "measurements": {
+        "reference": {
+          "median_ms": 226.75920464098454,
+          "peak_allocated_bytes": 3125421568
+        },
+        "stock": {
+          "quality": {
+            "positions": 7,
+            "kl": 1.6025364908310057e-07,
+            "top1_agreement": 1.0
+          },
+          "median_ms": 93.88582035899162,
+          "peak_allocated_bytes": 3132468224
+        }
+      },
+      "trials": [],
+      "generated_tokens": 8,
+      "prompt_tokens": 278,
+      "max_new_tokens": 8,
+      "candidates": [
+        "reference",
+        "stock"
+      ]
+    },
+    {
+      "model_type": "qwen2",
+      "max_context": 512,
+      "objective": "balanced",
+      "hardware": {
+        "device": "cuda:0",
+        "name": "Quadro RTX 8000",
+        "capability": [
+          7,
+          5
+        ],
+        "free_bytes": 46996258816,
+        "total_bytes": 50753241088,
+        "reserved_bytes": 3510632448,
+        "allocated_bytes": 1275393024
+      },
+      "memory_budget": null,
+      "validation": null,
+      "dtype": "torch.float16",
+      "plan": {
+        "weights": "int4",
+        "kv_cache": "k8v4",
+        "chunk": 64,
+        "weight_bytes": 1204022784,
+        "cache_bytes": 6013952,
+        "workspace_bytes": 38159872,
+        "margin_bytes": 268435456,
+        "estimated_bytes": 1516632064
+      },
+      "backend": "kv_graph",
+      "profile_reused": false,
+      "measurements": {
+        "reference": {
+          "median_ms": 722.2855798900127,
+          "peak_allocated_bytes": 1547951104
+        },
+        "kv_graph": {
+          "quality": {
+            "positions": 7,
+            "kl": 1.4527839457808213e-07,
+            "top1_agreement": 1.0
+          },
+          "median_ms": 292.3250272870064,
+          "peak_allocated_bytes": 1320004608
+        }
+      },
+      "trials": [],
+      "generated_tokens": 8,
+      "prompt_tokens": 278,
+      "max_new_tokens": 8,
+      "candidates": [
+        "reference",
+        "kv_graph"
+      ]
+    },
+    {
+      "model_type": "qwen2",
+      "max_context": 512,
+      "objective": "memory",
+      "hardware": {
+        "device": "cuda:0",
+        "name": "Quadro RTX 8000",
+        "capability": [
+          7,
+          5
+        ],
+        "free_bytes": 48984358912,
+        "total_bytes": 50753241088,
+        "reserved_bytes": 1520435200,
+        "allocated_bytes": 1326511104
+      },
+      "memory_budget": null,
+      "validation": null,
+      "dtype": "torch.float16",
+      "plan": {
+        "weights": "int4",
+        "kv_cache": "k8v4",
+        "chunk": 256,
+        "weight_bytes": 1204022784,
+        "cache_bytes": 6013952,
+        "workspace_bytes": 61949440,
+        "margin_bytes": 268435456,
+        "estimated_bytes": 1540421632
+      },
+      "backend": "reference",
+      "profile_reused": false,
+      "measurements": {},
+      "trials": [],
+      "generated_tokens": 8,
+      "prompt_tokens": 278,
+      "max_new_tokens": 8,
+      "candidates": [
+        "reference"
+      ]
+    },
+    {
+      "model_type": "qwen2",
+      "max_context": 512,
+      "objective": "throughput",
+      "hardware": {
+        "device": "cuda:0",
+        "name": "Quadro RTX 8000",
+        "capability": [
+          7,
+          5
+        ],
+        "free_bytes": 46690074624,
+        "total_bytes": 50753241088,
+        "reserved_bytes": 3760193536,
+        "allocated_bytes": 3250222080
+      },
+      "memory_budget": null,
+      "validation": null,
+      "dtype": "torch.float16",
+      "plan": {
+        "weights": "original",
+        "kv_cache": "original",
+        "chunk": null,
+        "weight_bytes": 3087429120,
+        "cache_bytes": 14680064,
+        "workspace_bytes": 66143744,
+        "margin_bytes": 268435456,
+        "estimated_bytes": 3436688384
+      },
+      "backend": "stock",
+      "profile_reused": false,
+      "measurements": {
+        "reference": {
+          "median_ms": 228.2882947474718,
+          "peak_allocated_bytes": 3278776832
+        },
+        "stock": {
+          "quality": {
+            "positions": 7,
+            "kl": 1.6025364908310057e-07,
+            "top1_agreement": 1.0
+          },
+          "median_ms": 94.0534807741642,
+          "peak_allocated_bytes": 3285823488
+        }
+      },
+      "trials": [
+        {
+          "plan": {
+            "weights": "original",
+            "kv_cache": "original",
+            "chunk": null,
+            "weight_bytes": 3087429120,
+            "cache_bytes": 14680064,
+            "workspace_bytes": 66143744,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 3436688384
+          },
+          "backend": "stock",
+          "median_ms": 91.27753041684628,
+          "measurements": {
+            "reference": {
+              "median_ms": 228.30781154334545,
+              "peak_allocated_bytes": 3208898048
+            },
+            "stock": {
+              "quality": {
+                "positions": 7,
+                "kl": 1.4397766927245305e-05,
+                "top1_agreement": 1.0
+              },
+              "median_ms": 91.27753041684628,
+              "peak_allocated_bytes": 3217300992
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "original",
+            "kv_cache": "k8v8",
+            "chunk": null,
+            "weight_bytes": 3087429120,
+            "cache_bytes": 7791616,
+            "workspace_bytes": 66143744,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 3429799936
+          },
+          "backend": "reference",
+          "median_ms": 346.3036399334669,
+          "measurements": {
+            "reference": {
+              "median_ms": 346.3036399334669,
+              "peak_allocated_bytes": 3216442880
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "original",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "weight_bytes": 3087429120,
+            "cache_bytes": 6013952,
+            "workspace_bytes": 66143744,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 3428022272
+          },
+          "backend": "kv_graph",
+          "median_ms": 102.12227515876293,
+          "measurements": {
+            "reference": {
+              "median_ms": 377.51587480306625,
+              "peak_allocated_bytes": 3216127488
+            },
+            "kv_graph": {
+              "quality": {
+                "positions": 7,
+                "kl": 1.210622399447127e-05,
+                "top1_agreement": 1.0
+              },
+              "median_ms": 102.12227515876293,
+              "peak_allocated_bytes": 3224354304
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "int8",
+            "kv_cache": "original",
+            "chunk": null,
+            "weight_bytes": 1859120640,
+            "cache_bytes": 14680064,
+            "workspace_bytes": 93668864,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 2235905024
+          },
+          "backend": "stock",
+          "median_ms": 444.2255049943924,
+          "measurements": {
+            "reference": {
+              "median_ms": 1069.2928209900856,
+              "peak_allocated_bytes": 2006541824
+            },
+            "stock": {
+              "quality": {
+                "positions": 7,
+                "kl": 1.7951979590853334e-05,
+                "top1_agreement": 1.0
+              },
+              "median_ms": 444.2255049943924,
+              "peak_allocated_bytes": 2015665664
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "int8",
+            "kv_cache": "k8v8",
+            "chunk": null,
+            "weight_bytes": 1859120640,
+            "cache_bytes": 7791616,
+            "workspace_bytes": 93668864,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 2229016576
+          },
+          "backend": "reference",
+          "median_ms": 1193.4681069105864,
+          "measurements": {
+            "reference": {
+              "median_ms": 1193.4681069105864,
+              "peak_allocated_bytes": 2014086656
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "int8",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "weight_bytes": 1859120640,
+            "cache_bytes": 6013952,
+            "workspace_bytes": 93668864,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 2227238912
+          },
+          "backend": "kv_graph",
+          "median_ms": 455.7948485016823,
+          "measurements": {
+            "reference": {
+              "median_ms": 1221.3976848870516,
+              "peak_allocated_bytes": 2013771264
+            },
+            "kv_graph": {
+              "quality": {
+                "positions": 7,
+                "kl": 8.5395828820571e-06,
+                "top1_agreement": 1.0
+              },
+              "median_ms": 455.7948485016823,
+              "peak_allocated_bytes": 2022718976
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "int4",
+            "kv_cache": "original",
+            "chunk": null,
+            "weight_bytes": 1204022784,
+            "cache_bytes": 14680064,
+            "workspace_bytes": 93668864,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 1580807168
+          },
+          "backend": "stock",
+          "median_ms": 106.04332201182842,
+          "measurements": {
+            "reference": {
+              "median_ms": 393.72844994068146,
+              "peak_allocated_bytes": 1396073984
+            },
+            "stock": {
+              "quality": {
+                "positions": 7,
+                "kl": 1.1765190554788862e-05,
+                "top1_agreement": 1.0
+              },
+              "median_ms": 106.04332201182842,
+              "peak_allocated_bytes": 1404706304
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "int4",
+            "kv_cache": "k8v8",
+            "chunk": null,
+            "weight_bytes": 1204022784,
+            "cache_bytes": 7791616,
+            "workspace_bytes": 93668864,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 1573918720
+          },
+          "backend": "reference",
+          "median_ms": 513.216445222497,
+          "measurements": {
+            "reference": {
+              "median_ms": 513.216445222497,
+              "peak_allocated_bytes": 1403504128
+            }
+          }
+        },
+        {
+          "plan": {
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "weight_bytes": 1204022784,
+            "cache_bytes": 6013952,
+            "workspace_bytes": 93668864,
+            "margin_bytes": 268435456,
+            "estimated_bytes": 1572141056
+          },
+          "backend": "kv_graph",
+          "median_ms": 118.00235323607922,
+          "measurements": {
+            "reference": {
+              "median_ms": 543.5985922813416,
+              "peak_allocated_bytes": 1403188736
+            },
+            "kv_graph": {
+              "quality": {
+                "positions": 7,
+                "kl": 7.3579466725576986e-06,
+                "top1_agreement": 1.0
+              },
+              "median_ms": 118.00235323607922,
+              "peak_allocated_bytes": 1411759616
+            }
+          }
+        }
+      ],
+      "generated_tokens": 8,
+      "prompt_tokens": 278,
+      "max_new_tokens": 8,
+      "candidates": [
+        "reference",
+        "stock"
+      ]
+    }
+  ],
+  "wheel_sha256": "829ca8e0221ed7841aeeb5c80c01a2103181c2a1884cd4c736665e476b4653b3"
+}

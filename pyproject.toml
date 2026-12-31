@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quantgran"
 dynamic = ["version"]
-description = "Analyze LLM quantization error, screen bit widths and compare memory, speed and output quality"
+description = "Run memory-aware LLM inference and compare quantization accuracy, cache formats and latency"
 requires-python = ">=3.10"
 readme = "README.md"
 license = "Apache-2.0"

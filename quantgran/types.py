@@ -1,4 +1,4 @@
-"""Public types for the QuantGran 1.x Python interface.
+"""Public types for the QuantGran Python interface.
 
 The reports are ordinary dictionaries at runtime. Additional keys are allowed.
 """

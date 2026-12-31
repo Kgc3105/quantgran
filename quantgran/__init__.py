@@ -33,12 +33,14 @@ from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
 from .routing import profile_routing
 from .runtime import plan_runtime
 from .unified import InferenceEngine, detect_hardware
+from .serving import TextModel, load
 from .optimizer import optimize, OptimizedModel
 from .projections import compare_projections
 from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
+    "load", "TextModel",
     "fast_kv_session",
     "pack_int4_model",
     "KVConfig", "KVPlan", "kv_session", "plan_kv_cache",

@@ -1,4 +1,15 @@
-# Python API for QuantGran 1.x
+# Python API for QuantGran
+
+## Stable text inference in 2.x
+
+Use [load and TextModel](inference.md) for single-request text generation.
+The stable surface includes `load`, `generate`, `stream`, `tokenizer`, `summary`,
+`close` and the context manager. Minor releases may extend report dictionaries
+and add optional arguments. Backend names, timing results and internal profile
+formats may change. The previous checkpoint and loaded-model calls remain
+available. No migration is required for existing users.
+
+## Existing 1.x APIs
 
 See [KV cache compression](kv.md) for `KVConfig`, `KVPlan`, `plan_kv_cache`
 and `kv_session` in 1.8.
@@ -6,7 +17,7 @@ and `kv_session` in 1.8.
 See [inference planning](planner.md) for the callable `plan` API introduced in 1.5.
 
 The 1.x compatibility policy applies from **1.0.0** onward. For direct model
-loading, run `python -m pip install "quantgran[mixed]>=1.0,<2"`. The base
+loading from this checkout, run `python -m pip install ".[mixed]"`. The base
 installation supports planning, analysis, packing and restoration.
 
 ## Diagnosis and selection

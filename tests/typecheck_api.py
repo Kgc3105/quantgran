@@ -7,6 +7,12 @@ from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, Thr
 
 
 def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
+    with qg.load(model, objective="memory", kv_cache="k8v4") as text:
+        assert_type(text, qg.TextModel)
+        assert_type(text.generate("Hello"), str)
+        assert_type(text.generate(x), torch.Tensor)
+        assert_type(next(text.stream("Hello")), torch.Tensor)
+    qg.load(model, kv_cache="invalid")  # type: ignore[arg-type]
     engine = qg.optimize(model, objective="balanced")
     assert_type(engine, qg.InferenceEngine)
     assert_type(engine.generate(x), torch.Tensor)
