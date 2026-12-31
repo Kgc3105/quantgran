@@ -50,3 +50,40 @@ all floating output tensors and probes. Zero references and integer outputs
 require exact agreement. Validate task accuracy separately. Keep the model,
 weights, inputs during each forward, precision settings and CUDA stream stable.
 Use `plan_runtime` or `optimize` for checkpoint-based language model generation.
+
+## Automatic precision in 1.6
+
+```python
+from torch import nn
+
+net = nn.Sequential(nn.Linear(256, 512), nn.SiLU(), nn.Linear(512, 128)).eval()
+x, validation, test = [torch.randn(32, 256) for _ in range(3)]
+with qg.plan(net, x, objective="memory", precision="auto",
+             max_layer_relative_l2=.01, max_relative_l2=.03,
+             validation_inputs=(validation,), candidates=()) as run:
+    print(run.report()["selected_layers"])
+    prediction = run(test)
+```
+
+This mode requires an explicit whole-model error limit. A copy of the module
+structure observes up to 128 rows from the first call to each eligible Linear
+on the example. Layers with shared parameters, custom subclasses and unused
+layers stay unchanged. Avoid hooks and use models that support deepcopy.
+The source weights remain intact. Unchanged parameters are shared.
+
+The mixed policy chooses the smallest passing layer by stored bytes, then by
+relative L2. It compares uniform INT4, NF4, INT8 and, for FP32 sources, FP16
+and BF16. The planner also times separate floating-point policies when distinct.
+The original model competes with all policies. Pass e.g.
+`methods=("uniform", "gptq", "awq", "nf4", "int8")` for activation-calibrated
+four-bit alternatives. GPTQ requires a quadratic workspace in the input width.
+Packed formats require input widths divisible by 64 and use reference unpacking
+during inference. They can increase latency or peak memory. This greedy search
+does not enumerate every layer combination.
+
+Inspect `layer_calibration`, `calibration_error`, `precision_policies` and
+`selected_layers` in the report. The selected plan is in memory only. Use
+[`export_mixed`](mixed.md) for persistent checkpoint export with its own formats.
+The weight conversions leave the generation KV cache in its existing precision.
+For a reproducible comparison run `python examples/planner_smoke.py` with
+optional `--cuda` and `--output report.json`.

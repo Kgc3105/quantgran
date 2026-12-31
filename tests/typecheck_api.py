@@ -9,6 +9,8 @@ def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
     with qg.plan(model, x, objective="memory") as selected:
         assert_type(selected, qg.InferencePlan)
         assert_type(selected.selected, str)
+    with qg.plan(model, x, precision="auto", max_relative_l2=.02) as mixed:
+        assert_type(mixed, qg.InferencePlan)
     with qg.enhance(model, x, dynamic=True, max_shapes=2, cache=True) as run:
         assert_type(run, qg.EnhancedModel)
         run(x)

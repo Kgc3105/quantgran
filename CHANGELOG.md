@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Add in-memory precision planning for standard Linear layers using example activations.
+- Compare packed weights and reduced floating-point computation against the original model.
+
 ## 1.5.0
 
 - Add a callable inference planner with composed FX, compilation and CUDA Graph candidates.

@@ -14,6 +14,7 @@ import torch
 from .enhance import _Graph, _eligible, _inputs, _key, _map, _probe
 from .errors import BudgetError, InvalidInputError, QualityError, SessionError
 from ._fusion import fuse
+from ._precision import FORMATS, SUPPORTED, calibrate, materialize
 
 
 _DEFAULT = ("cuda_graph", "fusion", "fusion+cuda_graph")
@@ -74,13 +75,12 @@ def _measure(fn, args, kwargs, device, count, repeats):
     return median(samples)
 
 
-def _prepare(model, pipeline, examples, limit, budget, row, count, repeats):
+def _prepare(model, variant, pipeline, examples, limit, budget, row, count, repeats):
     start = perf_counter()
     args, kwargs = examples[0]
     values = (*args, *kwargs.values())
     device = values[0].device
     gpu = device.type == "cuda"
-    variant = model
     if pipeline.startswith("fusion"):
         variant, row["fusions"] = fuse(variant)
         # Include replaced submodules retained by FX in the storage accounting.
@@ -181,12 +181,17 @@ def plan(model: torch.nn.Module, example_inputs: Example, *,
          objective: Literal["latency", "throughput", "memory"] = "latency",
          candidates: tuple[str, ...] = _DEFAULT, repeats: int = 5,
          max_memory_gib: float | None = None, max_relative_l2: float | None = None,
-         validation_inputs: tuple[Example, ...] = ()) -> InferencePlan:
+         validation_inputs: tuple[Example, ...] = (),
+         precision: Literal["original", "auto"] = "original",
+         methods: tuple[str, ...] = FORMATS,
+         max_layer_relative_l2: float = 0.01) -> InferencePlan:
     """Time eager and optional pipelines. Keep only the fastest feasible implementation.
 
     The memory objective minimizes budgeted bytes first. CPU counts resident tensor
     storage only. CUDA adds live setup allocations and temporary warm allocations.
     Use deterministic, stateless evaluation modules and immutable tensor inputs.
+    Opt into activation-calibrated Linear replacements with precision="auto"
+    and an explicit max_relative_l2 for the whole model.
     """
     start = perf_counter()
     if not isinstance(model, torch.nn.Module) or any(m.training for m in model.modules()):
@@ -196,7 +201,13 @@ def plan(model: torch.nn.Module, example_inputs: Example, *,
     if (not isinstance(candidates, tuple) or any(c not in _PIPELINES for c in candidates)
             or len(set(candidates)) != len(candidates) or not isinstance(validation_inputs, tuple)):
         raise InvalidInputError("Use distinct supported pipeline names and a tuple of validation inputs")
-    for limit in (max_memory_gib, max_relative_l2):
+    if (precision not in ("original", "auto") or not isinstance(methods, tuple)
+            or not methods or any(m not in SUPPORTED for m in methods)
+            or len(set(methods)) != len(methods) or max_layer_relative_l2 is None):
+        raise InvalidInputError("Invalid precision policy, methods or layer tolerance")
+    if precision == "auto" and max_relative_l2 is None:
+        raise InvalidInputError("Set max_relative_l2 when enabling automatic precision")
+    for limit in (max_memory_gib, max_relative_l2, max_layer_relative_l2):
         if limit is not None and (type(limit) not in (int, float) or not math.isfinite(limit) or limit < 0):
             raise InvalidInputError("Expected finite nonnegative limits")
     if max_memory_gib == 0:
@@ -221,24 +232,46 @@ def plan(model: torch.nn.Module, example_inputs: Example, *,
         examples.append(_map(_probe, (args, kwargs)))
     count = 10 if objective == "throughput" else 1
     trials = []
+    policies, layers, samples = {}, [], {}
+    calibration_error = ""
     with torch.cuda.device(device) if device.type == "cuda" else nullcontext():
-        for name in ("eager", *candidates):
-            row = dict(name=name, status="ok")
-            trials.append(row)
+        if precision == "auto":
             try:
-                _prepare(model, name, examples, max_relative_l2, budget, row, count, repeats)
+                policies, layers, samples = calibrate(model, args, kwargs, methods, max_layer_relative_l2)
             except Exception as exc:
-                if name == "eager" and not isinstance(exc, (BudgetError, torch.cuda.OutOfMemoryError)):
-                    raise
-                row.update(status="budget" if isinstance(exc, (BudgetError, torch.cuda.OutOfMemoryError))
-                           else "rejected", reason=f"{type(exc).__name__}: {str(exc)[:200]}")
+                calibration_error = f"{type(exc).__name__}: {str(exc)[:200]}"
+
+        def build(policy):
+            if policy == "original":
+                return model
+            return materialize(model, policies[policy], samples)
+
+        for policy in ("original", *policies):
+            try:
+                variant = build(policy)
+            except Exception as exc:
+                trials.append(dict(name=policy, status="rejected", reason=f"Conversion failed: {str(exc)[:200]}"))
+                continue
+            for pipeline in ("eager", *candidates):
+                name = pipeline if policy == "original" else policy + "+" + pipeline
+                row = dict(name=name, status="ok", precision=policy, pipeline=pipeline)
+                trials.append(row)
+                try:
+                    _prepare(model, variant, pipeline, examples, max_relative_l2, budget, row, count, repeats)
+                except Exception as exc:
+                    if name == "eager" and not isinstance(exc, (BudgetError, torch.cuda.OutOfMemoryError)):
+                        raise
+                    row.update(status="budget" if isinstance(exc, (BudgetError, torch.cuda.OutOfMemoryError))
+                               else "rejected", reason=f"{type(exc).__name__}: {str(exc)[:200]}")
+            del variant
         ranked = sorted((r for r in trials if r["status"] == "ok"),
                         key=lambda r: (r["budget_bytes"] if objective == "memory" else 0, r["median_ms"]))
         # Rebuild one winner at a time so competing graph pools need not coexist.
         for winner in ranked:
             try:
                 final = {}
-                fn = _prepare(model, winner["name"], examples, max_relative_l2, budget, final, count, 1)
+                fn = _prepare(model, build(winner["precision"]), winner["pipeline"], examples,
+                              max_relative_l2, budget, final, count, 1)
                 break
             except Exception as exc:
                 winner.update(status="rejected", reason=f"Recheck failed: {str(exc)[:200]}")
@@ -247,6 +280,8 @@ def plan(model: torch.nn.Module, example_inputs: Example, *,
                 raise BudgetError("No verified pipeline fits the memory budget")
             raise SessionError("No inference pipeline passed verification")
     report = dict(selected=winner["name"], objective=objective, device=str(device), trials=trials,
+                  layer_calibration=layers, calibration_error=calibration_error, precision_policies=policies,
+                  selected_layers=policies.get(winner["precision"], {}),
                   budget_limit_bytes=budget, memory_scope="resident+warm" if device.type == "cuda" else "resident",
                   repeats=repeats, calls_per_sample=count, validation_count=len(examples),
                   final_budget_bytes=final["budget_bytes"], planning_ms=(perf_counter() - start) * 1000)
