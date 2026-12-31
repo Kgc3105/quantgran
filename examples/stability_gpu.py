@@ -143,7 +143,7 @@ def main():
         try:
             with tempfile.TemporaryDirectory() as td:
                 tiny(Path(td))
-                report["stress"] = stress(Path(td), "cuda")
+                report["stress"] = stress(Path(td), "cuda", record=lambda r: report.update(stress=r))
             save("1,000 requests, cancellations and reloads passed")
         except Exception as exc:
             failure("synthetic", "stress", exc)

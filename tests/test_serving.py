@@ -12,6 +12,15 @@ from quantgran._dispatch import fingerprint, read_profile, write_profile
 
 
 class Profiles(unittest.TestCase):
+    def test_decode_stream_reuse_and_device_isolation(self):
+        from threading import local
+        from quantgran import _streams
+        with patch.object(_streams, "_state", local()), patch("torch.cuda.Stream", side_effect=[object(), object()]) as create:
+            first = _streams.decode_stream(torch.device("cuda:0"))
+            self.assertIs(first, _streams.decode_stream(torch.device("cuda:0")))
+            self.assertIsNot(first, _streams.decode_stream(torch.device("cuda:1")))
+            self.assertEqual(create.call_count, 2)
+
     def test_hardware_and_policy_isolation(self):
         with tempfile.TemporaryDirectory() as td:
             folder = Path(td)

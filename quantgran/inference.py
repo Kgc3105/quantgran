@@ -16,6 +16,7 @@ from ._moe import MOE_TEXT
 from .decode_graph import FAMILIES, _check_graph_config, _DecodeState, qwen_decode_graph
 from .moe_cuda import moe_decode
 from .evaluation import _scores
+from ._streams import decode_stream
 
 _MOE_PATHS = ("moe", "moe_cached", "moe_graph")
 
@@ -102,7 +103,7 @@ def _moe_backend(model, prompt, count, name):
             or not 2 <= prompt.size(1) <= 2048):
         raise InvalidInputError("MoE graph requires a CUDA Qwen3-MoE prompt of length 2 to 2048 and at least two tokens")
     with torch.cuda.device(prompt.device):
-        stream = torch.cuda.Stream(device=prompt.device)
+        stream = decode_stream(prompt.device)
         stream.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(stream), moe_decode(model, prefill=True, cache_attention=True) as stats:
             state = _DecodeState(model, prompt, count - 1)

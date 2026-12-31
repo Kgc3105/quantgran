@@ -15,7 +15,7 @@ else:
     from verify_inference import tiny
 
 
-def stress(folder, device, requests=1000):
+def stress(folder, device, requests=1000, *, record=None):
     if requests < 10:
         raise ValueError("Use at least ten requests")
     cuda = str(device).startswith("cuda")
@@ -60,13 +60,17 @@ def stress(folder, device, requests=1000):
         released.append(sample())
         if ref() is not None:
             raise RuntimeError("Closed handle retained its model")
-    for series in (snapshots, released):
+    report = dict(version=qg.__version__, device=device, requests=requests, cancellations=cancelled,
+                  snapshots=snapshots, after_close=released, plan=plan)
+    if record is not None:
+        record(report)
+    for phase, series in (("generation", snapshots), ("reload", released)):
         if cuda and series[-1]["allocated"] - series[0]["allocated"] > 2**20:
-            raise RuntimeError("More than 1 MiB of live CUDA allocations accumulated")
+            growth = series[-1]["allocated"] - series[0]["allocated"]
+            raise RuntimeError(f"{phase} live CUDA allocations grew by {growth} bytes (limit 1 MiB)")
         if series[-1]["live_tensors"] > series[0]["live_tensors"] + 4:
             raise RuntimeError("Live tensor count increased by more than four")
-    return dict(version=qg.__version__, device=device, requests=requests, cancellations=cancelled,
-                snapshots=snapshots, after_close=released, plan=plan)
+    return report
 
 
 def main():
@@ -77,8 +81,8 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         tiny(Path(tmp))
-        report = stress(Path(tmp), args.device, args.requests)
-    args.output.write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
+        report = stress(Path(tmp), args.device, args.requests,
+                        record=lambda r: args.output.write_text(json.dumps(r, indent=2, allow_nan=False)+"\n"))
     print(report["requests"], "requests,", report["cancellations"], "cancellations, five reloads passed")
 
 

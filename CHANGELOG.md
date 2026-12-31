@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0rc4
+
+- Reuse the decode side stream per device and thread so serial graph sessions
+  avoid acquiring a new workspace on each reload. Save memory samples even
+  if a growth threshold fails.
+- Align grouped-query head expansion in the CPU cache-layout regression test
+  with its attention stand-in while retaining the FP16 error tolerances.
+
 ## 2.0.0rc3
 
 - Add a pinned PyTorch and Transformers combination to CI alongside the

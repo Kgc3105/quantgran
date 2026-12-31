@@ -16,6 +16,7 @@ from .inference import _Session, _validate
 from .kv import KVConfig, _KVDecoder, _pack
 from .types import Session
 from ._prefill import chunk_prefill, validate_chunk
+from ._streams import decode_stream
 
 
 class _Store:
@@ -333,7 +334,7 @@ def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens:
     if not prompt.is_cuda or torch.version.hip:
         raise InvalidInputError("Direct KV requires NVIDIA CUDA")
     with torch.inference_mode(), torch.cuda.device(prompt.device):
-        stream = torch.cuda.Stream(device=prompt.device)
+        stream = decode_stream(prompt.device)
         stream.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(stream):
             stats = {}

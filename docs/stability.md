@@ -33,6 +33,12 @@ tensors at all eleven request samples. The workload included 1,000 complete
 generations, 143 cancellations and five fresh loads. The GPU-only tests
 in the CPU suite are separate from the CPU stress result.
 
+The RC2 GPU stress run on a Quadro RTX 8000 crossed the 1 MiB growth limit.
+RC4 reuses a side stream per thread and device and records the allocation
+series for both phases. Run old and new wheels in **separate Python
+processes** using the same RC4 stress script for comparison. A short run
+does not establish stability for other CUDA builds or concurrent use.
+
 CI tests the installed wheel outside the checkout. The three jobs exercise
 the base package on Python 3.10, PyTorch 2.8.0 and Transformers 5.18.0 on
 3.11, and the current supported inference extras on 3.12. CI also checks
@@ -80,6 +86,27 @@ separately. The benchmark writes a checkpoint after each stage.
   from ranking complete endings by likelihood. Compare matched indices
   and report counts. A separate public greedy call records 32 output IDs.
   These small probes do not establish accuracy equivalence.
+
+## Quality observations during review
+
+Both tests used the same 128 continuation targets per model and the same
+32 examples per task in each precision pair. The 1.5B GPU run used RC2 and
+the 0.5B CPU run used RC3. This is a comparison within each model.
+
+| Model | Weights and KV | WikiText perplexity | Next token correct | ARC-Easy | HellaSwag letter probe |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Qwen2.5-1.5B | FP16 | 13.87 | 64/128 | 27/32 | 13/32 |
+| Qwen2.5-1.5B | INT4 and K8/V4 | 17.57 | 57/128 | 28/32 | 14/32 |
+| Qwen2.5-0.5B-Instruct | FP32 | 21.85 | 57/128 | 22/32 | 14/32 |
+| Qwen2.5-0.5B-Instruct | INT4 and K8/V4 | 27.24 | 52/128 | 22/32 | 11/32 |
+
+Perplexity rose by 26.6% and 24.7% respectively. Small differences on the
+multiple-choice probes do not establish preserved accuracy. To reproduce the
+CPU pair, use revision `7ae557604adf67be50417f59c2c2f167def9a775` and
+`examples.stability_gpu.quality` on the same windows as the GPU comparison.
+For accuracy-sensitive applications start with original precision or pass
+independent held-out IDs to `load` with `max_accuracy_loss`. That constraint
+measures next-token accuracy and does not bound perplexity.
 
 ## Troubleshooting
 

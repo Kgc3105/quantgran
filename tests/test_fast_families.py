@@ -85,7 +85,12 @@ class FamilyTests(unittest.TestCase):
                 with patch("quantgran.fast_kv._compatible"), patch("quantgran.fast_kv._kernel", return_value=reference):
                     direct = _DirectState(m, ids, 8, 4, 32, causal_mask=True)
                 for prompt in (ids, ids.flip(1), ids):
-                    tokens, expected = _probe(ref, prompt, 8)
+                    # The kernel stand-in above explicitly repeats KV heads. On Torch 2.8
+                    # native CPU GQA can select a different FP16 math path. Use the same
+                    # expansion in this cache-layout comparison, including prefill.
+                    with patch("transformers.integrations.sdpa_attention.use_gqa_in_sdpa",
+                               new=lambda *args, **kwargs: False):
+                        tokens, expected = _probe(ref, prompt, 8)
                     actual_tokens, actual = _probe(direct, prompt, 8, tokens)
                     torch.testing.assert_close(actual_tokens[0], tokens[0])
                     torch.testing.assert_close(actual, expected, atol=.002, rtol=.002)

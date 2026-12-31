@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import torch
 
 from .cuda_nf4 import qwen_nf4_decode
+from ._streams import decode_stream
 
 
 FAMILIES = ("qwen2", "qwen3", "qwen3_5_text", "llama", "mistral")
@@ -146,7 +147,7 @@ def qwen_decode_graph(model: torch.nn.Module, ids: torch.Tensor, *, max_steps: i
     if model.config.model_type == "qwen3_moe":
         raise ValueError("Use inference_session with backend='moe_graph' for packed MoE models")
     with torch.cuda.device(ids.device), torch.inference_mode():
-        stream = torch.cuda.Stream(device=ids.device)
+        stream = decode_stream(ids.device)
         stream.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(stream):
             kernels = (nullcontext() if backend == "stock" else
