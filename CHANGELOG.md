@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2
+
+- Add opt-in direct K8/V4 attention with a fused ring update, split softmax,
+  CUDA Graph replay and measured block selection for FP16 Qwen2 and Llama.
+- Include a reproducible benchmark with profiler counts and matched FP16 controls.
+
 ## 1.8.0
 
 - Pack full-attention keys and values independently at four or eight bits and retain recent tokens.

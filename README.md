@@ -13,6 +13,8 @@ Version 1.7 adds [optional Triton pipelines](docs/triton.md)
 for NVIDIA GPUs. The default installation still works without Triton.
 Version 1.8 adds [INT4 and INT8 KV caches](docs/kv.md) for eager generation
 with independent key and value settings and a high-precision recent window.
+The local 1.9.2 build adds [direct K8/V4 attention](docs/kv.md#direct-attention)
+for fixed-shape FP16 Qwen2 and Llama generation on NVIDIA GPUs.
 
 For the development checkout, install with `python -m pip install .` and see
 [inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).

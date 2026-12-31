@@ -100,3 +100,85 @@ not deliver a consistent speed improvement. At 4,096 tokens, the 60% KV
 storage saving with INT8 keys and INT4 values corresponded to about 63 MiB
 less peak allocation for the entire workload. Each length used one generated
 train-record prompt. These short checks cannot establish task accuracy.
+
+## Direct attention
+
+In 1.9.2 use a standard FP16 Qwen2 or Llama decoder in evaluation mode
+on one NVIDIA GPU with Triton. Supply one unpadded prompt longer than the
+recent window and request at least two new tokens. Keep weights, device and
+stream fixed throughout the session. Use standard rotary embeddings and full
+attention, without hooks or sliding windows. Supported head widths are 32,
+64 and 128.
+
+```python
+import quantgran as qg
+
+with qg.fast_kv_session(model, prompt_ids, recent_tokens=64, new_tokens=32) as run:
+    print(run.backend, run.measurements)
+    output = run.generate(prompt_ids)
+```
+
+Auto compares the PyTorch K8/V4 reference against CUDA Graph replay at
+32, 64 and 128 tokens per tile. It checks up to eight forced positions
+against the quantized reference (mean forward KL at most 0.005 and at least
+95% top-1 agreement), then ranks warm greedy decode time. Compilation,
+capture and prefill are excluded. Reuse a session for repeated requests.
+The reference remains available when CUDA is unavailable or no candidate
+passes. This check cannot guarantee task accuracy or FP16 agreement.
+
+Explicit `backend="direct"` and `backend="graph"` skip tuning and verification.
+For SDPA prompts of up to 4,096 tokens, `causal_mask=True` explicitly supplies
+a triangular prefill mask for the direct pipelines. The default uses the
+model's native prefill. A mask costs one byte per pair of prompt tokens and
+can change which attention implementation PyTorch uses.
+
+Set `block=64` to fix the tile width. The fused update packs one old token
+and stores the incoming token in a circular buffer. Each layer needs one
+additional high-precision slot to keep the retiring token exact for the current
+query. Each query head computes partial softmax results directly from
+compressed history and the exact ring. A second reduction merges partial
+results using their maxima and denominators. The workspace is shared across
+layers. Cache bytes exclude workspace, graph pools and weights.
+
+Run `python examples/kv_direct.py --cuda --checkpoint ./model --output results.json`
+from an installed checkout. Inspect the JSON for a failure field before
+interpreting measurements. The example uses separate warm timings for each
+path and collects one profiler trace outside the timed region.
+
+### Direct attention results
+
+The [offline report with source code](../benchmarks/kv-direct-rtx8000.html)
+compares the [first complete run](../benchmarks/kv-direct-rtx8000.json) with
+the [follow-up including explicit causal masking](../benchmarks/kv-direct-mask-rtx8000.json).
+Both used the same Qwen2.5-1.5B snapshot, FP16 weights, 64-token window and
+Quadro RTX 8000 as above. Triton was 3.4.0. All three tile sizes passed 70
+updates with identical packed codes versus the PyTorch reference. The maximum
+relative L2 error of the attention outputs in these synthetic tests was 0.000228
+or less. The first implementation had a one-code rounding mismatch, corrected
+by computing scales using FP32 reciprocals before either complete run.
+
+| Follow-up path | 512 tokens, tok/s | 4,096 tokens, tok/s | 4,096 prefill ms | Peak MiB at 4,096 |
+| --- | ---: | ---: | ---: | ---: |
+| FP16 eager | 37.04 | 29.02 | 846 | 5020 |
+| PyTorch K8/V4 | 17.01 | 16.84 | 853 | 4957 |
+| FP16 graph | 103.50 | 59.47 | 323 | 3351 |
+| Fused update, expansion and SDPA | 24.55 | 24.33 | 857 | 4957 |
+| Direct K8/V4, 64 | 33.35 | 33.30 | 858 | 4957 |
+| Direct graph, 64 | 117.86 | 91.90 | 899 | 4957 |
+| Direct graph, 64, explicit mask | 117.68 | 91.01 | 336 | 3283 |
+
+The last row uses `backend="graph", block=64, causal_mask=True`. The 4,096
+case used 45.01 MiB of cache plus 0.39 MiB of shared reduction scratch,
+compared with 112.44 MiB of FP16 KV. Peak allocated memory fell by 67 MiB
+versus the FP16 graph. Estimated warm time for prefill and 16 decode steps
+was 512 ms versus 592 ms, adding the medians. Setup took 1.89 s and 1.86 s
+respectively. Reuse the session to amortize setup. The explicit mask changed
+mean forward KL from 0.000699 to 0.000862 at 4,096. Top-1 predictions matched
+the FP16 reference at all 16 forced positions at both lengths. This is a small
+verification set. Evaluate quality on your workload before deployment.
+
+One profiled 512-token decode step recorded 2,823 host kernel launches for
+the PyTorch K8/V4 path and 1,058 for direct attention. Replaying the captured
+step used a single host graph submission. The graph still executes multiple
+GPU kernels. The isolated update experiment includes a manual decoder and
+SDPA, so the speed difference cannot be attributed solely to one kernel.

@@ -25,6 +25,7 @@ from .throughput import measure_throughput, window_perplexity
 from .experimental import qwen_nf4_decode, qwen_decode_graph, moe_decode, benchmark_moe
 from .inference import inference_options, inference_session, qwen_inference
 from .kv import KVConfig, KVPlan, kv_session, plan_kv_cache
+from .fast_kv import fast_kv_session
 from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
@@ -36,6 +37,7 @@ from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
+    "fast_kv_session",
     "KVConfig", "KVPlan", "kv_session", "plan_kv_cache",
     "InferencePlan", "plan",
     "enhance", "EnhancedModel", "diagnose", "Diagnosis",

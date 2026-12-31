@@ -41,6 +41,8 @@ def use_model(path: str, ids: torch.Tensor) -> None:
             assert_type(next(session.stream(tokens)), torch.Tensor)
     model = qg.load_mixed("./out")
     assert_type(qg.plan_kv_cache(model, ids), qg.KVPlan)
+    with qg.fast_kv_session(model, ids, backend="auto") as fast:
+        assert_type(fast, Session)
     with qg.kv_session(model, ids, config=qg.KVConfig(8, 4)) as kv:
         assert_type(kv, Session)
         assert_type(kv.generate(ids), torch.Tensor)

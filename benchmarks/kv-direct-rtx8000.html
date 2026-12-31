@@ -1,0 +1,1235 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantGran · K8/V4 experiment</title><style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui;margin:auto;max-width:1100px;padding:4vw 3vw;color:#182d39;background:#fafcfc}
+h1,h2{line-height:1.12;letter-spacing:-.035em}h1{font-size:clamp(34px,5vw,58px);margin:.3em 0}
+h2{margin-top:2em}small,th{color:#526d77}b,summary,a{color:#00655c}summary{cursor:pointer;padding:12px 0}
+table{border-collapse:collapse;background:white;font-variant-numeric:tabular-nums;font-size:14px;width:100%}
+th,td{text-align:right;padding:10px 12px;border-bottom:1px solid #dae4e6;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}td:nth-child(2){min-width:135px}
+section,pre{overflow:auto}i{display:block;height:7px;border-radius:2px;margin-top:4px}
+pre{font:13px/1.55 monospace;background:#102535;color:#daf7f1;padding:18px;max-height:65vh}
+p{max-width:850px}article{background:#e3f4f0;border-left:4px solid #078876;padding:16px 20px}
+</style><body><b>QUANTGRAN &nbsp; / &nbsp; 1.9.2</b><h1>Direct K8/V4 attention</h1><p>Qwen2.5-1.5B · Quadro RTX 8000 · PyTorch 2.8.0+cu126 · Triton 3.4.0</p><p>Median warm decode speed over 3 runs of 16 steps. Batch size one, FP16 weights, 64 recent tokens. Setup and prefill are timed separately. Quality compares logits along the same FP16 token history. Tile sizes are in tokens. <a href='#code'>Read the source</a></p><h2>512 prompt tokens</h2><article><b>Direct graph · 32</b> ran at 6.98× the K8/V4 eager rate and 1.15× the FP16 graph rate. KV storage fell 53.4% relative to FP16.</article><p>With 64-token tiles the explicit mask changed prefill from 58.1 to 51.1 ms. Warm decode reached <b>117.68 tokens/s</b> with the mask. Cache storage was 6.73 MiB plus 0.06 MiB shared scratch.</p><section><table><tr><th>Path</th><th>Tokens/s</th><th>KV MiB</th><th>Peak MiB</th><th>Setup ms</th><th>Prefill ms</th><th>Request ms*</th><th>KL to FP16</th><th>Top-1</th></tr><tr><td>FP16 eager</td><td>37.04<i style='width:31.20%;background:#6084a3'></i></td><td>14.44</td><td>3023.1</td><td>0.0</td><td>43.3</td><td>475.3</td><td>0.000000</td><td>100.00%</td></tr><tr><td>K8/V4 eager (1.8)</td><td>17.01<i style='width:14.33%;background:#6084a3'></i></td><td>6.71</td><td>3016.3</td><td>0.1</td><td>57.6</td><td>998.4</td><td>0.000010</td><td>100.00%</td></tr><tr><td>FP16 graph</td><td>103.50<i style='width:87.18%;background:#6084a3'></i></td><td>14.44</td><td>3009.1</td><td>501.8</td><td>37.1</td><td>191.7</td><td>0.000000</td><td>100.00%</td></tr><tr><td>Fused update + SDPA</td><td>24.55<i style='width:20.68%;background:#6084a3'></i></td><td>6.73</td><td>3016.4</td><td>13.9</td><td>57.3</td><td>709.0</td><td>0.000010</td><td>100.00%</td></tr><tr><td>Direct attention</td><td>33.35<i style='width:28.09%;background:#6084a3'></i></td><td>6.73</td><td>3016.4</td><td>3.1</td><td>57.3</td><td>537.1</td><td>0.000010</td><td>100.00%</td></tr><tr><td>Direct graph · 32</td><td>118.72<i style='width:100.00%;background:#147e75'></i></td><td>6.73</td><td>3016.5</td><td>618.1</td><td>59.3</td><td>194.0</td><td>0.000010</td><td>100.00%</td></tr><tr><td>Direct graph · 64</td><td>117.86<i style='width:99.28%;background:#147e75'></i></td><td>6.73</td><td>3016.4</td><td>591.1</td><td>58.1</td><td>193.9</td><td>0.000010</td><td>100.00%</td></tr><tr><td>Direct graph · 128</td><td>117.46<i style='width:98.93%;background:#147e75'></i></td><td>6.73</td><td>3016.4</td><td>576.7</td><td>57.2</td><td>193.4</td><td>0.000010</td><td>100.00%</td></tr><tr><td>Direct graph · 64 + mask</td><td>117.68<i style='width:99.12%;background:#6084a3'></i></td><td>6.73</td><td>3001.4</td><td>536.0</td><td>51.1</td><td>187.1</td><td>0.000009</td><td>100.00%</td></tr></table></section><small>* Approximate warm request, median prefill plus 16 median decode steps. Setup is excluded. Scroll horizontally for quality metrics.</small><details><summary>Raw measurements and profiler counts</summary><pre>{
+  &quot;fp16&quot;: {
+    &quot;ms&quot;: [
+      27.42788102477789,
+      26.99523000046611,
+      26.84350754134357
+    ],
+    &quot;tokens_s&quot;: 37.04358140244531,
+    &quot;prefill_ms&quot;: 43.34397614002228,
+    &quot;peak_bytes&quot;: 3169939456,
+    &quot;setup_ms&quot;: 0.02991408109664917,
+    &quot;kl&quot;: 0.0,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;profile&quot;: {
+      &quot;cudaLaunchKernel&quot;: {
+        &quot;count&quot;: 1563,
+        &quot;cpu_total_us&quot;: 9428.037999999913,
+        &quot;device_total_us&quot;: 0
+      },
+      &quot;aten::copy_&quot;: {
+        &quot;count&quot;: 314,
+        &quot;cpu_total_us&quot;: 3916.282000000015,
+        &quot;device_total_us&quot;: 804.4330000000323
+      },
+      &quot;aten::cat&quot;: {
+        &quot;count&quot;: 113,
+        &quot;cpu_total_us&quot;: 2058.9619999999545,
+        &quot;device_total_us&quot;: 265.7910000000088
+      },
+      &quot;aten::clone&quot;: {
+        &quot;count&quot;: 56,
+        &quot;cpu_total_us&quot;: 1313.1319999999887,
+        &quot;device_total_us&quot;: 311.1339999999991
+      }
+    }
+  },
+  &quot;reference&quot;: {
+    &quot;ms&quot;: [
+      58.7060337420553,
+      58.7962931022048,
+      58.936228044331074
+    ],
+    &quot;tokens_s&quot;: 17.007874939695835,
+    &quot;prefill_ms&quot;: 57.623401284217834,
+    &quot;peak_bytes&quot;: 3162845184,
+    &quot;setup_ms&quot;: 0.10627880692481995,
+    &quot;kl&quot;: 1.0046988859349709e-05,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 0.0,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7031808,
+    &quot;original_bytes&quot;: 15138816,
+    &quot;profile&quot;: {
+      &quot;cudaLaunchKernel&quot;: {
+        &quot;count&quot;: 2823,
+        &quot;cpu_total_us&quot;: 16314.223999999822,
+        &quot;device_total_us&quot;: 0
+      },
+      &quot;aten::copy_&quot;: {
+        &quot;count&quot;: 734,
+        &quot;cpu_total_us&quot;: 9076.003999999972,
+        &quot;device_total_us&quot;: 2057.780999999901
+      },
+      &quot;aten::cat&quot;: {
+        &quot;count&quot;: 197,
+        &quot;cpu_total_us&quot;: 4731.621000000044,
+        &quot;device_total_us&quot;: 567.1059999999713
+      },
+      &quot;kv_append&quot;: {
+        &quot;count&quot;: 56,
+        &quot;cpu_total_us&quot;: 0,
+        &quot;device_total_us&quot;: 35566.895
+      },
+      &quot;aten::amax&quot;: {
+        &quot;count&quot;: 56,
+        &quot;cpu_total_us&quot;: 1081.6400000000226,
+        &quot;device_total_us&quot;: 243.86399999996456
+      },
+      &quot;aten::round&quot;: {
+        &quot;count&quot;: 56,
+        &quot;cpu_total_us&quot;: 800.2640000000451,
+        &quot;device_total_us&quot;: 83.2650000000558
+      },
+      &quot;aten::clone&quot;: {
+        &quot;count&quot;: 112,
+        &quot;cpu_total_us&quot;: 2471.9569999999676,
+        &quot;device_total_us&quot;: 530.2989999999731
+      },
+      &quot;aten::stack&quot;: {
+        &quot;count&quot;: 28,
+        &quot;cpu_total_us&quot;: 1497.7780000000362,
+        &quot;device_total_us&quot;: 139.23600000002807
+      }
+    }
+  },
+  &quot;fp16_graph&quot;: {
+    &quot;ms&quot;: [
+      9.658370167016983,
+      9.667664067819715,
+      9.662112919613719
+    ],
+    &quot;tokens_s&quot;: 103.49703096204126,
+    &quot;prefill_ms&quot;: 37.12492063641548,
+    &quot;peak_bytes&quot;: 3155219968,
+    &quot;setup_ms&quot;: 501.8341466784477,
+    &quot;kl&quot;: 2.0253534529448658e-08,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 1.0560628895052965e-05,
+    &quot;packed_top1&quot;: 1.0
+  },
+  &quot;expanded_64&quot;: {
+    &quot;ms&quot;: [
+      40.907053742557764,
+      40.73225031606853,
+      40.488352067768574
+    ],
+    &quot;tokens_s&quot;: 24.550570917156236,
+    &quot;prefill_ms&quot;: 57.29607492685318,
+    &quot;peak_bytes&quot;: 3162941440,
+    &quot;setup_ms&quot;: 13.94413411617279,
+    &quot;kl&quot;: 1.010017502042319e-05,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 4.3040756573277493e-08,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7060480,
+    &quot;workspace_bytes&quot;: 62400
+  },
+  &quot;direct_64&quot;: {
+    &quot;ms&quot;: [
+      29.981602216139436,
+      29.997097561135888,
+      29.738998506218195
+    ],
+    &quot;tokens_s&quot;: 33.353787859332236,
+    &quot;prefill_ms&quot;: 57.34514072537422,
+    &quot;peak_bytes&quot;: 3162941440,
+    &quot;setup_ms&quot;: 3.107655793428421,
+    &quot;kl&quot;: 9.844775643912047e-06,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 4.7608161195722064e-08,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7060480,
+    &quot;workspace_bytes&quot;: 62400,
+    &quot;profile&quot;: {
+      &quot;cudaLaunchKernel&quot;: {
+        &quot;count&quot;: 1058,
+        &quot;cpu_total_us&quot;: 6428.42900000007,
+        &quot;device_total_us&quot;: 0
+      },
+      &quot;aten::copy_&quot;: {
+        &quot;count&quot;: 119,
+        &quot;cpu_total_us&quot;: 1614.0259999999917,
+        &quot;device_total_us&quot;: 242.10200000003715
+      },
+      &quot;aten::cat&quot;: {
+        &quot;count&quot;: 57,
+        &quot;cpu_total_us&quot;: 1072.025999999993,
+        &quot;device_total_us&quot;: 139.5810000000074
+      }
+    }
+  },
+  &quot;graph_32&quot;: {
+    &quot;ms&quot;: [
+      8.42320709489286,
+      8.422128157690167,
+      8.42541316524148
+    ],
+    &quot;tokens_s&quot;: 118.71962647176487,
+    &quot;prefill_ms&quot;: 59.275347739458084,
+    &quot;peak_bytes&quot;: 3162992640,
+    &quot;setup_ms&quot;: 618.1440278887749,
+    &quot;kl&quot;: 9.973300974641917e-06,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 2.3423257526183315e-08,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7060480,
+    &quot;workspace_bytes&quot;: 112320
+  },
+  &quot;graph_64&quot;: {
+    &quot;ms&quot;: [
+      8.484582649543881,
+      8.481263415887952,
+      8.495814632624388
+    ],
+    &quot;tokens_s&quot;: 117.86083550659484,
+    &quot;prefill_ms&quot;: 58.11461806297302,
+    &quot;peak_bytes&quot;: 3162942464,
+    &quot;setup_ms&quot;: 591.1459438502789,
+    &quot;kl&quot;: 9.844775643912047e-06,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 4.7608161195722064e-08,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7060480,
+    &quot;workspace_bytes&quot;: 62400,
+    &quot;profile&quot;: {
+      &quot;cudaGraphLaunch&quot;: {
+        &quot;count&quot;: 1,
+        &quot;cpu_total_us&quot;: 4692.65,
+        &quot;device_total_us&quot;: 0
+      }
+    }
+  },
+  &quot;graph_128&quot;: {
+    &quot;ms&quot;: [
+      8.506897138431668,
+      8.517856011167169,
+      8.513880195096135
+    ],
+    &quot;tokens_s&quot;: 117.45525859947908,
+    &quot;prefill_ms&quot;: 57.19545856118202,
+    &quot;peak_bytes&quot;: 3162911744,
+    &quot;setup_ms&quot;: 576.6869857907295,
+    &quot;kl&quot;: 1.0247691612887915e-05,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 3.002003832317505e-08,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7060480,
+    &quot;workspace_bytes&quot;: 31200
+  },
+  &quot;masked_64&quot;: {
+    &quot;ms&quot;: [
+      8.488549385219812,
+      8.497622329741716,
+      8.512616157531738
+    ],
+    &quot;tokens_s&quot;: 117.67997696249638,
+    &quot;prefill_ms&quot;: 51.11867934465408,
+    &quot;peak_bytes&quot;: 3147207168,
+    &quot;setup_ms&quot;: 536.0336042940617,
+    &quot;kl&quot;: 9.19605714960157e-06,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 1.4392123823000393e-07,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 7060480,
+    &quot;workspace_bytes&quot;: 62400
+  }
+}</pre></details><details><summary>Repeatability · first run vs follow-up</summary><section><table><tr><th>Path</th><th>First tokens/s</th><th>Follow-up tokens/s</th><th>First prefill ms</th><th>Follow-up prefill ms</th></tr><tr><td>FP16 eager</td><td>36.92</td><td>37.04</td><td>40.3</td><td>43.3</td></tr><tr><td>K8/V4 eager (1.8)</td><td>16.88</td><td>17.01</td><td>58.2</td><td>57.6</td></tr><tr><td>FP16 graph</td><td>103.76</td><td>103.50</td><td>35.4</td><td>37.1</td></tr><tr><td>Fused update + SDPA</td><td>24.44</td><td>24.55</td><td>58.4</td><td>57.3</td></tr><tr><td>Direct attention</td><td>33.13</td><td>33.35</td><td>57.9</td><td>57.3</td></tr><tr><td>Direct graph · 32</td><td>118.94</td><td>118.72</td><td>58.1</td><td>59.3</td></tr><tr><td>Direct graph · 64</td><td>118.15</td><td>117.86</td><td>58.5</td><td>58.1</td></tr><tr><td>Direct graph · 128</td><td>117.81</td><td>117.46</td><td>57.8</td><td>57.2</td></tr></table></section></details><h2>4,096 prompt tokens</h2><article><b>Direct graph · 64</b> ran at 5.46× the K8/V4 eager rate and 1.55× the FP16 graph rate. KV storage fell 60.0% relative to FP16.</article><p>With 64-token tiles the explicit mask changed prefill from 899.4 to 336.1 ms. Warm decode reached <b>91.01 tokens/s</b> with the mask. Cache storage was 45.01 MiB plus 0.39 MiB shared scratch.</p><section><table><tr><th>Path</th><th>Tokens/s</th><th>KV MiB</th><th>Peak MiB</th><th>Setup ms</th><th>Prefill ms</th><th>Request ms*</th><th>KL to FP16</th><th>Top-1</th></tr><tr><td>FP16 eager</td><td>29.02<i style='width:31.57%;background:#6084a3'></i></td><td>112.44</td><td>5020.3</td><td>0.0</td><td>846.3</td><td>1397.7</td><td>0.000000</td><td>100.00%</td></tr><tr><td>K8/V4 eager (1.8)</td><td>16.84<i style='width:18.32%;background:#6084a3'></i></td><td>44.99</td><td>4957.0</td><td>0.1</td><td>852.6</td><td>1803.0</td><td>0.000639</td><td>100.00%</td></tr><tr><td>FP16 graph</td><td>59.47<i style='width:64.71%;background:#6084a3'></i></td><td>112.44</td><td>3350.8</td><td>1861.5</td><td>323.3</td><td>592.3</td><td>0.000001</td><td>100.00%</td></tr><tr><td>Fused update + SDPA</td><td>24.33<i style='width:26.47%;background:#6084a3'></i></td><td>45.01</td><td>4957.4</td><td>6.2</td><td>856.6</td><td>1514.3</td><td>0.000732</td><td>100.00%</td></tr><tr><td>Direct attention</td><td>33.30<i style='width:36.23%;background:#6084a3'></i></td><td>45.01</td><td>4957.4</td><td>14.8</td><td>858.2</td><td>1338.7</td><td>0.000699</td><td>100.00%</td></tr><tr><td>Direct graph · 32</td><td>82.90<i style='width:90.20%;background:#147e75'></i></td><td>45.01</td><td>4957.8</td><td>4674.6</td><td>868.7</td><td>1061.7</td><td>0.000698</td><td>100.00%</td></tr><tr><td>Direct graph · 64</td><td>91.90<i style='width:100.00%;background:#147e75'></i></td><td>45.01</td><td>4957.4</td><td>4655.8</td><td>899.4</td><td>1073.5</td><td>0.000699</td><td>100.00%</td></tr><tr><td>Direct graph · 128</td><td>89.94<i style='width:97.86%;background:#147e75'></i></td><td>45.01</td><td>4957.2</td><td>4698.3</td><td>865.7</td><td>1043.6</td><td>0.000644</td><td>100.00%</td></tr><tr><td>Direct graph · 64 + mask</td><td>91.01<i style='width:99.03%;background:#6084a3'></i></td><td>45.01</td><td>3283.4</td><td>1894.4</td><td>336.1</td><td>511.9</td><td>0.000862</td><td>100.00%</td></tr></table></section><small>* Approximate warm request, median prefill plus 16 median decode steps. Setup is excluded. Scroll horizontally for quality metrics.</small><details><summary>Raw measurements and profiler counts</summary><pre>{
+  &quot;fp16&quot;: {
+    &quot;ms&quot;: [
+      34.47136492468417,
+      34.46134552359581,
+      34.39625771716237
+    ],
+    &quot;tokens_s&quot;: 29.018019604466584,
+    &quot;prefill_ms&quot;: 846.3002219796181,
+    &quot;peak_bytes&quot;: 5264177152,
+    &quot;setup_ms&quot;: 0.031478703022003174,
+    &quot;kl&quot;: 0.0,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true
+  },
+  &quot;reference&quot;: {
+    &quot;ms&quot;: [
+      59.39781456254423,
+      59.53529104590416,
+      59.261641232296824
+    ],
+    &quot;tokens_s&quot;: 16.835636249664173,
+    &quot;prefill_ms&quot;: 852.6078648865223,
+    &quot;peak_bytes&quot;: 5197740032,
+    &quot;setup_ms&quot;: 0.1108609139919281,
+    &quot;kl&quot;: 0.0006391385140887859,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 0.0,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47172608,
+    &quot;original_bytes&quot;: 117899264
+  },
+  &quot;fp16_graph&quot;: {
+    &quot;ms&quot;: [
+      16.57635346055031,
+      16.957611544057727,
+      16.814870992675424
+    ],
+    &quot;tokens_s&quot;: 59.471166947138705,
+    &quot;prefill_ms&quot;: 323.3027532696724,
+    &quot;peak_bytes&quot;: 3513529856,
+    &quot;setup_ms&quot;: 1861.458644270897,
+    &quot;kl&quot;: 7.99269616504891e-07,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 0.0006374475734655662,
+    &quot;packed_top1&quot;: 1.0
+  },
+  &quot;expanded_64&quot;: {
+    &quot;ms&quot;: [
+      41.2222477607429,
+      41.01447341963649,
+      41.106596356257796
+    ],
+    &quot;tokens_s&quot;: 24.326995875146608,
+    &quot;prefill_ms&quot;: 856.567095965147,
+    &quot;peak_bytes&quot;: 5198215168,
+    &quot;setup_ms&quot;: 6.1855800449848175,
+    &quot;kl&quot;: 0.000731561583140767,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 3.4397246984159236e-06,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47201280,
+    &quot;workspace_bytes&quot;: 411840
+  },
+  &quot;direct_64&quot;: {
+    &quot;ms&quot;: [
+      30.010994523763657,
+      30.03242937847972,
+      30.251314165070653
+    ],
+    &quot;tokens_s&quot;: 33.29733959905914,
+    &quot;prefill_ms&quot;: 858.202338218689,
+    &quot;peak_bytes&quot;: 5198215168,
+    &quot;setup_ms&quot;: 14.775756746530533,
+    &quot;kl&quot;: 0.0006993376539994491,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 3.2478654050473017e-06,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47201280,
+    &quot;workspace_bytes&quot;: 411840
+  },
+  &quot;graph_32&quot;: {
+    &quot;ms&quot;: [
+      12.19741883687675,
+      11.347650783136487,
+      12.063324451446533
+    ],
+    &quot;tokens_s&quot;: 82.89588861054702,
+    &quot;prefill_ms&quot;: 868.6921820044518,
+    &quot;peak_bytes&quot;: 5198615552,
+    &quot;setup_ms&quot;: 4674.599923193455,
+    &quot;kl&quot;: 0.0006976447230528164,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 2.313882152744727e-06,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47201280,
+    &quot;workspace_bytes&quot;: 811200
+  },
+  &quot;graph_64&quot;: {
+    &quot;ms&quot;: [
+      10.848370147868991,
+      10.88081207126379,
+      11.667066486552358
+    ],
+    &quot;tokens_s&quot;: 91.90490502459818,
+    &quot;prefill_ms&quot;: 899.3994891643524,
+    &quot;peak_bytes&quot;: 5198216192,
+    &quot;setup_ms&quot;: 4655.84209933877,
+    &quot;kl&quot;: 0.0006993376539994491,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 3.2478654050473017e-06,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47201280,
+    &quot;workspace_bytes&quot;: 411840
+  },
+  &quot;graph_128&quot;: {
+    &quot;ms&quot;: [
+      11.094510555267334,
+      12.016832595691085,
+      11.118394788354635
+    ],
+    &quot;tokens_s&quot;: 89.94104086386609,
+    &quot;prefill_ms&quot;: 865.7229766249657,
+    &quot;peak_bytes&quot;: 5198010368,
+    &quot;setup_ms&quot;: 4698.2903480529785,
+    &quot;kl&quot;: 0.0006439463475182323,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 5.964851039538432e-07,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47201280,
+    &quot;workspace_bytes&quot;: 205920
+  },
+  &quot;masked_64&quot;: {
+    &quot;ms&quot;: [
+      10.980064515024424,
+      10.987617075443268,
+      11.003148509189487
+    ],
+    &quot;tokens_s&quot;: 91.01154446262476,
+    &quot;prefill_ms&quot;: 336.10450103878975,
+    &quot;peak_bytes&quot;: 3442850304,
+    &quot;setup_ms&quot;: 1894.4118022918701,
+    &quot;kl&quot;: 0.0008624039727107738,
+    &quot;top1&quot;: 1.0,
+    &quot;prefill_match&quot;: true,
+    &quot;packed_kl&quot;: 2.894606695386393e-05,
+    &quot;packed_top1&quot;: 1.0,
+    &quot;kv_bytes&quot;: 47201280,
+    &quot;workspace_bytes&quot;: 411840
+  }
+}</pre></details><details><summary>Repeatability · first run vs follow-up</summary><section><table><tr><th>Path</th><th>First tokens/s</th><th>Follow-up tokens/s</th><th>First prefill ms</th><th>Follow-up prefill ms</th></tr><tr><td>FP16 eager</td><td>28.92</td><td>29.02</td><td>843.8</td><td>846.3</td></tr><tr><td>K8/V4 eager (1.8)</td><td>16.76</td><td>16.84</td><td>851.2</td><td>852.6</td></tr><tr><td>FP16 graph</td><td>59.39</td><td>59.47</td><td>319.4</td><td>323.3</td></tr><tr><td>Fused update + SDPA</td><td>24.44</td><td>24.33</td><td>854.0</td><td>856.6</td></tr><tr><td>Direct attention</td><td>33.12</td><td>33.30</td><td>854.3</td><td>858.2</td></tr><tr><td>Direct graph · 32</td><td>88.49</td><td>82.90</td><td>857.8</td><td>868.7</td></tr><tr><td>Direct graph · 64</td><td>92.30</td><td>91.90</td><td>859.1</td><td>899.4</td></tr><tr><td>Direct graph · 128</td><td>84.16</td><td>89.94</td><td>876.6</td><td>865.7</td></tr></table></section></details><h2>What changed per token?</h2><p>One profiled step at 512 tokens. Graph replay submits many GPU operations in one CPU call.</p><section><table><tr><th>Path</th><th>Kernel launches</th><th>Graph launches</th><th>Concatenations</th><th>Copies</th></tr><tr><td>FP16 eager</td><td>1563</td><td>0</td><td>113</td><td>314</td></tr><tr><td>K8/V4 eager (1.8)</td><td>2823</td><td>0</td><td>197</td><td>734</td></tr><tr><td>Direct attention</td><td>1058</td><td>0</td><td>57</td><td>119</td></tr><tr><td>Direct graph · 64</td><td>0</td><td>1</td><td>0</td><td>0</td></tr></table></section><p>KV MiB excludes shared reduction scratch and graph pools. Peak is the PyTorch allocated high-water mark. Model-wide performance includes non-attention work. The best tile above is selected after measurement. Close timings can change order. Two prompts cannot establish general language quality.</p><h2>Kernel checks and automatic selection</h2><pre>{
+  &quot;checks&quot;: [
+    {
+      &quot;block&quot;: 32,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 128,
+      &quot;worst_relative_l2&quot;: 0.00021742416720371693,
+      &quot;codes_exact&quot;: true
+    },
+    {
+      &quot;block&quot;: 64,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 128,
+      &quot;worst_relative_l2&quot;: 0.00022709790209773928,
+      &quot;codes_exact&quot;: true
+    },
+    {
+      &quot;block&quot;: 128,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 128,
+      &quot;worst_relative_l2&quot;: 0.00021726520208176225,
+      &quot;codes_exact&quot;: true
+    }
+  ],
+  &quot;auto&quot;: {
+    &quot;selected&quot;: &quot;kv_graph&quot;,
+    &quot;trials&quot;: {
+      &quot;reference&quot;: {
+        &quot;ms_per_step&quot;: 59.150163317099214
+      },
+      &quot;graph_32&quot;: {
+        &quot;kl&quot;: 2.467636215426396e-08,
+        &quot;top1&quot;: 1.0,
+        &quot;ms_per_step&quot;: 8.548301178961992
+      },
+      &quot;graph_64&quot;: {
+        &quot;kl&quot;: 6.789205527143622e-08,
+        &quot;top1&quot;: 1.0,
+        &quot;ms_per_step&quot;: 8.577581029385328
+      },
+      &quot;graph_128&quot;: {
+        &quot;kl&quot;: 3.3925670454673525e-08,
+        &quot;top1&quot;: 1.0,
+        &quot;ms_per_step&quot;: 8.602304849773645
+      },
+      &quot;kv&quot;: {
+        &quot;stored_bytes&quot;: 6970880,
+        &quot;workspace_bytes&quot;: 112320,
+        &quot;block&quot;: 32,
+        &quot;causal_mask&quot;: false
+      }
+    },
+    &quot;stream_match&quot;: true
+  }
+}</pre><h2 id='code'>Source code</h2><details><summary>_kv_direct.py</summary><pre>&quot;&quot;&quot;Triton K8/V4 decode. Positions live on the GPU so CUDA graphs can replay.&quot;&quot;&quot;
+import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _round_even(x):
+    a = tl.abs(x)
+    base = tl.floor(a).to(tl.int32)
+    frac = a - base.to(tl.float32)
+    up = (frac &gt; 0.5) | ((frac == 0.5) &amp; ((base &amp; 1) != 0))
+    result = base + up.to(tl.int32)
+    return tl.where(x &lt; 0, -result, result)
+
+
+@triton.jit
+def _advance(K, V, Position, KC, VC, KS, VS, KR, VR,
+             CAP: tl.constexpr, RING: tl.constexpr, D: tl.constexpr):
+    # RING = recent tokens + one slot for the current token. Retire the
+    # oldest slot into packed storage but still attend to its exact value now.
+    h = tl.program_id(0)
+    pos = tl.load(Position).to(tl.int32)
+    write = (h * RING + pos % RING) * D
+    old = (h * RING + (pos + 1) % RING) * D
+    dest = h * CAP + pos - (RING - 1)
+    j = tl.arange(0, D)
+    pair = tl.arange(0, D // 2)
+    key = tl.load(KR + old + j).to(tl.float32)
+    even = tl.load(VR + old + 2 * pair).to(tl.float32)
+    odd = tl.load(VR + old + 2 * pair + 1).to(tl.float32)
+    km = tl.max(tl.abs(key), 0)
+    vm = tl.max(tl.maximum(tl.abs(even), tl.abs(odd)), 0)
+    # Match the FP32 scalar reciprocals used by _pack on CUDA. Rounding
+    # max/127 directly can change a half-way input by one integer code.
+    ks = tl.where(km == 0, 1., km * (1.0 / 127.0))
+    vs = tl.where(vm == 0, 1., vm * (1.0 / 7.0))
+    kk = tl.minimum(127, tl.maximum(-127, _round_even(tl.div_rn(key, ks))))
+    a = tl.minimum(7, tl.maximum(-7, _round_even(tl.div_rn(even, vs)))) + 8
+    b = tl.minimum(7, tl.maximum(-7, _round_even(tl.div_rn(odd, vs)))) + 8
+    tl.store(KC + dest * D + j, kk)
+    tl.store(VC + dest * (D // 2) + pair, (a &lt;&lt; 4) | b)
+    tl.store(KS + dest, ks)
+    tl.store(VS + dest, vs)
+    tl.store(KR + write + j, tl.load(K + h * D + j))
+    tl.store(VR + write + j, tl.load(V + h * D + j))
+
+
+@triton.jit
+def _partial(Q, Position, KC, VC, KS, VS, KR, VR, Acc, Max, Den,
+             SCALE: tl.constexpr, GROUP: tl.constexpr, CAP: tl.constexpr,
+             RING: tl.constexpr, D: tl.constexpr, BLOCK: tl.constexpr,
+             PREFIX_BLOCKS: tl.constexpr, PARTS: tl.constexpr):
+    part = tl.program_id(0)
+    h = tl.program_id(1)
+    kv = h // GROUP
+    prefix = tl.load(Position).to(tl.int32) - (RING - 1)
+    col = tl.arange(0, D)
+    tile = tl.arange(0, BLOCK)
+    q = tl.load(Q + h * D + col).to(tl.float32)
+    # Distinct tiles for packed history and the exact ring. All ring slots
+    # are visible to this single, unpadded causal query, in any order.
+    if part &lt; PREFIX_BLOCKS:
+        t = part * BLOCK + tile
+        valid = t &lt; prefix
+        row = kv * CAP + t
+        ks = tl.load(KS + row, valid, 0.)
+        vs = tl.load(VS + row, valid, 0.)
+        ki = tl.load(KC + row[:, None] * D + col[None, :], valid[:, None], 0)
+        packed = tl.load(VC + row[:, None] * (D // 2) + col[None, :] // 2,
+                         valid[:, None], 0).to(tl.int32)
+        vi = tl.where(col[None, :] % 2 == 0, packed &gt;&gt; 4, packed &amp; 15) - 8
+        key = (ki.to(tl.float32) * ks[:, None]).to(tl.float16)
+        value = (vi.to(tl.float32) * vs[:, None]).to(tl.float16)
+    else:
+        t = (part - PREFIX_BLOCKS) * BLOCK + tile
+        valid = t &lt; RING
+        off = (kv * RING + t[:, None]) * D + col[None, :]
+        key = tl.load(KR + off, valid[:, None], 0.)
+        value = tl.load(VR + off, valid[:, None], 0.)
+    score = tl.sum(key.to(tl.float32) * q[None, :], axis=1) * SCALE
+    score = tl.where(valid, score, -float(&quot;inf&quot;))
+    peak = tl.max(score, axis=0)
+    # The last capacity tiles can be entirely unused on early decode steps.
+    prob = tl.exp(score - tl.where(peak == -float(&quot;inf&quot;), 0., peak))
+    index = h * PARTS + part
+    tl.store(Max + index, peak)
+    tl.store(Den + index, tl.sum(prob, axis=0))
+    tl.store(Acc + index * D + col, tl.sum(prob[:, None] * value.to(tl.float32), axis=0))
+
+
+@triton.jit
+def _combine(Acc, Max, Den, Out, PARTS: tl.constexpr, D: tl.constexpr,
+             BLOCK: tl.constexpr, WIDTH: tl.constexpr):
+    h = tl.program_id(0)
+    col = tl.program_id(1) * WIDTH + tl.arange(0, WIDTH)
+    p = tl.arange(0, BLOCK)
+    i = h * PARTS + p
+    peaks = tl.load(Max + i, p &lt; PARTS, -float(&quot;inf&quot;))
+    weight = tl.exp(peaks - tl.max(peaks, axis=0))
+    sums = tl.load(Den + i, p &lt; PARTS, 0.)
+    acc = tl.load(Acc + i[:, None] * D + col[None, :], p[:, None] &lt; PARTS, 0.)
+    result = tl.sum(acc * weight[:, None], 0) / tl.sum(weight * sums, 0)
+    tl.store(Out + h * D + col, result)
+
+
+def attend(layer, q, k, v, position, scratch, block, scale):
+    h, d = layer.keys.shape[0], layer.keys.shape[-1]
+    heads = q.shape[1]
+    cap = layer.keys.shape[1]
+    ring = layer.recent_keys.shape[1]
+    if (q.shape != (1, heads, 1, d) or k.shape != (1, h, 1, d) or v.shape != k.shape
+            or any(t.dtype != torch.float16 or t.device != layer.keys.device
+                   or not t.is_contiguous() for t in (q, k, v))):
+        raise ValueError(&quot;Unexpected single-token attention layout&quot;)
+    arrays = (layer.keys, layer.values, layer.ks, layer.vs, layer.recent_keys, layer.recent_values)
+    _advance[(h,)](k, v, position, *arrays, cap, ring, d, num_warps=1)
+    acc, peaks, sums = scratch
+    parts = peaks.shape[1]
+    _partial[(parts, heads)](q, position, *arrays, acc, peaks, sums, scale, heads // h,
+                              cap, ring, d, block, triton.cdiv(cap, block), parts,
+                              num_warps=4 if block &lt;= 64 else 8)
+    out = torch.empty_like(q)
+    _combine[(heads, d // 32)](acc, peaks, sums, out, parts, d,
+                               triton.next_power_of_2(parts), 32, num_warps=4)
+    return out
+</pre></details><details><summary>fast_kv.py</summary><pre>&quot;&quot;&quot;Fixed-shape FP16 single-query decoding with an INT8 key / INT4 value cache.&quot;&quot;&quot;
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from statistics import median
+from time import perf_counter
+from typing import Literal
+
+import torch
+
+from .decode_graph import _DecodeState
+from .errors import InvalidInputError, SessionError
+from .evaluation import _scores
+from .inference import _Session, _validate
+from .kv import KVConfig, _KVDecoder, _pack
+from .types import Session
+
+
+class _Store:
+    def __init__(self, device, heads, d, capacity, recent):
+        cap = capacity - recent
+        self.keys = torch.empty((heads, cap, d), device=device, dtype=torch.int8)
+        self.values = torch.empty((heads, cap, d // 2), device=device, dtype=torch.uint8)
+        self.ks = torch.empty((heads, cap), device=device, dtype=torch.float32)
+        self.vs = torch.empty_like(self.ks)
+        self.recent_keys = torch.empty((heads, recent+1, d), device=device, dtype=torch.float16)
+        self.recent_values = torch.empty_like(self.recent_keys)
+
+    def prefill(self, keys, values):
+        if (keys.shape != values.shape or keys.ndim != 4 or keys.size(0) != 1
+                or keys.dtype != torch.float16 or values.dtype != torch.float16
+                or keys.size(1) != self.keys.size(0) or keys.size(-1) != self.keys.size(-1)):
+            raise InvalidInputError(&quot;Unexpected prefill KV layout&quot;)
+        ring = self.recent_keys.size(1)
+        end = keys.size(-2)
+        start = end - ring + 1
+        if not 0 &lt; start &lt;= self.keys.size(1):
+            raise InvalidInputError(&quot;Invalid prefill length&quot;)
+        indices = torch.arange(start, end, device=keys.device) % ring
+        for src, codes, scales, tail, bits in (
+                (keys[0], self.keys, self.ks, self.recent_keys, 8),
+                (values[0], self.values, self.vs, self.recent_values, 4)):
+            q, s = _pack(src[:, :start], bits)
+            codes[:, :start].copy_(q)
+            scales[:, :start].copy_(s.squeeze(-1))
+            tail.index_copy_(1, indices, src[:, start:])
+
+    def nbytes(self):
+        return sum(t.numel() * t.element_size() for t in vars(self).values())
+
+
+def _prefill_cache(model, stores):
+    from transformers.cache_utils import DynamicCache, DynamicLayer
+
+    class Sink(DynamicLayer):
+        _layer_type = None
+        is_croppable = False
+
+        def __init__(self, storage):
+            super().__init__()
+            self.storage = storage
+            self.length = 0
+
+        def get_seq_length(self):
+            return self.length
+
+        def update(self, key_states, value_states, *args, **kwargs):
+            if self.length:
+                raise SessionError(&quot;Expected one prefill call per layer&quot;)
+            self.storage.prefill(key_states, value_states)
+            self.length = key_states.size(-2)
+            self.is_initialized = True
+            return key_states, value_states
+
+    cache = DynamicCache(config=model.config)
+    if len(cache.layers) != len(stores) or any(type(t) is not DynamicLayer for t in cache.layers):
+        raise InvalidInputError(&quot;Fast KV requires full attention in every layer&quot;)
+    cache.layers[:] = [Sink(store) for store in stores]
+    return cache
+
+
+def _compatible(model, prompt, recent):
+    cfg = model.config
+    if (not prompt.is_cuda or torch.version.hip or getattr(cfg, &quot;model_type&quot;, &quot;&quot;) not in (&quot;qwen2&quot;, &quot;llama&quot;)
+            or prompt.size(1) &lt;= recent or torch.is_autocast_enabled()
+            or any(m.training or m._forward_hooks or m._forward_pre_hooks for m in model.modules())
+            or any(p.device != prompt.device or p.dtype != torch.float16 for p in model.parameters())):
+        raise InvalidInputError(&quot;Use an unhooked full-attention FP16 Qwen2 or Llama on one NVIDIA GPU&quot;)
+    from transformers import Qwen2ForCausalLM, LlamaForCausalLM
+    if type(model) not in (Qwen2ForCausalLM, LlamaForCausalLM):
+        raise InvalidInputError(&quot;Expected a standard Transformers text decoder&quot;)
+    if cfg.num_attention_heads % cfg.num_key_value_heads or len(model.model.layers) != cfg.num_hidden_layers:
+        raise InvalidInputError(&quot;Invalid grouped attention dimensions&quot;)
+    d = model.model.layers[0].self_attn.head_dim
+    if d not in (32, 64, 128) or any(
+            layer.self_attn.head_dim != d or getattr(layer.self_attn, &quot;sliding_window&quot;, None)
+            for layer in model.model.layers):
+        raise InvalidInputError(&quot;Expected full attention with width 32, 64 or 128&quot;)
+
+
+class _DirectState(_DecodeState):
+    def __init__(self, model, prompt, steps, recent, block, causal_mask=False):
+        _compatible(model, prompt, recent)
+        from ._kv_direct import attend
+        from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb
+        self.rotary = apply_rotary_pos_emb
+        self.attend = attend
+        super().__init__(model, prompt, steps)
+        self.cache = None  # Only the decode loop, token and position buffers are reused.
+        self.block = block
+        if causal_mask and (not self.sdpa or self.length &gt; 4096):
+            raise InvalidInputError(&quot;Explicit prefill masks require SDPA and at most 4096 prompt tokens&quot;)
+        self.causal_mask = causal_mask
+        cfg = model.config
+        heads = cfg.num_attention_heads
+        d = model.model.layers[0].self_attn.head_dim
+        capacity = self.length + steps
+        parts = (capacity - recent + block - 1) // block + (recent + block) // block
+        if parts &gt; 1024 or capacity * heads * d &gt;= 2**31 - 16384:
+            raise InvalidInputError(&quot;KV capacity exceeds this kernel&#x27;s indexing limits&quot;)
+        self.stores = [_Store(prompt.device, cfg.num_key_value_heads, d, capacity, recent)
+                       for _ in model.model.layers]
+        self.scratch = tuple(torch.empty(shape, device=prompt.device, dtype=torch.float32)
+                             for shape in ((heads, parts, d), (heads, parts), (heads, parts)))
+        self.storage_bytes = sum(layer.nbytes() for layer in self.stores)
+        self.workspace_bytes = sum(t.numel()*t.element_size() for t in self.scratch)
+
+    def prefill(self, ids):
+        self._check()
+        if ids.device != self.device or ids.dtype != torch.long or ids.shape != (1, self.length):
+            raise InvalidInputError(&quot;Use the planned prompt signature&quot;)
+        self.steps = 0
+        self.position.fill_(self.length)
+        cache = _prefill_cache(self.model, self.stores)
+        mask = None
+        if self.causal_mask:
+            pos = self.indices[:self.length]
+            allowed = pos.view(1, 1, 1, -1) &lt;= pos.view(1, 1, -1, 1)
+            mask = allowed if self.tensor_mask else {&quot;full_attention&quot;: allowed}
+        result = self.model(input_ids=ids, attention_mask=mask, past_key_values=cache,
+                            use_cache=True, logits_to_keep=1)
+        if result.past_key_values is not cache or any(t.length != self.length for t in cache.layers):
+            raise SessionError(&quot;Incomplete cache prefill&quot;)
+        self.token.copy_(result.logits[:, -1].argmax(-1, keepdim=True))
+        return self.token
+
+    def _decode(self):
+        base = self.model.model
+        x = base.embed_tokens(self.token)
+        cos, sin = base.rotary_emb(x, self.position)
+        for layer, store in zip(base.layers, self.stores):
+            z = layer.input_layernorm(x)
+            attn = layer.self_attn
+            shape = (1, -1, 1, attn.head_dim)
+            q = attn.q_proj(z).view(shape)
+            k = attn.k_proj(z).view(shape)
+            v = attn.v_proj(z).view(shape)
+            q, k = self.rotary(q, k, cos, sin)
+            result = self.attend(store, q, k, v, self.position, self.scratch, self.block, attn.scaling)
+            x = x + attn.o_proj(result.view(1, 1, -1))
+            x = x + layer.mlp(layer.post_attention_layernorm(x))
+        logits = self.model.lm_head(base.norm(x))[:, -1]
+        self.token.copy_(logits.argmax(-1, keepdim=True))
+        self.position.add_(1)
+        return logits
+
+
+def _probe(decoder, prompt, count, forced=None):
+    token = decoder.prefill(prompt)
+    predictions, scores = [], []
+    for i in range(count):
+        predictions.append(token.clone())
+        token = decoder.step(None if forced is None else forced[i])
+        scores.append(decoder.logits[0].float().cpu().clone())
+    return predictions, torch.stack(scores)
+
+
+def _time(decoder, prompt, count):
+    decoder.prefill(prompt)
+    torch.cuda.synchronize(prompt.device)
+    start = perf_counter()
+    for _ in range(count):
+        decoder.step()
+    torch.cuda.synchronize(prompt.device)
+    return 1000 * (perf_counter() - start) / count
+
+
+def _tune(model, prompt, count, recent, blocks, repeats, stats, causal_mask=False):
+    steps = min(8, count - 1)
+    ref = _KVDecoder(model, KVConfig(8, 4, recent), prompt.size(1) + count - 1, {})
+    forced, expected = _probe(ref, prompt, steps)
+    labels = expected.argmax(-1)
+    ref.cache = None
+    best = median(_time(ref, prompt, steps) for _ in range(repeats))
+    ref.cache = None
+    stats[&quot;reference&quot;] = dict(ms_per_step=best)
+    selected = ref
+    for block in blocks:
+        row = stats[f&quot;graph_{block}&quot;] = {}
+        candidate = None
+        try:
+            candidate = _DirectState(model, prompt, count - 1, recent, block, causal_mask)
+            candidate.capture(prompt)
+            tokens, actual = _probe(candidate, prompt, steps, forced)
+            quality = _scores(actual, labels, expected)
+            row.update(kl=quality[&quot;kl_sum&quot;]/steps, top1=quality[&quot;correct&quot;]/steps)
+            if not torch.equal(tokens[0], forced[0]) or row[&quot;kl&quot;] &gt; .005 or row[&quot;top1&quot;] &lt; .95:
+                row[&quot;reason&quot;] = &quot;Failed comparison with K8/V4 reference&quot;
+                continue
+            ms = median(_time(candidate, prompt, steps) for _ in range(repeats))
+            row[&quot;ms_per_step&quot;] = ms
+            if ms &lt; best:
+                best, selected = ms, candidate
+        except (RuntimeError, ValueError, ImportError, AssertionError) as exc:
+            row[&quot;reason&quot;] = f&quot;{type(exc).__name__}: {str(exc)[:180]}&quot;
+        finally:
+            if candidate is not None and candidate is not selected:
+                candidate.graph = None
+    return selected
+
+
+@contextmanager
+def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens: int = 32,
+                    recent_tokens: int = 64, backend: Literal[&quot;auto&quot;, &quot;direct&quot;, &quot;graph&quot;, &quot;reference&quot;] = &quot;auto&quot;,
+                    block: int = 64, repeats: int = 2, causal_mask: bool = False) -&gt; Iterator[Session]:
+    &quot;&quot;&quot;Opt into K8/V4 single-token attention. Auto verifies and times graph tile sizes.&quot;&quot;&quot;
+    _validate(model, prompt, new_tokens)
+    if (backend not in (&quot;auto&quot;, &quot;direct&quot;, &quot;graph&quot;, &quot;reference&quot;) or block not in (32, 64, 128)
+            or type(block) is not int or type(recent_tokens) is not int or recent_tokens &lt; 1
+            or type(repeats) is not int or repeats &lt; 1 or new_tokens &lt; 2 or type(causal_mask) is not bool):
+        raise InvalidInputError(&quot;Expected a valid backend, positive window/repeats and at least two new tokens&quot;)
+    cfg = KVConfig(8, 4, recent_tokens)
+    if backend == &quot;reference&quot; or (backend == &quot;auto&quot; and
+            (not prompt.is_cuda or torch.version.hip or prompt.size(1) &lt;= recent_tokens)):
+        from .kv import kv_session
+        with kv_session(model, prompt, new_tokens=new_tokens, config=cfg) as fallback:
+            yield fallback
+        return
+    if not prompt.is_cuda or torch.version.hip:
+        raise InvalidInputError(&quot;Direct KV requires NVIDIA CUDA&quot;)
+    with torch.inference_mode(), torch.cuda.device(prompt.device):
+        stream = torch.cuda.Stream(device=prompt.device)
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            stats = {}
+            if backend == &quot;auto&quot;:
+                decoder = _tune(model, prompt, new_tokens, recent_tokens, (32, 64, 128), repeats, stats, causal_mask)
+            else:
+                decoder = _DirectState(model, prompt, new_tokens-1, recent_tokens, block, causal_mask)
+                if backend == &quot;graph&quot;:
+                    decoder.capture(prompt)
+            selected = &quot;reference&quot;
+            if isinstance(decoder, _DirectState):
+                selected = &quot;graph&quot; if decoder.graph is not None else &quot;direct&quot;
+                stats[&quot;kv&quot;] = dict(stored_bytes=decoder.storage_bytes, workspace_bytes=decoder.workspace_bytes,
+                                   block=decoder.block, causal_mask=decoder.causal_mask)
+            session = _Session(&quot;kv_&quot; + selected, stats, decoder, prompt.shape, prompt.device, new_tokens)
+            try:
+                yield session
+            finally:
+                session._decoder = None
+                stream.synchronize()
+                if isinstance(decoder, _DirectState):
+                    decoder.closed = True
+                    decoder.graph = None
+</pre></details><details><summary>kv_direct.py</summary><pre>&quot;&quot;&quot;Offline Qwen2 or Llama K8/V4 ablation, including two matched FP16 controls.&quot;&quot;&quot;
+import argparse
+from contextlib import contextmanager
+import json
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+from unittest.mock import patch
+
+import torch
+import transformers
+import triton
+
+import quantgran as qg
+from quantgran.decode_graph import _DecodeState
+from quantgran.evaluation import _scores
+from quantgran.fast_kv import _DirectState, _Store, _probe
+from quantgran.inference import _Eager
+from quantgran.kv import _History, _KVDecoder, _pack
+from quantgran._kv_direct import _advance, attend
+from quantgran._kv_triton import expand
+if __package__:
+    from .kv_smoke import load
+else:
+    from kv_smoke import load
+
+
+def check_kernel(block, d=128):
+    # Include partial tiles, unused capacity, boundary crossings and a complete ring wrap.
+    heads, groups, recent, start, steps = 2, 6, 64, 83, 70
+    cap = start + steps
+    shape = (1, heads, cap, d)
+    keys = torch.randn(shape, device=&quot;cuda&quot;, dtype=torch.float16)
+    values = torch.randn_like(keys)
+    keys[:, :, start-recent] = 0
+    values[:, :, start-recent] = 0
+    cfg = qg.KVConfig(8, 4, recent)
+    kh, vh = (_History(n, cfg, cap) for n in (8, 4))
+    store = _Store(keys.device, heads, d, cap, recent)
+    store.prefill(keys[:, :, :start], values[:, :, :start])
+    kh.append(keys[:, :, :start])
+    vh.append(values[:, :, :start])
+    parts = triton.cdiv(cap-recent, block) + triton.cdiv(recent+1, block)
+    scratch = [torch.empty((heads*groups, parts, *dims), device=&quot;cuda&quot;) for dims in ((d,), (), ())]
+    position = torch.tensor([[start]], device=&quot;cuda&quot;)
+    errors = []
+    for i in range(start, cap):
+        q = torch.randn((1, heads*groups, 1, d), device=&quot;cuda&quot;, dtype=torch.float16)
+        k, v = keys[:, :, i:i+1].contiguous(), values[:, :, i:i+1].contiguous()
+        out = attend(store, q, k, v, position, scratch, block, d**-.5)
+        kk = kh.append(k).repeat_interleave(groups, dim=1).float()
+        vv = vh.append(v).repeat_interleave(groups, dim=1).float()
+        target = ((q.float() @ kk.transpose(-1, -2)) * d**-.5).softmax(-1) @ vv
+        errors.append((out.float()-target).norm()/target.norm())
+        position.add_(1)
+    for src, bits, codes, scales in ((keys, 8, store.keys, store.ks), (values, 4, store.values, store.vs)):
+        expected, scale = _pack(src[0, :, :-recent], bits)
+        torch.testing.assert_close(codes, expected, rtol=0, atol=0)
+        torch.testing.assert_close(scales, scale.squeeze(-1), rtol=2e-7, atol=0)
+    worst = torch.stack(errors).max().item()
+    if not worst &lt; .001:
+        raise RuntimeError(f&quot;Attention relative error {worst}&quot;)
+    return dict(block=block, steps=steps, width=d, worst_relative_l2=worst, codes_exact=True)
+
+
+def expanded(store, q, k, v, position, scratch, block, scale, prefix):
+    # Ablation: same ring update, then materialize K/V and call PyTorch SDPA.
+    h, cap, d = store.keys.shape
+    ring = store.recent_keys.size(1)
+    _advance[(h,)](k, v, position, store.keys, store.values, store.ks, store.vs,
+                   store.recent_keys, store.recent_values, cap, ring, d, num_warps=1)
+    keys = expand(store.keys[None], store.ks[None], store.recent_keys[None], prefix, 8)
+    vals = expand(store.values[None], store.vs[None], store.recent_values[None], prefix, 4)
+    return torch.nn.functional.scaled_dot_product_attention(q, keys, vals, scale=scale, enable_gqa=True)
+
+
+def profile(decoder, ids):
+    decoder.prefill(ids)
+    torch.cuda.synchronize()
+    original = _History.append
+
+    def instrumented(*a):
+        with torch.profiler.record_function(&quot;kv_append&quot;):
+            return original(*a)
+
+    activities = [torch.profiler.ProfilerActivity.CPU]
+    if torch.profiler.ProfilerActivity.CUDA in torch.profiler.supported_activities():
+        activities.append(torch.profiler.ProfilerActivity.CUDA)
+    with patch.object(_History, &quot;append&quot;, instrumented), torch.profiler.profile(activities=activities) as prof:
+        decoder.step()
+        torch.cuda.synchronize()
+    events = prof.key_averages()
+    keep = {&quot;kv_append&quot;, &quot;cudaLaunchKernel&quot;, &quot;cudaGraphLaunch&quot;, &quot;aten::cat&quot;, &quot;aten::copy_&quot;,
+            &quot;aten::round&quot;, &quot;aten::amax&quot;, &quot;aten::stack&quot;, &quot;aten::clone&quot;}
+    return {e.key: dict(count=e.count, cpu_total_us=e.cpu_time_total,
+                        device_total_us=getattr(e, &quot;device_time_total&quot;, 0.))
+            for e in events if e.key in keep or &quot;cudaLaunchKernel&quot; in e.key}
+
+
+@contextmanager
+def make(model, ids, steps, name):
+    if name == &quot;fp16&quot;:
+        state = _Eager(model)
+    elif name == &quot;reference&quot;:
+        state = _KVDecoder(model, qg.KVConfig(8, 4, 64), ids.shape[1]+steps, {})
+    elif name == &quot;fp16_graph&quot;:
+        state = _DecodeState(model, ids, steps)
+        state.capture(ids)
+    else:
+        block = int(name.split(&quot;_&quot;)[-1])
+        state = _DirectState(model, ids, steps, 64, block, causal_mask=name == &quot;masked_64&quot;)
+        if name.startswith(&quot;expanded&quot;):
+            state.attend = lambda *a: expanded(*a, prefix=ids.size(1)-64+state.steps)
+        if name.startswith((&quot;graph&quot;, &quot;masked&quot;)):
+            state.capture(ids)
+    try:
+        yield state
+    finally:
+        if isinstance(state, _DecodeState):
+            state.closed = True
+            state.graph = None
+            state.attend = None
+        state.cache = None
+        torch.cuda.synchronize()
+
+
+def measure(state, ids, steps, repeats):
+    samples, prefill = [], []
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    for _ in range(repeats):
+        start = perf_counter()
+        state.prefill(ids)
+        torch.cuda.synchronize()
+        mid = perf_counter()
+        for _ in range(steps):
+            state.step()
+        torch.cuda.synchronize()
+        samples.append(1000*(perf_counter()-mid)/steps)
+        prefill.append(1000*(mid-start))
+    return dict(ms=samples, tokens_s=1000/median(samples), prefill_ms=median(prefill),
+                peak_bytes=torch.cuda.max_memory_allocated())
+
+
+def run(model, ids, steps, repeats):
+    trials = {}
+    for name in (&quot;fp16&quot;, &quot;reference&quot;, &quot;fp16_graph&quot;, &quot;expanded_64&quot;, &quot;direct_64&quot;,
+                 &quot;graph_32&quot;, &quot;graph_64&quot;, &quot;graph_128&quot;, &quot;masked_64&quot;):
+        torch.cuda.synchronize()
+        start = perf_counter()
+        with make(model, ids, steps, name) as state:
+            torch.cuda.synchronize()
+            setup = 1000*(perf_counter()-start)
+            if name == &quot;fp16&quot;:
+                forced, baseline = _probe(state, ids, steps)
+                labels = baseline.argmax(-1)
+                logits = baseline
+            else:
+                predictions, logits = _probe(state, ids, steps, forced)
+            if name == &quot;reference&quot;:
+                packed = logits
+            result = _scores(logits, labels, baseline)
+            quality = _scores(logits, packed.argmax(-1), packed) if name != &quot;fp16&quot; else None
+            row = measure(state, ids, steps, repeats)
+            row.update(setup_ms=setup, kl=result[&quot;kl_sum&quot;]/steps, top1=result[&quot;correct&quot;]/steps)
+            row[&quot;prefill_match&quot;] = name == &quot;fp16&quot; or torch.equal(predictions[0], forced[0])
+            if quality:
+                row.update(packed_kl=quality[&quot;kl_sum&quot;]/steps, packed_top1=quality[&quot;correct&quot;]/steps)
+            if name == &quot;reference&quot;:
+                row[&quot;kv_bytes&quot;] = state.measurements[&quot;kv&quot;][&quot;stored_bytes&quot;]
+                row[&quot;original_bytes&quot;] = state.measurements[&quot;kv&quot;][&quot;original_bytes&quot;]
+            if isinstance(state, _DirectState):
+                row.update(kv_bytes=state.storage_bytes, workspace_bytes=state.workspace_bytes)
+            if name in (&quot;fp16&quot;, &quot;reference&quot;, &quot;direct_64&quot;, &quot;graph_64&quot;) and ids.size(1) == 512:
+                try:
+                    row[&quot;profile&quot;] = profile(state, ids)
+                except RuntimeError as exc:
+                    row[&quot;profile_error&quot;] = str(exc)[:120]
+            trials[name] = row
+            print(ids.size(1), name, round(row[&quot;tokens_s&quot;], 2), &quot;tokens/s&quot;, &quot;KL&quot;, row[&quot;kl&quot;], flush=True)
+        del state
+    return trials
+
+
+@torch.inference_mode()
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(&quot;--checkpoint&quot;, type=Path)
+    p.add_argument(&quot;--cuda&quot;, action=&quot;store_true&quot;, required=True)
+    p.add_argument(&quot;--output&quot;, type=Path, required=True)
+    p.add_argument(&quot;--steps&quot;, type=int, default=16)
+    p.add_argument(&quot;--repeats&quot;, type=int, default=3)
+    args = p.parse_args()
+    torch.manual_seed(71)
+    data = dict(cuda=True, device=torch.cuda.get_device_name(), torch=str(torch.__version__),
+                triton=triton.__version__, transformers=transformers.__version__, version=qg.__version__,
+                pretrained=bool(args.checkpoint), steps=args.steps, repeats=args.repeats, rows={})
+    try:
+        data[&quot;kernels&quot;] = [check_kernel(b) for b in (32, 64, 128)]
+        print(&quot;Kernel checks&quot;, data[&quot;kernels&quot;], flush=True)
+        model, ids = load(args.checkpoint, &quot;cuda&quot;)
+        model.half()
+        data[&quot;model&quot;] = model.config.model_type
+        stream = torch.cuda.Stream()
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            for length in (512, 4096):
+                data[&quot;rows&quot;][str(length)] = run(model, ids(length, 0), args.steps, args.repeats)
+        stream.synchronize()
+        prompt = ids(512, 0)
+        with qg.fast_kv_session(model, prompt, new_tokens=9, repeats=2) as session:
+            first = session.generate(prompt)
+            session.generate(ids(512, 99))
+            second = torch.cat(list(session.stream(prompt)), dim=1)
+            data[&quot;auto&quot;] = dict(selected=session.backend, trials=session.measurements,
+                                stream_match=torch.equal(first, second))
+            print(&quot;Auto&quot;, data[&quot;auto&quot;], flush=True)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        data[&quot;failure&quot;] = f&quot;{type(exc).__name__}: {str(exc)[-1500:]}&quot;
+    args.output.write_text(json.dumps(data, allow_nan=False, indent=2), encoding=&quot;utf-8&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre></details><details><summary>kv_smoke.py</summary><pre>&quot;&quot;&quot;Profile full-attention KV storage, greedy decoding and forced-token quality offline.&quot;&quot;&quot;
+import argparse
+from dataclasses import asdict
+import json
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+
+import torch
+import transformers
+import quantgran as qg
+from quantgran.inference import _Eager
+from quantgran.kv import _KVDecoder
+from quantgran.evaluation import _scores
+
+
+def load(path, device):
+    if path:
+        model = transformers.AutoModelForCausalLM.from_pretrained(
+            path, local_files_only=True, trust_remote_code=False, use_safetensors=True,
+            dtype=torch.float16 if device == &quot;cuda&quot; else torch.float32)
+        tokenizer = transformers.AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+        def ids(n, offset):
+            text = &quot;&quot;.join(f&quot;Record {i+offset} lists a train from Delhi to Kanpur. &quot;
+                           f&quot;It carries {(i*23+offset)%937} passengers. The next departure is at &quot;
+                           f&quot;{(i+offset)%24:02d}:{(i*7)%60:02d}.\n&quot; for i in range(n//12 + 10))
+            tokens = tokenizer.encode(text, add_special_tokens=False)
+            if len(tokens) &lt; n:
+                raise ValueError(&quot;Insufficient prompt tokens&quot;)
+            return torch.tensor([tokens[:n]], device=device)
+    else:
+        cfg = transformers.LlamaConfig(hidden_size=128, intermediate_size=256, num_hidden_layers=2,
+                                       num_attention_heads=4, num_key_value_heads=2, head_dim=32,
+                                       vocab_size=512, max_position_embeddings=8192)
+        model = transformers.LlamaForCausalLM(cfg)
+        def ids(n, offset):
+            return ((torch.arange(n, device=device)[None, :] * 37 + offset) % 512).long()
+    return model.eval().to(device), ids
+
+
+def trace(decoder, prompt, steps, forced=None):
+    token = decoder.prefill(prompt)
+    predictions, logits = [], []
+    for i in range(steps):
+        predictions.append(token)
+        token = decoder.step(token if forced is None else forced[i])
+        logits.append(decoder.logits[0].float().cpu().clone())
+    return predictions, torch.stack(logits)
+
+
+def timed(decoder, prompt, steps, repeats):
+    prefill, decode = [], []
+    def sync():
+        if prompt.is_cuda:
+            torch.cuda.synchronize(prompt.device)
+    sync()
+    if prompt.is_cuda:
+        torch.cuda.reset_peak_memory_stats(prompt.device)
+    for _ in range(repeats):
+        start = perf_counter()
+        decoder.prefill(prompt)
+        sync()
+        mid = perf_counter()
+        for _ in range(steps):
+            decoder.step()
+        sync()
+        decode.append(perf_counter()-mid)
+        prefill.append(mid-start)
+    peak = torch.cuda.max_memory_allocated(prompt.device) if prompt.is_cuda else None
+    return dict(prefill_ms=1000*median(prefill), decode_tokens_s=steps/median(decode),
+                peak_allocated_bytes=peak)
+
+
+def benchmark(model, prompt, calibration, steps, repeats, keep):
+    triton = prompt.is_cuda and not torch.version.hip
+    adaptive = qg.plan_kv_cache(model, calibration, recent_tokens=keep,
+                                backend=&quot;triton&quot; if triton else &quot;torch&quot;)
+    configs = {&quot;stock&quot;: None, &quot;int8&quot;: qg.KVConfig(8, 8, keep),
+               &quot;k8_v4&quot;: qg.KVConfig(8, 4, keep), &quot;int4&quot;: qg.KVConfig(4, 4, keep),
+               &quot;adaptive&quot;: adaptive.config}
+    if triton:
+        configs[&quot;int4_triton&quot;] = qg.KVConfig(4, 4, keep, &quot;triton&quot;)
+    rows = {}
+    capacity = prompt.shape[1] + steps
+    for name, cfg in configs.items():
+        stats = {}
+        decoder = _Eager(model) if cfg is None else _KVDecoder(model, cfg, capacity, stats)
+        if cfg is None:
+            forced, reference = trace(decoder, prompt, steps)
+            targets = reference.argmax(-1)
+            actual = reference
+        else:
+            _, actual = trace(decoder, prompt, steps, forced)
+        metrics = _scores(actual, targets, reference)
+        if name == &quot;int4&quot;:
+            int4 = actual
+        if name == &quot;int4_triton&quot;:
+            torch.testing.assert_close(actual, int4, rtol=1e-4, atol=1e-5)
+        decoder.cache = None
+        row = timed(decoder, prompt, steps, repeats)
+        if cfg is not None:
+            info = stats[&quot;kv&quot;]
+            row.update(stored_bytes=info[&quot;stored_bytes&quot;], original_bytes=info[&quot;original_bytes&quot;],
+                       triton_launches=info[&quot;triton_launches&quot;], excluded_layers=info[&quot;excluded_layers&quot;])
+            decoder.cache = None
+        row.update(kl=metrics[&quot;kl_sum&quot;]/steps, top1=metrics[&quot;correct&quot;]/steps)
+        rows[name] = row
+        print(prompt.size(1), name, row, flush=True)
+        del decoder
+    with qg.kv_session(model, prompt, config=adaptive.config, new_tokens=4) as run:
+        output = run.generate(prompt)
+        streamed = torch.cat(list(run.stream(prompt)), 1)
+        if not torch.equal(streamed, output):
+            raise RuntimeError(&quot;Streaming and generation disagree&quot;)
+    return dict(prompt_tokens=prompt.shape[1], stream_match=True, plan=asdict(adaptive), trials=rows)
+
+
+@torch.inference_mode()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(&quot;--cuda&quot;, action=&quot;store_true&quot;)
+    parser.add_argument(&quot;--checkpoint&quot;, type=Path)
+    parser.add_argument(&quot;--lengths&quot;, nargs=&quot;+&quot;, type=int)
+    parser.add_argument(&quot;--steps&quot;, type=int, default=16)
+    parser.add_argument(&quot;--repeats&quot;, type=int, default=3)
+    parser.add_argument(&quot;--recent&quot;, type=int, default=64)
+    parser.add_argument(&quot;--output&quot;, type=Path)
+    args = parser.parse_args()
+    lengths = args.lengths or ([512, 4096] if args.checkpoint or args.cuda else [128, 512])
+    if min(lengths) &lt;= args.recent or min(args.steps, args.repeats) &lt; 1 or args.recent &lt; 0:
+        parser.error(&quot;Lengths must exceed the recent window and counts must be positive&quot;)
+    torch.manual_seed(71)
+    model, ids = load(args.checkpoint, &quot;cuda&quot; if args.cuda else &quot;cpu&quot;)
+    report = dict(version=qg.__version__, torch=str(torch.__version__), transformers=transformers.__version__,
+                  device=torch.cuda.get_device_name() if args.cuda else &quot;cpu&quot;, cuda=args.cuda,
+                  model=model.config.model_type, pretrained=bool(args.checkpoint),
+                  dtype=str(model.get_input_embeddings().weight.dtype), recent=args.recent,
+                  steps=args.steps, repeats=args.repeats, rows=[])
+    for n in lengths:
+        if n + args.steps &gt; model.config.max_position_embeddings:
+            parser.error(&quot;Requested benchmark exceeds the model context&quot;)
+        report[&quot;rows&quot;].append(benchmark(model, ids(n, 0), ids(n, 5000), args.steps, args.repeats, args.recent))
+    if args.output:
+        args.output.write_text(json.dumps(report, indent=2, allow_nan=False), encoding=&quot;utf-8&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre></details></body></html>
