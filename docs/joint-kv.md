@@ -33,6 +33,49 @@ The direct backend and its limitations are described in [KV decoding](kv.md).
 Automatic selection checks alternative implementations of the same K8/V4
 cache. Compare quality to the original FP16 model independently.
 
+## Five pretrained models on a Quadro RTX 8000
+
+[Open the GPU report](../benchmarks/joint-rtx8000.html) or
+[inspect the raw measurements](../benchmarks/joint-rtx8000.json).
+The complete run used PyTorch 2.8.0+cu126, Transformers 5.18.0 and Triton
+3.4.0. All four controls completed 36 timing cases with two warm requests
+per case. An earlier partial run was excluded. The following table reports
+decode tokens per second at each final output length. Column labels give
+projection weights followed by the cache format.
+
+| Model | Prompt | Output | FP16 / FP16 | FP16 / K8V4 | INT4 / FP16 | INT4 / K8V4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen2.5-1.5B | 512 | 1,024 | 86.37 | 109.94 | 85.47 | 108.35 |
+| Qwen2.5-1.5B | 8,192 | 256 | 40.46 | 74.63 | 40.49 | 73.77 |
+| Qwen2.5-1.5B | 16,384 | 256 | 22.54 | 54.69 | 22.66 | 54.28 |
+| Qwen2.5-1.5B | 32,768 | 256 | 12.61 | 35.40 | 12.64 | 35.12 |
+| Qwen3-14B | 512 | 256 | 17.82 | 18.35 | 17.11 | 17.69 |
+| Qwen3-14B | 32,768 | 256 | 4.10 | 6.68 | 4.15 | 6.71 |
+| Qwen3.5-4B text | 512 | 256 | 43.44 | 44.38 | 44.11 | 44.48 |
+| TinyLlama-1.1B-Chat-v1.0 | 512 | 1,024 | 109.49 | 158.13 | 108.47 | 155.94 |
+| SmolLM2-135M | 512 | 1,024 | 136.72 | 277.66 | 140.80 | 282.21 |
+
+At 32,768 tokens the cache path delivered most of the speed gain. Packing
+weights additionally reduced model storage. Qwen3-14B's combined configuration
+took 73.05 seconds per warm request versus 94.41 seconds for FP16. Prefill
+alone rose from 32.18 to 35.03 seconds. At 512 tokens, the combined rate on
+that model was 0.7% below FP16. Two runs provide limited precision.
+
+**Peak memory and cache capacity differ.** At 32,768 tokens Qwen3-14B full
+KV storage fell from 5,159.84 to 2,021.81 MiB. PyTorch peak allocation reached
+37.04 GiB for FP16, 44.05 GiB for FP16 with K8/V4, 19.39 GiB for INT4 with
+FP16 cache and 26.37 GiB for INT4 with K8/V4. In this run, INT4 with FP16
+cache had the lowest peak. The timing harness records a peak over the
+entire request and cannot attribute that peak to a specific operation.
+
+**Quality was measured separately on short prompts.** Compared with FP16,
+the combined configuration increased continuation perplexity by 13.77% on
+Qwen2.5, 7.30% on Qwen3, 10.64% on Qwen3.5, 5.69% on TinyLlama and 40.42%
+on SmolLM2. With FP16 weights the cache path changed perplexity by less
+than 1% on each model. At 32K only speed and memory were measured.
+Do not pool the CPU and GPU SmolLM2 checks. Their tokenizer loading paths
+produced different WikiText window offsets.
+
 ## SmolLM2-135M CPU quality results
 
 The [offline report](../benchmarks/joint-smol-cpu.html) shows each prediction
@@ -132,6 +175,7 @@ wheel or checkout for all paths.
 python -m examples.joint_data --wiki wikitext.parquet --arc arc.parquet --boolq boolq.parquet --output joint.json.gz
 python -m examples.joint_kv --hub /path/to/hf_home/hub --models qwen2 qwen3 qwen35 tiny smol --data joint.json.gz --output metrics.json
 python -m examples.joint_report metrics.json metrics.md
+python -m examples.joint_gpu_report metrics.json metrics.html
 ```
 
 For the CPU-only quality check, supply the pinned SmolLM2-135M snapshot.

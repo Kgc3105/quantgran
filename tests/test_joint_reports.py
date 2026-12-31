@@ -1,6 +1,7 @@
 """Keep example checks independent of imports from a GPU runtime."""
 from copy import deepcopy
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -14,6 +15,24 @@ def report_module():
 
 
 class JointReport(unittest.TestCase):
+    def test_five_model_gpu_evidence(self):
+        root = Path(__file__).resolve().parents[1]
+        data = json.loads((root/"benchmarks/joint-rtx8000.json").read_bytes())
+        report = report_module()
+        self.assertEqual(set(data["models"]), {"qwen2", "qwen3", "qwen35", "tiny", "smol"})
+        self.assertFalse(data["long_only"])
+        self.assertTrue(all("skipped" not in model for model in data["models"].values()))
+        report.render(data)
+        for model in data["models"].values():
+            for name, path in model["paths"].items():
+                for length, row in path["runs"].items():
+                    self.assertLessEqual(int(length)+row["generated"]-1, model["context"])
+                    source = model["paths"][name.split("_")[0]+"_fp16"]["runs"][length]
+                    self.assertEqual(row["endpoint_ids"][0], source["endpoint_ids"][0])
+        data["models"]["qwen3"]["paths"]["int4_k8v4"]["runs"].pop("32768")
+        with self.assertRaisesRegex(ValueError, "Unmatched timing"):
+            report.render(data)
+
     def test_timing_includes_first_token_once(self):
         report = report_module()
         row = dict(prompt=512, generated=256, repeats=2, peak_bytes=1024, kv_bytes=60, fp16_kv_bytes=120,
