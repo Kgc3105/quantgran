@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+- Extend direct K8/V4 decoding to dense Qwen3 and Qwen3.5 text models.
+  Preserve Qwen3.5 linear attention state and account for its storage separately.
+- Compare the packed decoder with eager and CUDA Graph FP16 controls across
+  multiple model families using cached checkpoints and a tiny Llama control.
+
 ## 1.9.2
 
 - Add opt-in direct K8/V4 attention with a fused ring update, split softmax,

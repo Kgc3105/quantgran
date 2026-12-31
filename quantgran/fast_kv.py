@@ -65,6 +65,10 @@ def _prefill_cache(model, stores):
         def get_seq_length(self):
             return self.length
 
+        def reset(self):
+            self.length = 0
+            self.is_initialized = False
+
         def update(self, key_states, value_states, *args, **kwargs):
             if self.length:
                 raise SessionError("Expected one prefill call per layer")
@@ -74,38 +78,71 @@ def _prefill_cache(model, stores):
             return key_states, value_states
 
     cache = DynamicCache(config=model.config)
-    if len(cache.layers) != len(stores) or any(type(t) is not DynamicLayer for t in cache.layers):
-        raise InvalidInputError("Fast KV requires full attention in every layer")
-    cache.layers[:] = [Sink(store) for store in stores]
+    if len(cache.layers) != len(stores):
+        raise InvalidInputError("Cache layer count mismatch")
+    for i, store in enumerate(stores):
+        if store is None:
+            from transformers.cache_utils import LinearAttentionLayer
+            if type(cache.layers[i]) is not LinearAttentionLayer or cache.layers[i].record_past:
+                raise InvalidInputError("Expected in-place linear attention state")
+        elif type(cache.layers[i]) is DynamicLayer:
+            cache.layers[i] = Sink(store)
+        else:
+            raise InvalidInputError("Unsupported attention cache layout")
     return cache
 
 
 def _compatible(model, prompt, recent):
     cfg = model.config
-    if (not prompt.is_cuda or torch.version.hip or getattr(cfg, "model_type", "") not in ("qwen2", "llama")
+    if (not prompt.is_cuda or torch.version.hip or getattr(cfg, "model_type", "") not in ("qwen2", "qwen3", "qwen3_5_text", "llama")
             or prompt.size(1) <= recent or torch.is_autocast_enabled()
             or any(m.training or m._forward_hooks or m._forward_pre_hooks for m in model.modules())
             or any(p.device != prompt.device or p.dtype != torch.float16 for p in model.parameters())):
-        raise InvalidInputError("Use an unhooked full-attention FP16 Qwen2 or Llama on one NVIDIA GPU")
-    from transformers import Qwen2ForCausalLM, LlamaForCausalLM
-    if type(model) not in (Qwen2ForCausalLM, LlamaForCausalLM):
+        raise InvalidInputError("Use a supported unhooked FP16 text model on one NVIDIA GPU")
+    import transformers
+    expected = {"qwen2": "Qwen2ForCausalLM", "qwen3": "Qwen3ForCausalLM",
+                "qwen3_5_text": "Qwen3_5ForCausalLM", "llama": "LlamaForCausalLM"}
+    if type(model) is not getattr(transformers, expected[cfg.model_type]):
         raise InvalidInputError("Expected a standard Transformers text decoder")
     if cfg.num_attention_heads % cfg.num_key_value_heads or len(model.model.layers) != cfg.num_hidden_layers:
         raise InvalidInputError("Invalid grouped attention dimensions")
-    d = model.model.layers[0].self_attn.head_dim
-    if d not in (32, 64, 128) or any(
-            layer.self_attn.head_dim != d or getattr(layer.self_attn, "sliding_window", None)
-            for layer in model.model.layers):
-        raise InvalidInputError("Expected full attention with width 32, 64 or 128")
+    _layout(model)
+
+
+def _layout(model):
+    cfg = model.config
+    kinds = (list(cfg.layer_types) if cfg.model_type == "qwen3_5_text"
+             else ["full_attention"] * len(model.model.layers))
+    if len(kinds) != len(model.model.layers) or "full_attention" not in kinds:
+        raise InvalidInputError("Missing full-attention layers")
+    d = model.model.layers[kinds.index("full_attention")].self_attn.head_dim
+    if d not in (32, 64, 128, 256):
+        raise InvalidInputError("Unsupported attention head width")
+    for kind, layer in zip(kinds, model.model.layers):
+        if kind == "linear_attention" and hasattr(layer, "linear_attn"):
+            continue
+        if (kind != "full_attention" or not hasattr(layer, "self_attn")
+                or layer.self_attn.head_dim != d or getattr(layer.self_attn, "sliding_window", None)):
+            raise InvalidInputError("Inconsistent or unsupported attention layout")
+    return kinds, d
+
+
+def _kernel():
+    from ._kv_direct import attend
+    return attend
 
 
 class _DirectState(_DecodeState):
     def __init__(self, model, prompt, steps, recent, block, causal_mask=False):
         _compatible(model, prompt, recent)
-        from ._kv_direct import attend
-        from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb
+        if model.config.model_type == "qwen3_5_text":
+            from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb
+        elif model.config.model_type == "llama":
+            from transformers.models.llama.modeling_llama import apply_rotary_pos_emb
+        else:
+            from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb
         self.rotary = apply_rotary_pos_emb
-        self.attend = attend
+        self.attend = _kernel()
         super().__init__(model, prompt, steps)
         self.cache = None  # Only the decode loop, token and position buffers are reused.
         self.block = block
@@ -114,16 +151,21 @@ class _DirectState(_DecodeState):
         self.causal_mask = causal_mask
         cfg = model.config
         heads = cfg.num_attention_heads
-        d = model.model.layers[0].self_attn.head_dim
+        kinds, d = _layout(model)
+        if d == 256 and block > 64:
+            raise InvalidInputError("Use 32 or 64 token tiles for 256-wide heads")
         capacity = self.length + steps
         parts = (capacity - recent + block - 1) // block + (recent + block) // block
         if parts > 1024 or capacity * heads * d >= 2**31 - 16384:
             raise InvalidInputError("KV capacity exceeds this kernel's indexing limits")
         self.stores = [_Store(prompt.device, cfg.num_key_value_heads, d, capacity, recent)
-                       for _ in model.model.layers]
+                       if kind == "full_attention" else None for kind in kinds]
+        # The recurrent buffers must keep their captured addresses across requests.
+        self.cache = _prefill_cache(model, self.stores)
+        self.recurrent_bytes = 0
         self.scratch = tuple(torch.empty(shape, device=prompt.device, dtype=torch.float32)
                              for shape in ((heads, parts, d), (heads, parts), (heads, parts)))
-        self.storage_bytes = sum(layer.nbytes() for layer in self.stores)
+        self.storage_bytes = sum(layer.nbytes() for layer in self.stores if layer is not None)
         self.workspace_bytes = sum(t.numel()*t.element_size() for t in self.scratch)
 
     def prefill(self, ids):
@@ -132,32 +174,58 @@ class _DirectState(_DecodeState):
             raise InvalidInputError("Use the planned prompt signature")
         self.steps = 0
         self.position.fill_(self.length)
-        cache = _prefill_cache(self.model, self.stores)
+        cache = self.cache
+        cache.reset()
         mask = None
         if self.causal_mask:
             pos = self.indices[:self.length]
             allowed = pos.view(1, 1, 1, -1) <= pos.view(1, 1, -1, 1)
             mask = allowed if self.tensor_mask else {"full_attention": allowed}
+            if self.hybrid:
+                mask["linear_attention"] = None
         result = self.model(input_ids=ids, attention_mask=mask, past_key_values=cache,
                             use_cache=True, logits_to_keep=1)
-        if result.past_key_values is not cache or any(t.length != self.length for t in cache.layers):
+        if result.past_key_values is not cache or any(t.length != self.length
+                for t, store in zip(cache.layers, self.stores) if store is not None):
             raise SessionError("Incomplete cache prefill")
+        if self.hybrid:
+            buffers = [t for layer, store in zip(cache.layers, self.stores) if store is None
+                       for group in (layer.conv_states, layer.recurrent_states) for t in group.values()]
+            if any(t is None for t in buffers):
+                raise SessionError("Incomplete recurrent prefill")
+            addresses = tuple(t.data_ptr() for t in buffers)
+            if getattr(self, "_addresses", addresses) != addresses:
+                raise SessionError("Recurrent cache moved after prefill")
+            self._addresses = addresses
+            self.recurrent_bytes = sum(t.numel()*t.element_size() for t in buffers)
         self.token.copy_(result.logits[:, -1].argmax(-1, keepdim=True))
         return self.token
 
     def _decode(self):
         base = self.model.model
         x = base.embed_tokens(self.token)
-        cos, sin = base.rotary_emb(x, self.position)
+        pos = self.position[None].expand(3, -1, -1) if self.hybrid else self.position
+        cos, sin = base.rotary_emb(x, pos)
         for layer, store in zip(base.layers, self.stores):
+            if store is None:
+                x = layer(x, attention_mask=None, position_ids=self.position,
+                          position_embeddings=(cos, sin), past_key_values=self.cache, use_cache=True)
+                continue
             z = layer.input_layernorm(x)
             attn = layer.self_attn
             shape = (1, -1, 1, attn.head_dim)
-            q = attn.q_proj(z).view(shape)
+            q = attn.q_proj(z)
+            if self.hybrid:
+                q, gate = q.view(1, 1, -1, 2*attn.head_dim).chunk(2, dim=-1)
+            q = q.reshape(shape)
             k = attn.k_proj(z).view(shape)
             v = attn.v_proj(z).view(shape)
+            if self.hybrid or self.model.config.model_type == "qwen3":
+                q, k = attn.q_norm(q), attn.k_norm(k)
             q, k = self.rotary(q, k, cos, sin)
             result = self.attend(store, q, k, v, self.position, self.scratch, self.block, attn.scaling)
+            if self.hybrid:
+                result = result * gate.reshape(shape).sigmoid()
             x = x + attn.o_proj(result.view(1, 1, -1))
             x = x + layer.mlp(layer.post_attention_layernorm(x))
         logits = self.model.lm_head(base.norm(x))[:, -1]
@@ -245,7 +313,8 @@ def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens:
         with torch.cuda.stream(stream):
             stats = {}
             if backend == "auto":
-                decoder = _tune(model, prompt, new_tokens, recent_tokens, (32, 64, 128), repeats, stats, causal_mask)
+                blocks = (32, 64) if getattr(model.config, "head_dim", None) == 256 else (32, 64, 128)
+                decoder = _tune(model, prompt, new_tokens, recent_tokens, blocks, repeats, stats, causal_mask)
             else:
                 decoder = _DirectState(model, prompt, new_tokens-1, recent_tokens, block, causal_mask)
                 if backend == "graph":
@@ -254,6 +323,7 @@ def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens:
             if isinstance(decoder, _DirectState):
                 selected = "graph" if decoder.graph is not None else "direct"
                 stats["kv"] = dict(stored_bytes=decoder.storage_bytes, workspace_bytes=decoder.workspace_bytes,
+                                   recurrent_bytes=decoder.recurrent_bytes,
                                    block=decoder.block, causal_mask=decoder.causal_mask)
             session = _Session("kv_" + selected, stats, decoder, prompt.shape, prompt.device, new_tokens)
             try:

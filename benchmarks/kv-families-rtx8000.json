@@ -1,0 +1,465 @@
+{
+  "cuda": true,
+  "version": "1.10.0",
+  "torch": "2.8.0+cu126",
+  "triton": "3.4.0",
+  "transformers": "5.18.0",
+  "device": "Quadro RTX 8000",
+  "steps": 16,
+  "repeats": 3,
+  "models": {
+    "Qwen3.5-4B": {
+      "pretrained": true,
+      "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+      "model_type": "qwen3_5_text",
+      "head_dim": 256,
+      "layers": 32,
+      "attention": "sdpa",
+      "rows": {
+        "512": {
+          "fp16": {
+            "ms": [
+              49.65956602245569,
+              49.594213254749775,
+              49.46560552343726
+            ],
+            "tokens_s": 20.163642779517776,
+            "prefill_ms": 127.94115766882896,
+            "peak_bytes": 8725803520,
+            "kl": 0.0,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.203840434551239
+          },
+          "reference": {
+            "ms": [
+              55.08518731221557,
+              55.272032506763935,
+              55.19178090617061
+            ],
+            "tokens_s": 18.118639833348755,
+            "prefill_ms": 129.0525309741497,
+            "peak_bytes": 8718063104,
+            "kl": 0.042246545097585825,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.08062273263931274,
+            "kv_bytes": 7917568,
+            "original_bytes": 17301504,
+            "full_layers": 8,
+            "excluded": 24
+          },
+          "fp16_graph": {
+            "ms": [
+              22.436308907344937,
+              22.434356855228543,
+              22.432433674111962
+            ],
+            "tokens_s": 44.57448931801851,
+            "prefill_ms": 124.70198050141335,
+            "peak_bytes": 8737556992,
+            "kl": 0.00012761739589081005,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 994.4438599050045
+          },
+          "masked_64": {
+            "ms": [
+              22.084197029471397,
+              22.091122809797525,
+              22.099474910646677
+            ],
+            "tokens_s": 45.26705177504581,
+            "prefill_ms": 125.21835044026375,
+            "peak_bytes": 8722190848,
+            "kl": 0.04147232773387205,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 2589.7072479128838,
+            "kv_bytes": 7950336,
+            "recurrent_bytes": 51904512,
+            "workspace_bytes": 165120,
+            "packed_kl": 0.00058074473652344,
+            "packed_top1": 1.0
+          }
+        },
+        "4096": {
+          "fp16": {
+            "ms": [
+              49.7651903424412,
+              49.69272972084582,
+              49.83157222159207
+            ],
+            "tokens_s": 20.094367028817953,
+            "prefill_ms": 1264.5883150398731,
+            "peak_bytes": 11632607232,
+            "kl": 0.0,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.031989067792892456
+          },
+          "reference": {
+            "ms": [
+              55.562918074429035,
+              55.40018039755523,
+              55.297537939623
+            ],
+            "tokens_s": 18.0504827389358,
+            "prefill_ms": 1275.9721204638481,
+            "peak_bytes": 11568644096,
+            "kl": 0.00018437116142858912,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.038761645555496216,
+            "kv_bytes": 52875264,
+            "original_bytes": 134742016,
+            "full_layers": 8,
+            "excluded": 24
+          },
+          "fp16_graph": {
+            "ms": [
+              26.461123256012797,
+              26.520755141973495,
+              26.566320564597845
+            ],
+            "tokens_s": 37.706316982555826,
+            "prefill_ms": 1050.6332479417324,
+            "peak_bytes": 9744410112,
+            "kl": 2.5873293034797085e-07,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 5577.953301370144
+          },
+          "masked_64": {
+            "ms": [
+              24.99344665557146,
+              25.00742324627936,
+              25.01482260413468
+            ],
+            "tokens_s": 39.98812633159962,
+            "prefill_ms": 1082.3220573365688,
+            "peak_bytes": 9664584192,
+            "kl": 0.00019644098027215635,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 7241.446204483509,
+            "kv_bytes": 52908032,
+            "recurrent_bytes": 51904512,
+            "workspace_bytes": 1089792,
+            "packed_kl": 1.7120358612177057e-06,
+            "packed_top1": 1.0
+          }
+        }
+      },
+      "stream_match": true,
+      "distinct_prompts": true,
+      "changed_generation": true,
+      "session": {
+        "kv": {
+          "stored_bytes": 7849984,
+          "workspace_bytes": 165120,
+          "recurrent_bytes": 51904512,
+          "block": 64,
+          "causal_mask": true
+        }
+      }
+    },
+    "Qwen2.5-1.5B": {
+      "pretrained": true,
+      "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+      "model_type": "qwen2",
+      "head_dim": 128,
+      "layers": 28,
+      "attention": "sdpa",
+      "rows": {
+        "512": {
+          "fp16": {
+            "ms": [
+              38.81504316814244,
+              37.97179600223899,
+              37.403516471385956
+            ],
+            "tokens_s": 26.335335835603757,
+            "prefill_ms": 45.496389269828796,
+            "peak_bytes": 3186978816,
+            "kl": 0.0,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.031087547540664673
+          },
+          "reference": {
+            "ms": [
+              64.79939166456461,
+              65.17906999215484,
+              65.10884780436754
+            ],
+            "tokens_s": 15.358895660459213,
+            "prefill_ms": 63.2433220744133,
+            "peak_bytes": 3179884544,
+            "kl": 1.0046988859349709e-05,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.10340660810470581,
+            "kv_bytes": 7031808,
+            "original_bytes": 15138816,
+            "full_layers": 28,
+            "excluded": 0
+          },
+          "fp16_graph": {
+            "ms": [
+              9.702908108010888,
+              9.703478775918484,
+              9.710635524243116
+            ],
+            "tokens_s": 103.05582390531326,
+            "prefill_ms": 39.72380980849266,
+            "peak_bytes": 3172259328,
+            "kl": 2.0253534529448658e-08,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 526.3909287750721
+          },
+          "masked_64": {
+            "ms": [
+              8.526107994839549,
+              8.525242563337088,
+              8.525640703737736
+            ],
+            "tokens_s": 117.29323751135664,
+            "prefill_ms": 55.643655359745026,
+            "peak_bytes": 3164246528,
+            "kl": 9.19605714960157e-06,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 581.105686724186,
+            "kv_bytes": 7060480,
+            "recurrent_bytes": 0,
+            "workspace_bytes": 62400,
+            "packed_kl": 1.4392123823000393e-07,
+            "packed_top1": 1.0
+          }
+        }
+      },
+      "stream_match": true,
+      "distinct_prompts": true,
+      "changed_generation": true,
+      "session": {
+        "kv": {
+          "stored_bytes": 6970880,
+          "workspace_bytes": 62400,
+          "recurrent_bytes": 0,
+          "block": 64,
+          "causal_mask": true
+        }
+      }
+    },
+    "Qwen3-14B": {
+      "pretrained": true,
+      "revision": "40c069824f4251a91eefaf281ebe4c544efd3e18",
+      "model_type": "qwen3",
+      "head_dim": 128,
+      "layers": 40,
+      "attention": "sdpa",
+      "rows": {
+        "512": {
+          "fp16": {
+            "ms": [
+              62.23211111500859,
+              62.599521363154054,
+              62.411259626969695
+            ],
+            "tokens_s": 16.022749836759765,
+            "prefill_ms": 271.86232060194016,
+            "peak_bytes": 29836346368,
+            "kl": 0.0,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.3339499235153198
+          },
+          "reference": {
+            "ms": [
+              77.49536028131843,
+              77.70611601881683,
+              77.91540562175214
+            ],
+            "tokens_s": 12.868999909323048,
+            "prefill_ms": 275.8715935051441,
+            "peak_bytes": 29794747392,
+            "kl": 5.568743839941582e-07,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.18499791622161865,
+            "kv_bytes": 40181760,
+            "original_bytes": 86507520,
+            "full_layers": 40,
+            "excluded": 0
+          },
+          "fp16_graph": {
+            "ms": [
+              55.633157258853316,
+              55.90895051136613,
+              55.68290478549898
+            ],
+            "tokens_s": 17.958833215547717,
+            "prefill_ms": 231.8066470324993,
+            "peak_bytes": 29772499456,
+            "kl": 2.3087905663977352e-09,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 1779.6830534934998
+          },
+          "masked_64": {
+            "ms": [
+              53.810399025678635,
+              53.77991287969053,
+              53.78202395513654
+            ],
+            "tokens_s": 18.59357321387109,
+            "prefill_ms": 234.4241440296173,
+            "peak_bytes": 29707287040,
+            "kl": 7.745359580939144e-07,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 5110.355384647846,
+            "kv_bytes": 40345600,
+            "recurrent_bytes": 0,
+            "workspace_bytes": 208000,
+            "packed_kl": 1.921776686519518e-07,
+            "packed_top1": 1.0
+          }
+        }
+      },
+      "stream_match": true,
+      "distinct_prompts": true,
+      "changed_generation": true,
+      "session": {
+        "kv": {
+          "stored_bytes": 39833600,
+          "workspace_bytes": 208000,
+          "recurrent_bytes": 0,
+          "block": 64,
+          "causal_mask": true
+        }
+      }
+    },
+    "Llama-tiny": {
+      "pretrained": false,
+      "revision": null,
+      "model_type": "llama",
+      "head_dim": 32,
+      "layers": 2,
+      "attention": "sdpa",
+      "rows": {
+        "512": {
+          "fp16": {
+            "ms": [
+              2.6480716187506914,
+              2.615931211039424,
+              2.6174266822636127
+            ],
+            "tokens_s": 382.05463663080576,
+            "prefill_ms": 3.0300281941890717,
+            "peak_bytes": 81681920,
+            "kl": 0.0,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.02763420343399048
+          },
+          "reference": {
+            "ms": [
+              4.0683685801923275,
+              4.018192645162344,
+              4.019489279016852
+            ],
+            "tokens_s": 248.78782615999293,
+            "prefill_ms": 4.066266119480133,
+            "peak_bytes": 81697280,
+            "kl": 3.577929348425652e-06,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 0.038195401430130005,
+            "kv_bytes": 136704,
+            "original_bytes": 270336,
+            "full_layers": 2,
+            "excluded": 0
+          },
+          "fp16_graph": {
+            "ms": [
+              0.2590334042906761,
+              0.25884550996124744,
+              0.25899033062160015
+            ],
+            "tokens_s": 3861.14801120146,
+            "prefill_ms": 2.7131177484989166,
+            "peak_bytes": 71114752,
+            "kl": 9.813319312245172e-09,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 167.86402836441994
+          },
+          "masked_64": {
+            "ms": [
+              0.23042620159685612,
+              0.23081060498952866,
+              0.2304913941770792
+            ],
+            "tokens_s": 4338.5567759277465,
+            "prefill_ms": 3.607790917158127,
+            "peak_bytes": 71092224,
+            "kl": 3.6075237924770647e-06,
+            "top1": 1.0,
+            "prefill_match": true,
+            "setup_ms": 1285.0591987371445,
+            "kv_bytes": 137216,
+            "recurrent_bytes": 0,
+            "workspace_bytes": 5440,
+            "packed_kl": 3.974136543575508e-08,
+            "packed_top1": 1.0
+          }
+        }
+      },
+      "stream_match": true,
+      "distinct_prompts": true,
+      "changed_generation": true,
+      "session": {
+        "kv": {
+          "stored_bytes": 135424,
+          "workspace_bytes": 5440,
+          "recurrent_bytes": 0,
+          "block": 64,
+          "causal_mask": true
+        }
+      }
+    }
+  },
+  "kernels": [
+    {
+      "block": 32,
+      "steps": 70,
+      "width": 256,
+      "worst_relative_l2": 0.00021837075473740697,
+      "codes_exact": true
+    },
+    {
+      "block": 64,
+      "steps": 70,
+      "width": 256,
+      "worst_relative_l2": 0.00021627990645356476,
+      "codes_exact": true
+    },
+    {
+      "block": 64,
+      "steps": 70,
+      "width": 128,
+      "worst_relative_l2": 0.0002194831904489547,
+      "codes_exact": true
+    },
+    {
+      "block": 64,
+      "steps": 70,
+      "width": 32,
+      "worst_relative_l2": 0.0002349187561776489,
+      "codes_exact": true
+    }
+  ]
+}

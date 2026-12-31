@@ -103,12 +103,14 @@ train-record prompt. These short checks cannot establish task accuracy.
 
 ## Direct attention
 
-In 1.9.2 use a standard FP16 Qwen2 or Llama decoder in evaluation mode
+Use a standard FP16 Qwen2, Qwen3, dense Qwen3.5 text or Llama decoder in evaluation mode
 on one NVIDIA GPU with Triton. Supply one unpadded prompt longer than the
 recent window and request at least two new tokens. Keep weights, device and
 stream fixed throughout the session. Use standard rotary embeddings and full
 attention, without hooks or sliding windows. Supported head widths are 32,
-64 and 128.
+64, 128 and 256. In 1.10.0, Qwen3.5 linear attention uses the original
+recurrent state. Only full attention uses packed storage. See the
+[cross-model benchmark](kv-families.md).
 
 ```python
 import quantgran as qg
@@ -119,7 +121,8 @@ with qg.fast_kv_session(model, prompt_ids, recent_tokens=64, new_tokens=32) as r
 ```
 
 Auto compares the PyTorch K8/V4 reference against CUDA Graph replay at
-32, 64 and 128 tokens per tile. It checks up to eight forced positions
+32, 64 and 128 tokens per tile (32 and 64 for 256-wide heads).
+It checks up to eight forced positions
 against the quantized reference (mean forward KL at most 0.005 and at least
 95% top-1 agreement), then ranks warm greedy decode time. Compilation,
 capture and prefill are excluded. Reuse a session for repeated requests.

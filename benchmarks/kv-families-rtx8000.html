@@ -1,0 +1,1796 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantGran | KV across models</title><style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui;color:#1d3440;background:#f4f7f8;
+max-width:1160px;margin:auto;padding:42px 3vw 84px}
+h1,h2,h3{letter-spacing:-.035em;line-height:1.1}h1{font-size:clamp(32px,5vw,54px);margin:12px 0}
+h2{margin-top:42px}h3{margin-top:32px}p{max-width:860px}small,th{color:#536978}
+a,b,summary{color:#05675e}summary{cursor:pointer;padding:10px 0;font-weight:600}
+section,pre{overflow:auto}table{background:white;width:100%;border-collapse:collapse;
+font-size:14px;font-variant-numeric:tabular-nums}
+td,th{white-space:nowrap;padding:12px;text-align:right;border-bottom:1px solid #e0e8ed}
+td:first-child,th:first-child{text-align:left}i{display:block;height:6px;background:#527c9d;margin-top:4px}
+.yes,.yes i{color:#00645a}.yes i{background:#088776}.no{color:#9d341c}
+tr.direct{background:#e2f4f0}pre{padding:20px;color:#e8f7f7;background:#142e3e;
+max-height:70vh;font:13px/1.5 monospace}details{border-bottom:1px solid #d3dfe3}
+</style><body>
+<b>QUANTGRAN &nbsp; / &nbsp; 1.10.0 &nbsp; / &nbsp; GPU BENCHMARK</b>
+<h1>Does a smaller KV cache speed up decoding?</h1>
+<small>Quadro RTX 8000 · PyTorch 2.8.0+cu126 · Triton 3.4.0 · Transformers 5.18.0</small>
+<p>Compare graphs with the same FP16 model weights, batch size one and prompt length.
+K8/V4 uses INT8 keys, INT4 values and a recent window of 64 FP16 tokens.
+The direct path reads packed history inside attention. <a href="#code">See the code</a></p>
+<h2>Warm decode</h2>
+<p>Median tokens per second across 3 runs of 16 steps.
+Rate and estimated request time changes are relative to the FP16 graph. A negative time
+change means a faster request, including prefill. KV savings cover full-attention storage only.
+The tiny Llama uses random weights.</p>
+<section><table><thead><tr><th>Model</th><th>Prompt</th><th>FP16 graph</th><th>K8/V4 graph</th><th>Rate Δ</th><th>Time Δ</th><th>KV saved</th><th>Top-1 vs FP16</th></tr></thead><tbody><tr><td><a href="#m0">Qwen3.5-4B</a></td><td>512</td>
+<td>44.57</td><td><b>45.27</b></td>
+<td class="yes">+1.6%</td><td class="yes">-1.0%</td>
+<td>54.0%</td><td>100.0%</td></tr><tr><td><a href="#m0">Qwen3.5-4B</a></td><td>4,096</td>
+<td>37.71</td><td><b>39.99</b></td>
+<td class="yes">+6.1%</td><td class="no">+0.5%</td>
+<td>60.7%</td><td>100.0%</td></tr><tr><td><a href="#m1">Qwen2.5-1.5B</a></td><td>512</td>
+<td>103.06</td><td><b>117.29</b></td>
+<td class="yes">+13.8%</td><td class="yes">-1.5%</td>
+<td>53.4%</td><td>100.0%</td></tr><tr><td><a href="#m2">Qwen3-14B</a></td><td>512</td>
+<td>17.96</td><td><b>18.59</b></td>
+<td class="yes">+3.5%</td><td class="yes">-2.5%</td>
+<td>53.4%</td><td>100.0%</td></tr><tr><td><a href="#m3">Llama-tiny</a></td><td>512</td>
+<td>3861.15</td><td><b>4338.56</b></td>
+<td class="yes">+12.4%</td><td class="no">+6.4%</td>
+<td>49.2%</td><td>100.0%</td></tr></tbody></table></section>
+<h2 id="m0">Qwen3.5-4B</h2>
+<small>32 layers · head width 256 · 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a</small>
+<p>Streaming the first prompt again after a different request matched the original generation.</p>
+<h3>512 prompt tokens</h3>
+<section><table><thead><tr><th>Path</th><th>Tokens/s</th><th>Setup ms</th><th>Prefill ms</th><th>Est. request ms</th><th>Peak MiB</th><th>KL vs FP16</th><th>Top-1</th></tr></thead><tbody><tr class=""><td>FP16 eager</td>
+<td>20.16<i style="width:44.5%"></i></td>
+<td>0.2</td><td>127.9</td><td>921.4</td>
+<td>8,321.6</td><td>0</td><td>100.0%</td></tr><tr class=""><td>K8/V4 eager</td>
+<td>18.12<i style="width:40.0%"></i></td>
+<td>0.1</td><td>129.1</td><td>1012.1</td>
+<td>8,314.2</td><td>0.0422465</td><td>100.0%</td></tr><tr class=""><td>FP16 graph</td>
+<td>44.57<i style="width:98.5%"></i></td>
+<td>994.4</td><td>124.7</td><td>483.7</td>
+<td>8,332.8</td><td>0.000127617</td><td>100.0%</td></tr><tr class="direct yes"><td>K8/V4 graph</td>
+<td>45.27<i style="width:100.0%"></i></td>
+<td>2589.7</td><td>125.2</td><td>478.7</td>
+<td>8,318.1</td><td>0.0414723</td><td>100.0%</td></tr></tbody></table></section>
+<p>Direct KV uses <b>7.58 MiB</b> for 8
+full-attention layers, down from 16.50 MiB in FP16.
+Add 0.16 MiB of shared scratch and
+49.50 MiB of state for 24 other layers.</p>
+<p>Against eager K8/V4 the direct graph ran at 2.50× the rate.
+Top-1 agreement was 100.0% and mean KL was 0.000580745.
+First-token agreement with eager FP16 was yes.</p>
+<h3>4,096 prompt tokens</h3>
+<section><table><thead><tr><th>Path</th><th>Tokens/s</th><th>Setup ms</th><th>Prefill ms</th><th>Est. request ms</th><th>Peak MiB</th><th>KL vs FP16</th><th>Top-1</th></tr></thead><tbody><tr class=""><td>FP16 eager</td>
+<td>20.09<i style="width:50.3%"></i></td>
+<td>0.0</td><td>1264.6</td><td>2060.8</td>
+<td>11,093.7</td><td>0</td><td>100.0%</td></tr><tr class=""><td>K8/V4 eager</td>
+<td>18.05<i style="width:45.1%"></i></td>
+<td>0.0</td><td>1276.0</td><td>2162.4</td>
+<td>11,032.7</td><td>0.000184371</td><td>100.0%</td></tr><tr class=""><td>FP16 graph</td>
+<td>37.71<i style="width:94.3%"></i></td>
+<td>5578.0</td><td>1050.6</td><td>1475.0</td>
+<td>9,293.0</td><td>2.58733e-07</td><td>100.0%</td></tr><tr class="direct yes"><td>K8/V4 graph</td>
+<td>39.99<i style="width:100.0%"></i></td>
+<td>7241.4</td><td>1082.3</td><td>1482.4</td>
+<td>9,216.9</td><td>0.000196441</td><td>100.0%</td></tr></tbody></table></section>
+<p>Direct KV uses <b>50.46 MiB</b> for 8
+full-attention layers, down from 128.50 MiB in FP16.
+Add 1.04 MiB of shared scratch and
+49.50 MiB of state for 24 other layers.</p>
+<p>Against eager K8/V4 the direct graph ran at 2.22× the rate.
+Top-1 agreement was 100.0% and mean KL was 1.71204e-06.
+First-token agreement with eager FP16 was yes.</p>
+<h2 id="m1">Qwen2.5-1.5B</h2>
+<small>28 layers · head width 128 · 8faed761d45a263340a0528343f099c05c9a4323</small>
+<p>Streaming the first prompt again after a different request matched the original generation.</p>
+<h3>512 prompt tokens</h3>
+<section><table><thead><tr><th>Path</th><th>Tokens/s</th><th>Setup ms</th><th>Prefill ms</th><th>Est. request ms</th><th>Peak MiB</th><th>KL vs FP16</th><th>Top-1</th></tr></thead><tbody><tr class=""><td>FP16 eager</td>
+<td>26.34<i style="width:22.5%"></i></td>
+<td>0.0</td><td>45.5</td><td>653.0</td>
+<td>3,039.3</td><td>0</td><td>100.0%</td></tr><tr class=""><td>K8/V4 eager</td>
+<td>15.36<i style="width:13.1%"></i></td>
+<td>0.1</td><td>63.2</td><td>1105.0</td>
+<td>3,032.6</td><td>1.0047e-05</td><td>100.0%</td></tr><tr class=""><td>FP16 graph</td>
+<td>103.06<i style="width:87.9%"></i></td>
+<td>526.4</td><td>39.7</td><td>195.0</td>
+<td>3,025.3</td><td>2.02535e-08</td><td>100.0%</td></tr><tr class="direct yes"><td>K8/V4 graph</td>
+<td>117.29<i style="width:100.0%"></i></td>
+<td>581.1</td><td>55.6</td><td>192.1</td>
+<td>3,017.7</td><td>9.19606e-06</td><td>100.0%</td></tr></tbody></table></section>
+<p>Direct KV uses <b>6.73 MiB</b> for 28
+full-attention layers, down from 14.44 MiB in FP16.
+Add 0.06 MiB of shared scratch and
+0.00 MiB of state for 0 other layers.</p>
+<p>Against eager K8/V4 the direct graph ran at 7.64× the rate.
+Top-1 agreement was 100.0% and mean KL was 1.43921e-07.
+First-token agreement with eager FP16 was yes.</p>
+<h2 id="m2">Qwen3-14B</h2>
+<small>40 layers · head width 128 · 40c069824f4251a91eefaf281ebe4c544efd3e18</small>
+<p>Streaming the first prompt again after a different request matched the original generation.</p>
+<h3>512 prompt tokens</h3>
+<section><table><thead><tr><th>Path</th><th>Tokens/s</th><th>Setup ms</th><th>Prefill ms</th><th>Est. request ms</th><th>Peak MiB</th><th>KL vs FP16</th><th>Top-1</th></tr></thead><tbody><tr class=""><td>FP16 eager</td>
+<td>16.02<i style="width:86.2%"></i></td>
+<td>0.3</td><td>271.9</td><td>1270.4</td>
+<td>28,454.2</td><td>0</td><td>100.0%</td></tr><tr class=""><td>K8/V4 eager</td>
+<td>12.87<i style="width:69.2%"></i></td>
+<td>0.2</td><td>275.9</td><td>1519.2</td>
+<td>28,414.5</td><td>5.56874e-07</td><td>100.0%</td></tr><tr class=""><td>FP16 graph</td>
+<td>17.96<i style="width:96.6%"></i></td>
+<td>1779.7</td><td>231.8</td><td>1122.7</td>
+<td>28,393.3</td><td>2.30879e-09</td><td>100.0%</td></tr><tr class="direct yes"><td>K8/V4 graph</td>
+<td>18.59<i style="width:100.0%"></i></td>
+<td>5110.4</td><td>234.4</td><td>1094.9</td>
+<td>28,331.1</td><td>7.74536e-07</td><td>100.0%</td></tr></tbody></table></section>
+<p>Direct KV uses <b>38.48 MiB</b> for 40
+full-attention layers, down from 82.50 MiB in FP16.
+Add 0.20 MiB of shared scratch and
+0.00 MiB of state for 0 other layers.</p>
+<p>Against eager K8/V4 the direct graph ran at 1.44× the rate.
+Top-1 agreement was 100.0% and mean KL was 1.92178e-07.
+First-token agreement with eager FP16 was yes.</p>
+<h2 id="m3">Llama-tiny</h2>
+<small>2 layers · head width 32 · random weights, seed 107</small>
+<p>Streaming the first prompt again after a different request matched the original generation.</p>
+<h3>512 prompt tokens</h3>
+<section><table><thead><tr><th>Path</th><th>Tokens/s</th><th>Setup ms</th><th>Prefill ms</th><th>Est. request ms</th><th>Peak MiB</th><th>KL vs FP16</th><th>Top-1</th></tr></thead><tbody><tr class=""><td>FP16 eager</td>
+<td>382.05<i style="width:8.8%"></i></td>
+<td>0.0</td><td>3.0</td><td>44.9</td>
+<td>77.9</td><td>0</td><td>100.0%</td></tr><tr class=""><td>K8/V4 eager</td>
+<td>248.79<i style="width:5.7%"></i></td>
+<td>0.0</td><td>4.1</td><td>68.4</td>
+<td>77.9</td><td>3.57793e-06</td><td>100.0%</td></tr><tr class=""><td>FP16 graph</td>
+<td>3861.15<i style="width:89.0%"></i></td>
+<td>167.9</td><td>2.7</td><td>6.9</td>
+<td>67.8</td><td>9.81332e-09</td><td>100.0%</td></tr><tr class="direct yes"><td>K8/V4 graph</td>
+<td>4338.56<i style="width:100.0%"></i></td>
+<td>1285.1</td><td>3.6</td><td>7.3</td>
+<td>67.8</td><td>3.60752e-06</td><td>100.0%</td></tr></tbody></table></section>
+<p>Direct KV uses <b>0.13 MiB</b> for 2
+full-attention layers, down from 0.26 MiB in FP16.
+Add 0.01 MiB of shared scratch and
+0.00 MiB of state for 0 other layers.</p>
+<p>Against eager K8/V4 the direct graph ran at 17.44× the rate.
+Top-1 agreement was 100.0% and mean KL was 3.97414e-08.
+First-token agreement with eager FP16 was yes.</p>
+<h2>How to read the results</h2>
+<p>Logit comparisons use teacher forcing with the eager FP16 continuation of a synthetic prompt.
+Top-1 measures agreement, not correctness on a task. Rows use the same prompt within a model.
+The results describe one GPU and a short sample. Small differences may be timing noise.</p>
+<p>Setup includes graph capture where applicable and can include compilation.
+Estimated request time adds median prompt time to median warm decode time for the tested steps.
+It excludes setup and tokenization. Peak memory is the PyTorch allocation high-water mark
+during timing, including weights. The direct run explicitly selects a 64-token tile and causal mask.
+The FP16 graph uses a static cache. Automatic selection is a separate mode.</p>
+<h2>Ring buffer checks</h2>
+<section><table><thead><tr><th>Head width</th><th>Tile</th><th>Updates</th><th>Exact codes</th><th>Worst relative L2</th></tr></thead><tbody><tr><td>256</td><td>32</td><td>70</td><td>True</td><td>0.000218371</td></tr><tr><td>256</td><td>64</td><td>70</td><td>True</td><td>0.00021628</td></tr><tr><td>128</td><td>64</td><td>70</td><td>True</td><td>0.000219483</td></tr><tr><td>32</td><td>64</td><td>70</td><td>True</td><td>0.000234919</td></tr></tbody></table></section>
+<h2 id="code">Source and data</h2>
+<details><summary>quantgran/fast_kv.py</summary><pre>&quot;&quot;&quot;Fixed-shape FP16 single-query decoding with an INT8 key / INT4 value cache.&quot;&quot;&quot;
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from statistics import median
+from time import perf_counter
+from typing import Literal
+
+import torch
+
+from .decode_graph import _DecodeState
+from .errors import InvalidInputError, SessionError
+from .evaluation import _scores
+from .inference import _Session, _validate
+from .kv import KVConfig, _KVDecoder, _pack
+from .types import Session
+
+
+class _Store:
+    def __init__(self, device, heads, d, capacity, recent):
+        cap = capacity - recent
+        self.keys = torch.empty((heads, cap, d), device=device, dtype=torch.int8)
+        self.values = torch.empty((heads, cap, d // 2), device=device, dtype=torch.uint8)
+        self.ks = torch.empty((heads, cap), device=device, dtype=torch.float32)
+        self.vs = torch.empty_like(self.ks)
+        self.recent_keys = torch.empty((heads, recent+1, d), device=device, dtype=torch.float16)
+        self.recent_values = torch.empty_like(self.recent_keys)
+
+    def prefill(self, keys, values):
+        if (keys.shape != values.shape or keys.ndim != 4 or keys.size(0) != 1
+                or keys.dtype != torch.float16 or values.dtype != torch.float16
+                or keys.size(1) != self.keys.size(0) or keys.size(-1) != self.keys.size(-1)):
+            raise InvalidInputError(&quot;Unexpected prefill KV layout&quot;)
+        ring = self.recent_keys.size(1)
+        end = keys.size(-2)
+        start = end - ring + 1
+        if not 0 &lt; start &lt;= self.keys.size(1):
+            raise InvalidInputError(&quot;Invalid prefill length&quot;)
+        indices = torch.arange(start, end, device=keys.device) % ring
+        for src, codes, scales, tail, bits in (
+                (keys[0], self.keys, self.ks, self.recent_keys, 8),
+                (values[0], self.values, self.vs, self.recent_values, 4)):
+            q, s = _pack(src[:, :start], bits)
+            codes[:, :start].copy_(q)
+            scales[:, :start].copy_(s.squeeze(-1))
+            tail.index_copy_(1, indices, src[:, start:])
+
+    def nbytes(self):
+        return sum(t.numel() * t.element_size() for t in vars(self).values())
+
+
+def _prefill_cache(model, stores):
+    from transformers.cache_utils import DynamicCache, DynamicLayer
+
+    class Sink(DynamicLayer):
+        _layer_type = None
+        is_croppable = False
+
+        def __init__(self, storage):
+            super().__init__()
+            self.storage = storage
+            self.length = 0
+
+        def get_seq_length(self):
+            return self.length
+
+        def reset(self):
+            self.length = 0
+            self.is_initialized = False
+
+        def update(self, key_states, value_states, *args, **kwargs):
+            if self.length:
+                raise SessionError(&quot;Expected one prefill call per layer&quot;)
+            self.storage.prefill(key_states, value_states)
+            self.length = key_states.size(-2)
+            self.is_initialized = True
+            return key_states, value_states
+
+    cache = DynamicCache(config=model.config)
+    if len(cache.layers) != len(stores):
+        raise InvalidInputError(&quot;Cache layer count mismatch&quot;)
+    for i, store in enumerate(stores):
+        if store is None:
+            from transformers.cache_utils import LinearAttentionLayer
+            if type(cache.layers[i]) is not LinearAttentionLayer or cache.layers[i].record_past:
+                raise InvalidInputError(&quot;Expected in-place linear attention state&quot;)
+        elif type(cache.layers[i]) is DynamicLayer:
+            cache.layers[i] = Sink(store)
+        else:
+            raise InvalidInputError(&quot;Unsupported attention cache layout&quot;)
+    return cache
+
+
+def _compatible(model, prompt, recent):
+    cfg = model.config
+    if (not prompt.is_cuda or torch.version.hip or getattr(cfg, &quot;model_type&quot;, &quot;&quot;) not in (&quot;qwen2&quot;, &quot;qwen3&quot;, &quot;qwen3_5_text&quot;, &quot;llama&quot;)
+            or prompt.size(1) &lt;= recent or torch.is_autocast_enabled()
+            or any(m.training or m._forward_hooks or m._forward_pre_hooks for m in model.modules())
+            or any(p.device != prompt.device or p.dtype != torch.float16 for p in model.parameters())):
+        raise InvalidInputError(&quot;Use a supported unhooked FP16 text model on one NVIDIA GPU&quot;)
+    import transformers
+    expected = {&quot;qwen2&quot;: &quot;Qwen2ForCausalLM&quot;, &quot;qwen3&quot;: &quot;Qwen3ForCausalLM&quot;,
+                &quot;qwen3_5_text&quot;: &quot;Qwen3_5ForCausalLM&quot;, &quot;llama&quot;: &quot;LlamaForCausalLM&quot;}
+    if type(model) is not getattr(transformers, expected[cfg.model_type]):
+        raise InvalidInputError(&quot;Expected a standard Transformers text decoder&quot;)
+    if cfg.num_attention_heads % cfg.num_key_value_heads or len(model.model.layers) != cfg.num_hidden_layers:
+        raise InvalidInputError(&quot;Invalid grouped attention dimensions&quot;)
+    _layout(model)
+
+
+def _layout(model):
+    cfg = model.config
+    kinds = (list(cfg.layer_types) if cfg.model_type == &quot;qwen3_5_text&quot;
+             else [&quot;full_attention&quot;] * len(model.model.layers))
+    if len(kinds) != len(model.model.layers) or &quot;full_attention&quot; not in kinds:
+        raise InvalidInputError(&quot;Missing full-attention layers&quot;)
+    d = model.model.layers[kinds.index(&quot;full_attention&quot;)].self_attn.head_dim
+    if d not in (32, 64, 128, 256):
+        raise InvalidInputError(&quot;Unsupported attention head width&quot;)
+    for kind, layer in zip(kinds, model.model.layers):
+        if kind == &quot;linear_attention&quot; and hasattr(layer, &quot;linear_attn&quot;):
+            continue
+        if (kind != &quot;full_attention&quot; or not hasattr(layer, &quot;self_attn&quot;)
+                or layer.self_attn.head_dim != d or getattr(layer.self_attn, &quot;sliding_window&quot;, None)):
+            raise InvalidInputError(&quot;Inconsistent or unsupported attention layout&quot;)
+    return kinds, d
+
+
+def _kernel():
+    from ._kv_direct import attend
+    return attend
+
+
+class _DirectState(_DecodeState):
+    def __init__(self, model, prompt, steps, recent, block, causal_mask=False):
+        _compatible(model, prompt, recent)
+        if model.config.model_type == &quot;qwen3_5_text&quot;:
+            from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb
+        elif model.config.model_type == &quot;llama&quot;:
+            from transformers.models.llama.modeling_llama import apply_rotary_pos_emb
+        else:
+            from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb
+        self.rotary = apply_rotary_pos_emb
+        self.attend = _kernel()
+        super().__init__(model, prompt, steps)
+        self.cache = None  # Only the decode loop, token and position buffers are reused.
+        self.block = block
+        if causal_mask and (not self.sdpa or self.length &gt; 4096):
+            raise InvalidInputError(&quot;Explicit prefill masks require SDPA and at most 4096 prompt tokens&quot;)
+        self.causal_mask = causal_mask
+        cfg = model.config
+        heads = cfg.num_attention_heads
+        kinds, d = _layout(model)
+        if d == 256 and block &gt; 64:
+            raise InvalidInputError(&quot;Use 32 or 64 token tiles for 256-wide heads&quot;)
+        capacity = self.length + steps
+        parts = (capacity - recent + block - 1) // block + (recent + block) // block
+        if parts &gt; 1024 or capacity * heads * d &gt;= 2**31 - 16384:
+            raise InvalidInputError(&quot;KV capacity exceeds this kernel&#x27;s indexing limits&quot;)
+        self.stores = [_Store(prompt.device, cfg.num_key_value_heads, d, capacity, recent)
+                       if kind == &quot;full_attention&quot; else None for kind in kinds]
+        # The recurrent buffers must keep their captured addresses across requests.
+        self.cache = _prefill_cache(model, self.stores)
+        self.recurrent_bytes = 0
+        self.scratch = tuple(torch.empty(shape, device=prompt.device, dtype=torch.float32)
+                             for shape in ((heads, parts, d), (heads, parts), (heads, parts)))
+        self.storage_bytes = sum(layer.nbytes() for layer in self.stores if layer is not None)
+        self.workspace_bytes = sum(t.numel()*t.element_size() for t in self.scratch)
+
+    def prefill(self, ids):
+        self._check()
+        if ids.device != self.device or ids.dtype != torch.long or ids.shape != (1, self.length):
+            raise InvalidInputError(&quot;Use the planned prompt signature&quot;)
+        self.steps = 0
+        self.position.fill_(self.length)
+        cache = self.cache
+        cache.reset()
+        mask = None
+        if self.causal_mask:
+            pos = self.indices[:self.length]
+            allowed = pos.view(1, 1, 1, -1) &lt;= pos.view(1, 1, -1, 1)
+            mask = allowed if self.tensor_mask else {&quot;full_attention&quot;: allowed}
+            if self.hybrid:
+                mask[&quot;linear_attention&quot;] = None
+        result = self.model(input_ids=ids, attention_mask=mask, past_key_values=cache,
+                            use_cache=True, logits_to_keep=1)
+        if result.past_key_values is not cache or any(t.length != self.length
+                for t, store in zip(cache.layers, self.stores) if store is not None):
+            raise SessionError(&quot;Incomplete cache prefill&quot;)
+        if self.hybrid:
+            buffers = [t for layer, store in zip(cache.layers, self.stores) if store is None
+                       for group in (layer.conv_states, layer.recurrent_states) for t in group.values()]
+            if any(t is None for t in buffers):
+                raise SessionError(&quot;Incomplete recurrent prefill&quot;)
+            addresses = tuple(t.data_ptr() for t in buffers)
+            if getattr(self, &quot;_addresses&quot;, addresses) != addresses:
+                raise SessionError(&quot;Recurrent cache moved after prefill&quot;)
+            self._addresses = addresses
+            self.recurrent_bytes = sum(t.numel()*t.element_size() for t in buffers)
+        self.token.copy_(result.logits[:, -1].argmax(-1, keepdim=True))
+        return self.token
+
+    def _decode(self):
+        base = self.model.model
+        x = base.embed_tokens(self.token)
+        pos = self.position[None].expand(3, -1, -1) if self.hybrid else self.position
+        cos, sin = base.rotary_emb(x, pos)
+        for layer, store in zip(base.layers, self.stores):
+            if store is None:
+                x = layer(x, attention_mask=None, position_ids=self.position,
+                          position_embeddings=(cos, sin), past_key_values=self.cache, use_cache=True)
+                continue
+            z = layer.input_layernorm(x)
+            attn = layer.self_attn
+            shape = (1, -1, 1, attn.head_dim)
+            q = attn.q_proj(z)
+            if self.hybrid:
+                q, gate = q.view(1, 1, -1, 2*attn.head_dim).chunk(2, dim=-1)
+            q = q.reshape(shape)
+            k = attn.k_proj(z).view(shape)
+            v = attn.v_proj(z).view(shape)
+            if self.hybrid or self.model.config.model_type == &quot;qwen3&quot;:
+                q, k = attn.q_norm(q), attn.k_norm(k)
+            q, k = self.rotary(q, k, cos, sin)
+            result = self.attend(store, q, k, v, self.position, self.scratch, self.block, attn.scaling)
+            if self.hybrid:
+                result = result * gate.reshape(shape).sigmoid()
+            x = x + attn.o_proj(result.view(1, 1, -1))
+            x = x + layer.mlp(layer.post_attention_layernorm(x))
+        logits = self.model.lm_head(base.norm(x))[:, -1]
+        self.token.copy_(logits.argmax(-1, keepdim=True))
+        self.position.add_(1)
+        return logits
+
+
+def _probe(decoder, prompt, count, forced=None):
+    token = decoder.prefill(prompt)
+    predictions, scores = [], []
+    for i in range(count):
+        predictions.append(token.clone())
+        token = decoder.step(None if forced is None else forced[i])
+        scores.append(decoder.logits[0].float().cpu().clone())
+    return predictions, torch.stack(scores)
+
+
+def _time(decoder, prompt, count):
+    decoder.prefill(prompt)
+    torch.cuda.synchronize(prompt.device)
+    start = perf_counter()
+    for _ in range(count):
+        decoder.step()
+    torch.cuda.synchronize(prompt.device)
+    return 1000 * (perf_counter() - start) / count
+
+
+def _tune(model, prompt, count, recent, blocks, repeats, stats, causal_mask=False):
+    steps = min(8, count - 1)
+    ref = _KVDecoder(model, KVConfig(8, 4, recent), prompt.size(1) + count - 1, {})
+    forced, expected = _probe(ref, prompt, steps)
+    labels = expected.argmax(-1)
+    ref.cache = None
+    best = median(_time(ref, prompt, steps) for _ in range(repeats))
+    ref.cache = None
+    stats[&quot;reference&quot;] = dict(ms_per_step=best)
+    selected = ref
+    for block in blocks:
+        row = stats[f&quot;graph_{block}&quot;] = {}
+        candidate = None
+        try:
+            candidate = _DirectState(model, prompt, count - 1, recent, block, causal_mask)
+            candidate.capture(prompt)
+            tokens, actual = _probe(candidate, prompt, steps, forced)
+            quality = _scores(actual, labels, expected)
+            row.update(kl=quality[&quot;kl_sum&quot;]/steps, top1=quality[&quot;correct&quot;]/steps)
+            if not torch.equal(tokens[0], forced[0]) or row[&quot;kl&quot;] &gt; .005 or row[&quot;top1&quot;] &lt; .95:
+                row[&quot;reason&quot;] = &quot;Failed comparison with K8/V4 reference&quot;
+                continue
+            ms = median(_time(candidate, prompt, steps) for _ in range(repeats))
+            row[&quot;ms_per_step&quot;] = ms
+            if ms &lt; best:
+                best, selected = ms, candidate
+        except (RuntimeError, ValueError, ImportError, AssertionError) as exc:
+            row[&quot;reason&quot;] = f&quot;{type(exc).__name__}: {str(exc)[:180]}&quot;
+        finally:
+            if candidate is not None and candidate is not selected:
+                candidate.graph = None
+    return selected
+
+
+@contextmanager
+def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens: int = 32,
+                    recent_tokens: int = 64, backend: Literal[&quot;auto&quot;, &quot;direct&quot;, &quot;graph&quot;, &quot;reference&quot;] = &quot;auto&quot;,
+                    block: int = 64, repeats: int = 2, causal_mask: bool = False) -&gt; Iterator[Session]:
+    &quot;&quot;&quot;Opt into K8/V4 single-token attention. Auto verifies and times graph tile sizes.&quot;&quot;&quot;
+    _validate(model, prompt, new_tokens)
+    if (backend not in (&quot;auto&quot;, &quot;direct&quot;, &quot;graph&quot;, &quot;reference&quot;) or block not in (32, 64, 128)
+            or type(block) is not int or type(recent_tokens) is not int or recent_tokens &lt; 1
+            or type(repeats) is not int or repeats &lt; 1 or new_tokens &lt; 2 or type(causal_mask) is not bool):
+        raise InvalidInputError(&quot;Expected a valid backend, positive window/repeats and at least two new tokens&quot;)
+    cfg = KVConfig(8, 4, recent_tokens)
+    if backend == &quot;reference&quot; or (backend == &quot;auto&quot; and
+            (not prompt.is_cuda or torch.version.hip or prompt.size(1) &lt;= recent_tokens)):
+        from .kv import kv_session
+        with kv_session(model, prompt, new_tokens=new_tokens, config=cfg) as fallback:
+            yield fallback
+        return
+    if not prompt.is_cuda or torch.version.hip:
+        raise InvalidInputError(&quot;Direct KV requires NVIDIA CUDA&quot;)
+    with torch.inference_mode(), torch.cuda.device(prompt.device):
+        stream = torch.cuda.Stream(device=prompt.device)
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            stats = {}
+            if backend == &quot;auto&quot;:
+                blocks = (32, 64) if getattr(model.config, &quot;head_dim&quot;, None) == 256 else (32, 64, 128)
+                decoder = _tune(model, prompt, new_tokens, recent_tokens, blocks, repeats, stats, causal_mask)
+            else:
+                decoder = _DirectState(model, prompt, new_tokens-1, recent_tokens, block, causal_mask)
+                if backend == &quot;graph&quot;:
+                    decoder.capture(prompt)
+            selected = &quot;reference&quot;
+            if isinstance(decoder, _DirectState):
+                selected = &quot;graph&quot; if decoder.graph is not None else &quot;direct&quot;
+                stats[&quot;kv&quot;] = dict(stored_bytes=decoder.storage_bytes, workspace_bytes=decoder.workspace_bytes,
+                                   recurrent_bytes=decoder.recurrent_bytes,
+                                   block=decoder.block, causal_mask=decoder.causal_mask)
+            session = _Session(&quot;kv_&quot; + selected, stats, decoder, prompt.shape, prompt.device, new_tokens)
+            try:
+                yield session
+            finally:
+                session._decoder = None
+                stream.synchronize()
+                if isinstance(decoder, _DirectState):
+                    decoder.closed = True
+                    decoder.graph = None
+</pre></details>
+<details><summary>quantgran/_kv_direct.py</summary><pre>&quot;&quot;&quot;Triton K8/V4 decode. Positions live on the GPU so CUDA graphs can replay.&quot;&quot;&quot;
+import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _round_even(x):
+    a = tl.abs(x)
+    base = tl.floor(a).to(tl.int32)
+    frac = a - base.to(tl.float32)
+    up = (frac &gt; 0.5) | ((frac == 0.5) &amp; ((base &amp; 1) != 0))
+    result = base + up.to(tl.int32)
+    return tl.where(x &lt; 0, -result, result)
+
+
+@triton.jit
+def _advance(K, V, Position, KC, VC, KS, VS, KR, VR,
+             CAP: tl.constexpr, RING: tl.constexpr, D: tl.constexpr):
+    # RING = recent tokens + one slot for the current token. Retire the
+    # oldest slot into packed storage but still attend to its exact value now.
+    h = tl.program_id(0)
+    pos = tl.load(Position).to(tl.int32)
+    write = (h * RING + pos % RING) * D
+    old = (h * RING + (pos + 1) % RING) * D
+    dest = h * CAP + pos - (RING - 1)
+    j = tl.arange(0, D)
+    pair = tl.arange(0, D // 2)
+    key = tl.load(KR + old + j).to(tl.float32)
+    even = tl.load(VR + old + 2 * pair).to(tl.float32)
+    odd = tl.load(VR + old + 2 * pair + 1).to(tl.float32)
+    km = tl.max(tl.abs(key), 0)
+    vm = tl.max(tl.maximum(tl.abs(even), tl.abs(odd)), 0)
+    # Match the FP32 scalar reciprocals used by _pack on CUDA. Rounding
+    # max/127 directly can change a half-way input by one integer code.
+    ks = tl.where(km == 0, 1., km * (1.0 / 127.0))
+    vs = tl.where(vm == 0, 1., vm * (1.0 / 7.0))
+    kk = tl.minimum(127, tl.maximum(-127, _round_even(tl.div_rn(key, ks))))
+    a = tl.minimum(7, tl.maximum(-7, _round_even(tl.div_rn(even, vs)))) + 8
+    b = tl.minimum(7, tl.maximum(-7, _round_even(tl.div_rn(odd, vs)))) + 8
+    tl.store(KC + dest * D + j, kk)
+    tl.store(VC + dest * (D // 2) + pair, (a &lt;&lt; 4) | b)
+    tl.store(KS + dest, ks)
+    tl.store(VS + dest, vs)
+    tl.store(KR + write + j, tl.load(K + h * D + j))
+    tl.store(VR + write + j, tl.load(V + h * D + j))
+
+
+@triton.jit
+def _partial(Q, Position, KC, VC, KS, VS, KR, VR, Acc, Max, Den,
+             SCALE: tl.constexpr, GROUP: tl.constexpr, CAP: tl.constexpr,
+             RING: tl.constexpr, D: tl.constexpr, BLOCK: tl.constexpr,
+             PREFIX_BLOCKS: tl.constexpr, PARTS: tl.constexpr):
+    part = tl.program_id(0)
+    h = tl.program_id(1)
+    kv = h // GROUP
+    prefix = tl.load(Position).to(tl.int32) - (RING - 1)
+    col = tl.arange(0, D)
+    tile = tl.arange(0, BLOCK)
+    q = tl.load(Q + h * D + col).to(tl.float32)
+    # Distinct tiles for packed history and the exact ring. All ring slots
+    # are visible to this single, unpadded causal query, in any order.
+    if part &lt; PREFIX_BLOCKS:
+        t = part * BLOCK + tile
+        valid = t &lt; prefix
+        row = kv * CAP + t
+        ks = tl.load(KS + row, valid, 0.)
+        vs = tl.load(VS + row, valid, 0.)
+        ki = tl.load(KC + row[:, None] * D + col[None, :], valid[:, None], 0)
+        packed = tl.load(VC + row[:, None] * (D // 2) + col[None, :] // 2,
+                         valid[:, None], 0).to(tl.int32)
+        vi = tl.where(col[None, :] % 2 == 0, packed &gt;&gt; 4, packed &amp; 15) - 8
+        key = (ki.to(tl.float32) * ks[:, None]).to(tl.float16)
+        value = (vi.to(tl.float32) * vs[:, None]).to(tl.float16)
+    else:
+        t = (part - PREFIX_BLOCKS) * BLOCK + tile
+        valid = t &lt; RING
+        off = (kv * RING + t[:, None]) * D + col[None, :]
+        key = tl.load(KR + off, valid[:, None], 0.)
+        value = tl.load(VR + off, valid[:, None], 0.)
+    score = tl.sum(key.to(tl.float32) * q[None, :], axis=1) * SCALE
+    score = tl.where(valid, score, -float(&quot;inf&quot;))
+    peak = tl.max(score, axis=0)
+    # The last capacity tiles can be entirely unused on early decode steps.
+    prob = tl.exp(score - tl.where(peak == -float(&quot;inf&quot;), 0., peak))
+    index = h * PARTS + part
+    tl.store(Max + index, peak)
+    tl.store(Den + index, tl.sum(prob, axis=0))
+    tl.store(Acc + index * D + col, tl.sum(prob[:, None] * value.to(tl.float32), axis=0))
+
+
+@triton.jit
+def _combine(Acc, Max, Den, Out, PARTS: tl.constexpr, D: tl.constexpr,
+             BLOCK: tl.constexpr, WIDTH: tl.constexpr):
+    h = tl.program_id(0)
+    col = tl.program_id(1) * WIDTH + tl.arange(0, WIDTH)
+    p = tl.arange(0, BLOCK)
+    i = h * PARTS + p
+    peaks = tl.load(Max + i, p &lt; PARTS, -float(&quot;inf&quot;))
+    weight = tl.exp(peaks - tl.max(peaks, axis=0))
+    sums = tl.load(Den + i, p &lt; PARTS, 0.)
+    acc = tl.load(Acc + i[:, None] * D + col[None, :], p[:, None] &lt; PARTS, 0.)
+    result = tl.sum(acc * weight[:, None], 0) / tl.sum(weight * sums, 0)
+    tl.store(Out + h * D + col, result)
+
+
+def attend(layer, q, k, v, position, scratch, block, scale):
+    h, d = layer.keys.shape[0], layer.keys.shape[-1]
+    heads = q.shape[1]
+    cap = layer.keys.shape[1]
+    ring = layer.recent_keys.shape[1]
+    if (q.shape != (1, heads, 1, d) or k.shape != (1, h, 1, d) or v.shape != k.shape
+            or any(t.dtype != torch.float16 or t.device != layer.keys.device
+                   or not t.is_contiguous() for t in (q, k, v))):
+        raise ValueError(&quot;Unexpected single-token attention layout&quot;)
+    arrays = (layer.keys, layer.values, layer.ks, layer.vs, layer.recent_keys, layer.recent_values)
+    _advance[(h,)](k, v, position, *arrays, cap, ring, d, num_warps=1)
+    acc, peaks, sums = scratch
+    parts = peaks.shape[1]
+    _partial[(parts, heads)](q, position, *arrays, acc, peaks, sums, scale, heads // h,
+                              cap, ring, d, block, triton.cdiv(cap, block), parts,
+                              num_warps=4 if block * d &lt;= 8192 else 8)
+    out = torch.empty_like(q)
+    _combine[(heads, d // 32)](acc, peaks, sums, out, parts, d,
+                               triton.next_power_of_2(parts), 32, num_warps=4)
+    return out
+</pre></details>
+<details><summary>quantgran/decode_graph.py</summary><pre>&quot;&quot;&quot;Fixed-size greedy text decode using a static cache and CUDA graph replay.&quot;&quot;&quot;
+from contextlib import contextmanager, nullcontext
+from collections.abc import Iterator
+
+import torch
+
+from .cuda_nf4 import qwen_nf4_decode
+
+
+FAMILIES = (&quot;qwen2&quot;, &quot;qwen3&quot;, &quot;qwen3_5_text&quot;, &quot;llama&quot;, &quot;mistral&quot;)
+
+
+def _check_graph_config(cfg, capacity):
+    if cfg.model_type not in (*FAMILIES, &quot;qwen3_moe&quot;) or cfg._attn_implementation not in (&quot;sdpa&quot;, &quot;eager&quot;):
+        raise ValueError(&quot;Use SDPA or eager attention with a supported text decoder&quot;)
+    if cfg.model_type == &quot;qwen3_moe&quot;:
+        if getattr(cfg, &quot;sliding_window&quot;, None) is not None or getattr(cfg, &quot;output_router_logits&quot;, False):
+            raise ValueError(&quot;Qwen3 MoE graphs require full attention and disabled router logits&quot;)
+    elif cfg.model_type in (&quot;llama&quot;, &quot;mistral&quot;):
+        window = getattr(cfg, &quot;sliding_window&quot;, None)
+        if window is not None and capacity &gt; window:
+            raise ValueError(&quot;Static graph exceeds the sliding window. Use eager inference.&quot;)
+    else:
+        expected = ({&quot;full_attention&quot;, &quot;linear_attention&quot;} if cfg.model_type == &quot;qwen3_5_text&quot;
+                    else {&quot;full_attention&quot;})
+        if set(cfg.layer_types) != expected:
+            raise ValueError(&quot;Expected full attention or hybrid Qwen3.5 text&quot;)
+
+
+class _DecodeState:
+    &quot;&quot;&quot;Keep the same KV, position and token addresses across steps and prompts.&quot;&quot;&quot;
+
+    def __init__(self, model, ids, max_steps):
+        from transformers import StaticCache
+
+        cfg = model.config
+        self.hybrid = cfg.model_type == &quot;qwen3_5_text&quot;
+        self.tensor_mask = cfg.model_type in (&quot;llama&quot;, &quot;mistral&quot;, &quot;qwen3_moe&quot;)
+        if model.training:
+            raise ValueError(&quot;Use an eval-mode decoder&quot;)
+        if (ids.dtype != torch.long or ids.ndim != 2 or ids.size(0) != 1 or ids.size(1) &lt; 2
+                or type(max_steps) is not int or max_steps &lt; 1):
+            raise ValueError(&quot;Provide a [1, length &gt;= 2] long prompt and positive max_steps&quot;)
+        self.model = model
+        self.device = ids.device
+        self.dtype = model.get_input_embeddings().weight.dtype
+        self.sdpa = cfg._attn_implementation == &quot;sdpa&quot;
+        self.length = ids.size(1)
+        self.max_steps = max_steps
+        capacity = self.length + max_steps
+        _check_graph_config(cfg, capacity)
+        if capacity &gt; cfg.max_position_embeddings:
+            raise ValueError(&quot;Prompt plus decode exceeds context length&quot;)
+        self.cache = StaticCache(config=cfg, max_cache_len=capacity)
+        self.indices = torch.arange(capacity, device=ids.device)
+        self.position = torch.empty((1, 1), dtype=torch.long, device=ids.device)
+        self.token = torch.empty_like(self.position)
+        self.steps = 0
+        self.graph = None
+        self.stats = None
+        self.closed = False
+        self.stream = torch.cuda.current_stream(ids.device) if ids.is_cuda else None
+
+    def _check(self):
+        if self.closed or (self.stream is not None and self.stream != torch.cuda.current_stream()):
+            raise RuntimeError(&quot;Use this decoder only inside its original stream and context&quot;)
+
+    def _forward(self, token, pos):
+        allowed = self.indices.view(1, 1, 1, -1) &lt;= pos.view(1, 1, -1, 1)
+        mask = allowed if self.sdpa else (~allowed).to(self.dtype) * torch.finfo(self.dtype).min
+        masks = {&quot;full_attention&quot;: mask}
+        if self.hybrid:
+            # Recurrent layers consume only real tokens and need no padding mask.
+            masks[&quot;linear_attention&quot;] = None
+        result = self.model(input_ids=token, use_cache=True, past_key_values=self.cache,
+                            position_ids=pos, attention_mask=mask if self.tensor_mask else masks, logits_to_keep=1)
+        logits = result.logits[:, -1]
+        self.token.copy_(logits.argmax(-1, keepdim=True))
+        return logits
+
+    def prefill(self, ids):
+        &quot;&quot;&quot;Reset to another unpadded prompt of the same shape. Returns a borrowed token.&quot;&quot;&quot;
+        self._check()
+        if ids.device != self.device or ids.dtype != torch.long or ids.shape != (1, self.length):
+            raise ValueError(&quot;Prompt must match capture shape, dtype and device&quot;)
+        self.cache.reset()
+        self.position.fill_(self.length)
+        self.steps = 0
+        self._forward(ids, self.indices[:self.length].view(1, -1))
+        return self.token
+
+    def _decode(self):
+        logits = self._forward(self.token, self.position)
+        self.position.add_(1)
+        return logits
+
+    def step(self, token=None):
+        &quot;&quot;&quot;Consume one token, greedy by default. Returned storage is reused at each step.&quot;&quot;&quot;
+        self._check()
+        if self.steps &gt;= self.max_steps:
+            raise ValueError(&quot;Decode capacity reached. Start a new prefill.&quot;)
+        if token is not None:
+            if token.shape != (1, 1) or token.device != self.device or token.dtype != torch.long:
+                raise ValueError(&quot;Expected a [1, 1] long token on the decoder device&quot;)
+            self.token.copy_(token)
+        if self.graph is None:
+            self.logits = self._decode()
+        else:
+            self.graph.replay()
+        self.steps += 1
+        return self.token
+
+    def capture(self, ids):
+        for _ in range(3):
+            self.prefill(ids)
+            self.step()
+        self.prefill(ids)
+        self.graph = torch.cuda.CUDAGraph()
+        if self.stats:
+            extra = self.stats.delta_calls, self.stats.norm_calls
+            before = (self.stats.fused_calls, self.stats.qkv_calls, self.stats.output_calls)
+        with torch.cuda.graph(self.graph, stream=self.stream):
+            self.logits = self._decode()
+        if self.stats:
+            self.extra_counts = (self.stats.delta_calls - extra[0], self.stats.norm_calls - extra[1])
+            self.capture_counts = tuple(v - u for v, u in zip(
+                (self.stats.fused_calls, self.stats.qkv_calls, self.stats.output_calls), before))
+        self.prefill(ids)
+
+
+@contextmanager
+def qwen_decode_graph(model: torch.nn.Module, ids: torch.Tensor, *, max_steps: int = 64,
+                      backend: str = &quot;stock&quot;) -&gt; Iterator[_DecodeState]:
+    &quot;&quot;&quot;Capture one greedy decode step for a fixed-length Qwen, Llama or Mistral text prompt.
+
+    The yielded decoder starts prefilled. Its token and logits are reused on
+    replay. Clone any values you need to retain. No padding or EOS stopping.
+    Keep the model idle and unchanged for this context&#x27;s entire lifetime.
+    &quot;&quot;&quot;
+    if backend not in (&quot;stock&quot;, &quot;mlp&quot;, &quot;attention&quot;, &quot;delta&quot;, &quot;delta_norm&quot;):
+        raise ValueError(&quot;Expected stock, mlp, attention, delta or delta_norm&quot;)
+    delta = backend in (&quot;delta&quot;, &quot;delta_norm&quot;)
+    norm = backend == &quot;delta_norm&quot;
+    if not ids.is_cuda or any(t.device != ids.device for t in model.parameters()):
+        raise ValueError(&quot;Use one CUDA device for the model and prompt&quot;)
+    if model.config.model_type == &quot;qwen3_moe&quot;:
+        raise ValueError(&quot;Use inference_session with backend=&#x27;moe_graph&#x27; for packed MoE models&quot;)
+    with torch.cuda.device(ids.device), torch.inference_mode():
+        stream = torch.cuda.Stream(device=ids.device)
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            kernels = (nullcontext() if backend == &quot;stock&quot; else
+                       qwen_nf4_decode(model, custom_attention=backend != &quot;mlp&quot;, _delta=delta, _norm=norm))
+            with kernels as stats:
+                state = _DecodeState(model, ids, max_steps)
+                state.stats = stats
+                try:
+                    state.capture(ids)
+                    if stats:
+                        layers = stats.layers
+                        expected = (layers, 0, 0) if backend == &quot;mlp&quot; else (layers, layers, layers)
+                        if state.capture_counts != expected:
+                            raise RuntimeError(f&quot;Unexpected captured kernels {state.capture_counts}&quot;)
+                        if delta and (stats.delta_layers != 24 or state.extra_counts != (24, 64 if norm else 0)):
+                            raise RuntimeError(f&quot;Unexpected recurrent or RMSNorm counts {state.extra_counts}&quot;)
+                        if model.config.model_type == &quot;qwen3&quot; and backend == &quot;attention&quot; and state.extra_counts != (0, 160):
+                            raise RuntimeError(f&quot;Unexpected Qwen3-14B RMSNorm counts {state.extra_counts}&quot;)
+                    yield state
+                finally:
+                    state.closed = True
+                    stream.synchronize()
+                    state.graph = None
+</pre></details>
+<details><summary>examples/kv_families.py</summary><pre>&quot;&quot;&quot;Offline cross-family checks for direct K8/V4 text decoding.&quot;&quot;&quot;
+import argparse
+import gc
+import json
+from pathlib import Path
+from time import perf_counter
+import traceback
+
+import torch
+import transformers as hf
+import triton
+
+import quantgran as qg
+from quantgran.evaluation import _scores
+from quantgran.fast_kv import _DirectState, _layout, _probe
+if __package__:
+    from .kv_direct import check_kernel, measure, make
+    from .kv_smoke import load
+else:
+    from kv_direct import check_kernel, measure, make
+    from kv_smoke import load
+
+
+SNAPSHOTS = {
+    &quot;Qwen3.5-4B&quot;: &quot;851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a&quot;,
+    &quot;Qwen2.5-1.5B&quot;: &quot;8faed761d45a263340a0528343f099c05c9a4323&quot;,
+    &quot;Qwen3-14B&quot;: &quot;40c069824f4251a91eefaf281ebe4c544efd3e18&quot;,
+}
+
+
+def find(hubs, name):
+    for hub in hubs:
+        path = hub / (&quot;models--Qwen--&quot;+name) / &quot;snapshots&quot; / SNAPSHOTS[name]
+        if ((path/&quot;config.json&quot;).is_file() and (path/&quot;tokenizer.json&quot;).is_file()
+                and any(path.glob(&quot;*.safetensors&quot;))):
+            return path
+    return None
+
+
+def compare(model, ids, steps, repeats):
+    rows = {}
+    for name in (&quot;fp16&quot;, &quot;reference&quot;, &quot;fp16_graph&quot;, &quot;masked_64&quot;):
+        torch.cuda.synchronize()
+        start = perf_counter()
+        with make(model, ids, steps, name) as decoder:
+            torch.cuda.synchronize()
+            setup_ms = (perf_counter()-start)*1000
+            if name == &quot;fp16&quot;:
+                forced, baseline = _probe(decoder, ids, steps)
+                tokens, logits = forced, baseline
+            else:
+                tokens, logits = _probe(decoder, ids, steps, forced)
+            if name == &quot;reference&quot;:
+                packed = logits
+            scores = _scores(logits, baseline.argmax(-1), baseline)
+            row = measure(decoder, ids, steps, repeats)
+            row.update(kl=scores[&quot;kl_sum&quot;]/steps, top1=scores[&quot;correct&quot;]/steps,
+                       prefill_match=torch.equal(forced[0], tokens[0]), setup_ms=setup_ms)
+            if name == &quot;reference&quot;:
+                kv = decoder.measurements[&quot;kv&quot;]
+                row.update(kv_bytes=kv[&quot;stored_bytes&quot;], original_bytes=kv[&quot;original_bytes&quot;],
+                           full_layers=len(kv[&quot;layers&quot;]), excluded=kv[&quot;excluded_layers&quot;])
+            if isinstance(decoder, _DirectState):
+                checks = _scores(logits, packed.argmax(-1), packed)
+                row.update(kv_bytes=decoder.storage_bytes, recurrent_bytes=decoder.recurrent_bytes,
+                           workspace_bytes=decoder.workspace_bytes, packed_kl=checks[&quot;kl_sum&quot;]/steps,
+                           packed_top1=checks[&quot;correct&quot;]/steps)
+            rows[name] = row
+            print(ids.size(1), name, round(row[&quot;tokens_s&quot;], 2), &quot;tokens/s&quot;,
+                  &quot;KL&quot;, round(row[&quot;kl&quot;], 7), &quot;top1&quot;, row[&quot;top1&quot;], flush=True)
+        del decoder
+    return rows
+
+
+def trial(path, out, lengths, steps, repeats):
+    torch.manual_seed(107)
+    model, ids = load(path, &quot;cuda&quot;)
+    model.half()
+    out.update(model_type=model.config.model_type, head_dim=_layout(model)[1],
+               layers=model.config.num_hidden_layers, attention=model.config._attn_implementation, rows={})
+    print(out[&quot;model_type&quot;], &quot;layers&quot;, out[&quot;layers&quot;], &quot;head width&quot;, out[&quot;head_dim&quot;], flush=True)
+    stream = torch.cuda.Stream()
+    stream.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(stream):
+        for length in lengths:
+            out[&quot;rows&quot;][str(length)] = compare(model, ids(length, 0), steps, repeats)
+    stream.synchronize()
+    # Use the public API separately and check replay against fresh decoding
+    # after reusing the same buffers on a different prompt.
+    first, second = ids(512, 0), ids(512, 131)
+    with qg.fast_kv_session(model, first, new_tokens=9, causal_mask=True, backend=&quot;graph&quot;, block=64) as run:
+        original = run.generate(first)
+        other = run.generate(second)
+        reset = torch.cat(list(run.stream(first)), dim=1)
+        out.update(stream_match=torch.equal(original, reset), distinct_prompts=not torch.equal(first, second),
+                   changed_generation=not torch.equal(original, other), session=run.measurements)
+        if not out[&quot;stream_match&quot;]:
+            raise RuntimeError(&quot;Cache replay drifted across requests&quot;)
+
+
+@torch.inference_mode()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(&quot;--cuda&quot;, action=&quot;store_true&quot;, required=True)
+    parser.add_argument(&quot;--hub&quot;, type=Path, action=&quot;append&quot;, default=[])
+    parser.add_argument(&quot;--output&quot;, type=Path, required=True)
+    parser.add_argument(&quot;--steps&quot;, type=int, default=16)
+    parser.add_argument(&quot;--repeats&quot;, type=int, default=3)
+    args = parser.parse_args()
+    if min(args.steps, args.repeats) &lt; 1:
+        parser.error(&quot;Use positive steps and repeats&quot;)
+    torch.manual_seed(107)
+    data = dict(cuda=True, version=qg.__version__, torch=str(torch.__version__), triton=triton.__version__,
+                transformers=hf.__version__, device=torch.cuda.get_device_name(), steps=args.steps,
+                repeats=args.repeats, models={}, kernels=[])
+    for width, block in ((256, 32), (256, 64), (128, 64), (32, 64)):
+        try:
+            data[&quot;kernels&quot;].append(check_kernel(block, width))
+        except Exception as error:
+            traceback.print_exc()
+            data[&quot;kernels&quot;].append(dict(width=width, block=block, failure=str(error)[-500:]))
+    for name in (*SNAPSHOTS, &quot;Llama-tiny&quot;):
+        gc.collect()
+        torch.cuda.empty_cache()
+        path = find(args.hub, name) if name in SNAPSHOTS else None
+        out = data[&quot;models&quot;][name] = dict(pretrained=path is not None)
+        if name in SNAPSHOTS and not path:
+            out[&quot;skipped&quot;] = &quot;Pinned checkpoint missing&quot;
+        elif name == &quot;Qwen3-14B&quot; and torch.cuda.mem_get_info()[0] &lt; 34*2**30:
+            out[&quot;skipped&quot;] = &quot;Insufficient free GPU memory for 14B FP16 test&quot;
+        else:
+            try:
+                print(&quot;Testing&quot;, name, flush=True)
+                out[&quot;revision&quot;] = path.name if path else None
+                lengths = (512, 4096) if name == &quot;Qwen3.5-4B&quot; else (512,)
+                trial(path, out, lengths, args.steps, args.repeats)
+            except Exception as error:
+                traceback.print_exc()
+                out[&quot;failure&quot;] = f&quot;{type(error).__name__}: {str(error)[-700:]}&quot;
+        args.output.write_text(json.dumps(data, indent=2, allow_nan=False), encoding=&quot;utf-8&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre></details>
+<details><summary>examples/kv_direct.py</summary><pre>&quot;&quot;&quot;Offline Qwen2 or Llama K8/V4 ablation, including two matched FP16 controls.&quot;&quot;&quot;
+import argparse
+from contextlib import contextmanager
+import json
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+from unittest.mock import patch
+
+import torch
+import transformers
+import triton
+
+import quantgran as qg
+from quantgran.decode_graph import _DecodeState
+from quantgran.evaluation import _scores
+from quantgran.fast_kv import _DirectState, _Store, _probe
+from quantgran.inference import _Eager
+from quantgran.kv import _History, _KVDecoder, _pack
+from quantgran._kv_direct import _advance, attend
+from quantgran._kv_triton import expand
+if __package__:
+    from .kv_smoke import load
+else:
+    from kv_smoke import load
+
+
+def check_kernel(block, d=128):
+    # Include partial tiles, unused capacity, boundary crossings and a complete ring wrap.
+    heads, groups, recent, start, steps = 2, 6, 64, 83, 70
+    cap = start + steps
+    shape = (1, heads, cap, d)
+    keys = torch.randn(shape, device=&quot;cuda&quot;, dtype=torch.float16)
+    values = torch.randn_like(keys)
+    keys[:, :, start-recent] = 0
+    values[:, :, start-recent] = 0
+    cfg = qg.KVConfig(8, 4, recent)
+    kh, vh = (_History(n, cfg, cap) for n in (8, 4))
+    store = _Store(keys.device, heads, d, cap, recent)
+    store.prefill(keys[:, :, :start], values[:, :, :start])
+    kh.append(keys[:, :, :start])
+    vh.append(values[:, :, :start])
+    parts = triton.cdiv(cap-recent, block) + triton.cdiv(recent+1, block)
+    scratch = [torch.empty((heads*groups, parts, *dims), device=&quot;cuda&quot;) for dims in ((d,), (), ())]
+    position = torch.tensor([[start]], device=&quot;cuda&quot;)
+    errors = []
+    for i in range(start, cap):
+        q = torch.randn((1, heads*groups, 1, d), device=&quot;cuda&quot;, dtype=torch.float16)
+        k, v = keys[:, :, i:i+1].contiguous(), values[:, :, i:i+1].contiguous()
+        out = attend(store, q, k, v, position, scratch, block, d**-.5)
+        kk = kh.append(k).repeat_interleave(groups, dim=1).float()
+        vv = vh.append(v).repeat_interleave(groups, dim=1).float()
+        target = ((q.float() @ kk.transpose(-1, -2)) * d**-.5).softmax(-1) @ vv
+        errors.append((out.float()-target).norm()/target.norm())
+        position.add_(1)
+    for src, bits, codes, scales in ((keys, 8, store.keys, store.ks), (values, 4, store.values, store.vs)):
+        expected, scale = _pack(src[0, :, :-recent], bits)
+        torch.testing.assert_close(codes, expected, rtol=0, atol=0)
+        torch.testing.assert_close(scales, scale.squeeze(-1), rtol=2e-7, atol=0)
+    worst = torch.stack(errors).max().item()
+    if not worst &lt; .001:
+        raise RuntimeError(f&quot;Attention relative error {worst}&quot;)
+    return dict(block=block, steps=steps, width=d, worst_relative_l2=worst, codes_exact=True)
+
+
+def expanded(store, q, k, v, position, scratch, block, scale, prefix):
+    # Ablation: same ring update, then materialize K/V and call PyTorch SDPA.
+    h, cap, d = store.keys.shape
+    ring = store.recent_keys.size(1)
+    _advance[(h,)](k, v, position, store.keys, store.values, store.ks, store.vs,
+                   store.recent_keys, store.recent_values, cap, ring, d, num_warps=1)
+    keys = expand(store.keys[None], store.ks[None], store.recent_keys[None], prefix, 8)
+    vals = expand(store.values[None], store.vs[None], store.recent_values[None], prefix, 4)
+    return torch.nn.functional.scaled_dot_product_attention(q, keys, vals, scale=scale, enable_gqa=True)
+
+
+def profile(decoder, ids):
+    decoder.prefill(ids)
+    torch.cuda.synchronize()
+    original = _History.append
+
+    def instrumented(*a):
+        with torch.profiler.record_function(&quot;kv_append&quot;):
+            return original(*a)
+
+    activities = [torch.profiler.ProfilerActivity.CPU]
+    if torch.profiler.ProfilerActivity.CUDA in torch.profiler.supported_activities():
+        activities.append(torch.profiler.ProfilerActivity.CUDA)
+    with patch.object(_History, &quot;append&quot;, instrumented), torch.profiler.profile(activities=activities) as prof:
+        decoder.step()
+        torch.cuda.synchronize()
+    events = prof.key_averages()
+    keep = {&quot;kv_append&quot;, &quot;cudaLaunchKernel&quot;, &quot;cudaGraphLaunch&quot;, &quot;aten::cat&quot;, &quot;aten::copy_&quot;,
+            &quot;aten::round&quot;, &quot;aten::amax&quot;, &quot;aten::stack&quot;, &quot;aten::clone&quot;}
+    return {e.key: dict(count=e.count, cpu_total_us=e.cpu_time_total,
+                        device_total_us=getattr(e, &quot;device_time_total&quot;, 0.))
+            for e in events if e.key in keep or &quot;cudaLaunchKernel&quot; in e.key}
+
+
+@contextmanager
+def make(model, ids, steps, name):
+    if name == &quot;fp16&quot;:
+        state = _Eager(model)
+    elif name == &quot;reference&quot;:
+        state = _KVDecoder(model, qg.KVConfig(8, 4, 64), ids.shape[1]+steps, {})
+    elif name == &quot;fp16_graph&quot;:
+        state = _DecodeState(model, ids, steps)
+        state.capture(ids)
+    else:
+        block = int(name.split(&quot;_&quot;)[-1])
+        state = _DirectState(model, ids, steps, 64, block, causal_mask=name == &quot;masked_64&quot;)
+        if name.startswith(&quot;expanded&quot;):
+            state.attend = lambda *a: expanded(*a, prefix=ids.size(1)-64+state.steps)
+        if name.startswith((&quot;graph&quot;, &quot;masked&quot;)):
+            state.capture(ids)
+    try:
+        yield state
+    finally:
+        if isinstance(state, _DecodeState):
+            state.closed = True
+            state.graph = None
+            state.attend = None
+        state.cache = None
+        torch.cuda.synchronize()
+
+
+def measure(state, ids, steps, repeats):
+    samples, prefill = [], []
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    for _ in range(repeats):
+        start = perf_counter()
+        state.prefill(ids)
+        torch.cuda.synchronize()
+        mid = perf_counter()
+        for _ in range(steps):
+            state.step()
+        torch.cuda.synchronize()
+        samples.append(1000*(perf_counter()-mid)/steps)
+        prefill.append(1000*(mid-start))
+    return dict(ms=samples, tokens_s=1000/median(samples), prefill_ms=median(prefill),
+                peak_bytes=torch.cuda.max_memory_allocated())
+
+
+def run(model, ids, steps, repeats):
+    trials = {}
+    for name in (&quot;fp16&quot;, &quot;reference&quot;, &quot;fp16_graph&quot;, &quot;expanded_64&quot;, &quot;direct_64&quot;,
+                 &quot;graph_32&quot;, &quot;graph_64&quot;, &quot;graph_128&quot;, &quot;masked_64&quot;):
+        torch.cuda.synchronize()
+        start = perf_counter()
+        with make(model, ids, steps, name) as state:
+            torch.cuda.synchronize()
+            setup = 1000*(perf_counter()-start)
+            if name == &quot;fp16&quot;:
+                forced, baseline = _probe(state, ids, steps)
+                labels = baseline.argmax(-1)
+                logits = baseline
+            else:
+                predictions, logits = _probe(state, ids, steps, forced)
+            if name == &quot;reference&quot;:
+                packed = logits
+            result = _scores(logits, labels, baseline)
+            quality = _scores(logits, packed.argmax(-1), packed) if name != &quot;fp16&quot; else None
+            row = measure(state, ids, steps, repeats)
+            row.update(setup_ms=setup, kl=result[&quot;kl_sum&quot;]/steps, top1=result[&quot;correct&quot;]/steps)
+            row[&quot;prefill_match&quot;] = name == &quot;fp16&quot; or torch.equal(predictions[0], forced[0])
+            if quality:
+                row.update(packed_kl=quality[&quot;kl_sum&quot;]/steps, packed_top1=quality[&quot;correct&quot;]/steps)
+            if name == &quot;reference&quot;:
+                row[&quot;kv_bytes&quot;] = state.measurements[&quot;kv&quot;][&quot;stored_bytes&quot;]
+                row[&quot;original_bytes&quot;] = state.measurements[&quot;kv&quot;][&quot;original_bytes&quot;]
+            if isinstance(state, _DirectState):
+                row.update(kv_bytes=state.storage_bytes, workspace_bytes=state.workspace_bytes)
+            if name in (&quot;fp16&quot;, &quot;reference&quot;, &quot;direct_64&quot;, &quot;graph_64&quot;) and ids.size(1) == 512:
+                try:
+                    row[&quot;profile&quot;] = profile(state, ids)
+                except RuntimeError as exc:
+                    row[&quot;profile_error&quot;] = str(exc)[:120]
+            trials[name] = row
+            print(ids.size(1), name, round(row[&quot;tokens_s&quot;], 2), &quot;tokens/s&quot;, &quot;KL&quot;, row[&quot;kl&quot;], flush=True)
+        del state
+    return trials
+
+
+@torch.inference_mode()
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(&quot;--checkpoint&quot;, type=Path)
+    p.add_argument(&quot;--cuda&quot;, action=&quot;store_true&quot;, required=True)
+    p.add_argument(&quot;--output&quot;, type=Path, required=True)
+    p.add_argument(&quot;--steps&quot;, type=int, default=16)
+    p.add_argument(&quot;--repeats&quot;, type=int, default=3)
+    args = p.parse_args()
+    torch.manual_seed(71)
+    data = dict(cuda=True, device=torch.cuda.get_device_name(), torch=str(torch.__version__),
+                triton=triton.__version__, transformers=transformers.__version__, version=qg.__version__,
+                pretrained=bool(args.checkpoint), steps=args.steps, repeats=args.repeats, rows={})
+    try:
+        data[&quot;kernels&quot;] = [check_kernel(b) for b in (32, 64, 128)]
+        print(&quot;Kernel checks&quot;, data[&quot;kernels&quot;], flush=True)
+        model, ids = load(args.checkpoint, &quot;cuda&quot;)
+        model.half()
+        data[&quot;model&quot;] = model.config.model_type
+        stream = torch.cuda.Stream()
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            for length in (512, 4096):
+                data[&quot;rows&quot;][str(length)] = run(model, ids(length, 0), args.steps, args.repeats)
+        stream.synchronize()
+        prompt = ids(512, 0)
+        with qg.fast_kv_session(model, prompt, new_tokens=9, repeats=2) as session:
+            first = session.generate(prompt)
+            session.generate(ids(512, 99))
+            second = torch.cat(list(session.stream(prompt)), dim=1)
+            data[&quot;auto&quot;] = dict(selected=session.backend, trials=session.measurements,
+                                stream_match=torch.equal(first, second))
+            print(&quot;Auto&quot;, data[&quot;auto&quot;], flush=True)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        data[&quot;failure&quot;] = f&quot;{type(exc).__name__}: {str(exc)[-1500:]}&quot;
+    args.output.write_text(json.dumps(data, allow_nan=False, indent=2), encoding=&quot;utf-8&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre></details>
+<details><summary>examples/kv_smoke.py</summary><pre>&quot;&quot;&quot;Profile full-attention KV storage, greedy decoding and forced-token quality offline.&quot;&quot;&quot;
+import argparse
+from dataclasses import asdict
+import json
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+
+import torch
+import transformers
+import quantgran as qg
+from quantgran.inference import _Eager
+from quantgran.kv import _KVDecoder
+from quantgran.evaluation import _scores
+
+
+def load(path, device):
+    if path:
+        model = transformers.AutoModelForCausalLM.from_pretrained(
+            path, local_files_only=True, trust_remote_code=False, use_safetensors=True,
+            dtype=torch.float16 if device == &quot;cuda&quot; else torch.float32)
+        tokenizer = transformers.AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+        def ids(n, offset):
+            text = &quot;&quot;.join(f&quot;Record {i+offset} lists a train from Delhi to Kanpur. &quot;
+                           f&quot;It carries {(i*23+offset)%937} passengers. The next departure is at &quot;
+                           f&quot;{(i+offset)%24:02d}:{(i*7)%60:02d}.\n&quot; for i in range(n//12 + 10))
+            tokens = tokenizer.encode(text, add_special_tokens=False)
+            if len(tokens) &lt; n:
+                raise ValueError(&quot;Insufficient prompt tokens&quot;)
+            return torch.tensor([tokens[:n]], device=device)
+    else:
+        cfg = transformers.LlamaConfig(hidden_size=128, intermediate_size=256, num_hidden_layers=2,
+                                       num_attention_heads=4, num_key_value_heads=2, head_dim=32,
+                                       vocab_size=512, max_position_embeddings=8192)
+        model = transformers.LlamaForCausalLM(cfg)
+        def ids(n, offset):
+            return ((torch.arange(n, device=device)[None, :] * 37 + offset) % 512).long()
+    return model.eval().to(device), ids
+
+
+def trace(decoder, prompt, steps, forced=None):
+    token = decoder.prefill(prompt)
+    predictions, logits = [], []
+    for i in range(steps):
+        predictions.append(token)
+        token = decoder.step(token if forced is None else forced[i])
+        logits.append(decoder.logits[0].float().cpu().clone())
+    return predictions, torch.stack(logits)
+
+
+def timed(decoder, prompt, steps, repeats):
+    prefill, decode = [], []
+    def sync():
+        if prompt.is_cuda:
+            torch.cuda.synchronize(prompt.device)
+    sync()
+    if prompt.is_cuda:
+        torch.cuda.reset_peak_memory_stats(prompt.device)
+    for _ in range(repeats):
+        start = perf_counter()
+        decoder.prefill(prompt)
+        sync()
+        mid = perf_counter()
+        for _ in range(steps):
+            decoder.step()
+        sync()
+        decode.append(perf_counter()-mid)
+        prefill.append(mid-start)
+    peak = torch.cuda.max_memory_allocated(prompt.device) if prompt.is_cuda else None
+    return dict(prefill_ms=1000*median(prefill), decode_tokens_s=steps/median(decode),
+                peak_allocated_bytes=peak)
+
+
+def benchmark(model, prompt, calibration, steps, repeats, keep):
+    triton = prompt.is_cuda and not torch.version.hip
+    adaptive = qg.plan_kv_cache(model, calibration, recent_tokens=keep,
+                                backend=&quot;triton&quot; if triton else &quot;torch&quot;)
+    configs = {&quot;stock&quot;: None, &quot;int8&quot;: qg.KVConfig(8, 8, keep),
+               &quot;k8_v4&quot;: qg.KVConfig(8, 4, keep), &quot;int4&quot;: qg.KVConfig(4, 4, keep),
+               &quot;adaptive&quot;: adaptive.config}
+    if triton:
+        configs[&quot;int4_triton&quot;] = qg.KVConfig(4, 4, keep, &quot;triton&quot;)
+    rows = {}
+    capacity = prompt.shape[1] + steps
+    for name, cfg in configs.items():
+        stats = {}
+        decoder = _Eager(model) if cfg is None else _KVDecoder(model, cfg, capacity, stats)
+        if cfg is None:
+            forced, reference = trace(decoder, prompt, steps)
+            targets = reference.argmax(-1)
+            actual = reference
+        else:
+            _, actual = trace(decoder, prompt, steps, forced)
+        metrics = _scores(actual, targets, reference)
+        if name == &quot;int4&quot;:
+            int4 = actual
+        if name == &quot;int4_triton&quot;:
+            torch.testing.assert_close(actual, int4, rtol=1e-4, atol=1e-5)
+        decoder.cache = None
+        row = timed(decoder, prompt, steps, repeats)
+        if cfg is not None:
+            info = stats[&quot;kv&quot;]
+            row.update(stored_bytes=info[&quot;stored_bytes&quot;], original_bytes=info[&quot;original_bytes&quot;],
+                       triton_launches=info[&quot;triton_launches&quot;], excluded_layers=info[&quot;excluded_layers&quot;])
+            decoder.cache = None
+        row.update(kl=metrics[&quot;kl_sum&quot;]/steps, top1=metrics[&quot;correct&quot;]/steps)
+        rows[name] = row
+        print(prompt.size(1), name, row, flush=True)
+        del decoder
+    with qg.kv_session(model, prompt, config=adaptive.config, new_tokens=4) as run:
+        output = run.generate(prompt)
+        streamed = torch.cat(list(run.stream(prompt)), 1)
+        if not torch.equal(streamed, output):
+            raise RuntimeError(&quot;Streaming and generation disagree&quot;)
+    return dict(prompt_tokens=prompt.shape[1], stream_match=True, plan=asdict(adaptive), trials=rows)
+
+
+@torch.inference_mode()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(&quot;--cuda&quot;, action=&quot;store_true&quot;)
+    parser.add_argument(&quot;--checkpoint&quot;, type=Path)
+    parser.add_argument(&quot;--lengths&quot;, nargs=&quot;+&quot;, type=int)
+    parser.add_argument(&quot;--steps&quot;, type=int, default=16)
+    parser.add_argument(&quot;--repeats&quot;, type=int, default=3)
+    parser.add_argument(&quot;--recent&quot;, type=int, default=64)
+    parser.add_argument(&quot;--output&quot;, type=Path)
+    args = parser.parse_args()
+    lengths = args.lengths or ([512, 4096] if args.checkpoint or args.cuda else [128, 512])
+    if min(lengths) &lt;= args.recent or min(args.steps, args.repeats) &lt; 1 or args.recent &lt; 0:
+        parser.error(&quot;Lengths must exceed the recent window and counts must be positive&quot;)
+    torch.manual_seed(71)
+    model, ids = load(args.checkpoint, &quot;cuda&quot; if args.cuda else &quot;cpu&quot;)
+    report = dict(version=qg.__version__, torch=str(torch.__version__), transformers=transformers.__version__,
+                  device=torch.cuda.get_device_name() if args.cuda else &quot;cpu&quot;, cuda=args.cuda,
+                  model=model.config.model_type, pretrained=bool(args.checkpoint),
+                  dtype=str(model.get_input_embeddings().weight.dtype), recent=args.recent,
+                  steps=args.steps, repeats=args.repeats, rows=[])
+    for n in lengths:
+        if n + args.steps &gt; model.config.max_position_embeddings:
+            parser.error(&quot;Requested benchmark exceeds the model context&quot;)
+        report[&quot;rows&quot;].append(benchmark(model, ids(n, 0), ids(n, 5000), args.steps, args.repeats, args.recent))
+    if args.output:
+        args.output.write_text(json.dumps(report, indent=2, allow_nan=False), encoding=&quot;utf-8&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre></details>
+<details><summary>Raw measurements</summary><pre>{
+  &quot;cuda&quot;: true,
+  &quot;version&quot;: &quot;1.10.0&quot;,
+  &quot;torch&quot;: &quot;2.8.0+cu126&quot;,
+  &quot;triton&quot;: &quot;3.4.0&quot;,
+  &quot;transformers&quot;: &quot;5.18.0&quot;,
+  &quot;device&quot;: &quot;Quadro RTX 8000&quot;,
+  &quot;steps&quot;: 16,
+  &quot;repeats&quot;: 3,
+  &quot;models&quot;: {
+    &quot;Qwen3.5-4B&quot;: {
+      &quot;pretrained&quot;: true,
+      &quot;revision&quot;: &quot;851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a&quot;,
+      &quot;model_type&quot;: &quot;qwen3_5_text&quot;,
+      &quot;head_dim&quot;: 256,
+      &quot;layers&quot;: 32,
+      &quot;attention&quot;: &quot;sdpa&quot;,
+      &quot;rows&quot;: {
+        &quot;512&quot;: {
+          &quot;fp16&quot;: {
+            &quot;ms&quot;: [
+              49.65956602245569,
+              49.594213254749775,
+              49.46560552343726
+            ],
+            &quot;tokens_s&quot;: 20.163642779517776,
+            &quot;prefill_ms&quot;: 127.94115766882896,
+            &quot;peak_bytes&quot;: 8725803520,
+            &quot;kl&quot;: 0.0,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.203840434551239
+          },
+          &quot;reference&quot;: {
+            &quot;ms&quot;: [
+              55.08518731221557,
+              55.272032506763935,
+              55.19178090617061
+            ],
+            &quot;tokens_s&quot;: 18.118639833348755,
+            &quot;prefill_ms&quot;: 129.0525309741497,
+            &quot;peak_bytes&quot;: 8718063104,
+            &quot;kl&quot;: 0.042246545097585825,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.08062273263931274,
+            &quot;kv_bytes&quot;: 7917568,
+            &quot;original_bytes&quot;: 17301504,
+            &quot;full_layers&quot;: 8,
+            &quot;excluded&quot;: 24
+          },
+          &quot;fp16_graph&quot;: {
+            &quot;ms&quot;: [
+              22.436308907344937,
+              22.434356855228543,
+              22.432433674111962
+            ],
+            &quot;tokens_s&quot;: 44.57448931801851,
+            &quot;prefill_ms&quot;: 124.70198050141335,
+            &quot;peak_bytes&quot;: 8737556992,
+            &quot;kl&quot;: 0.00012761739589081005,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 994.4438599050045
+          },
+          &quot;masked_64&quot;: {
+            &quot;ms&quot;: [
+              22.084197029471397,
+              22.091122809797525,
+              22.099474910646677
+            ],
+            &quot;tokens_s&quot;: 45.26705177504581,
+            &quot;prefill_ms&quot;: 125.21835044026375,
+            &quot;peak_bytes&quot;: 8722190848,
+            &quot;kl&quot;: 0.04147232773387205,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 2589.7072479128838,
+            &quot;kv_bytes&quot;: 7950336,
+            &quot;recurrent_bytes&quot;: 51904512,
+            &quot;workspace_bytes&quot;: 165120,
+            &quot;packed_kl&quot;: 0.00058074473652344,
+            &quot;packed_top1&quot;: 1.0
+          }
+        },
+        &quot;4096&quot;: {
+          &quot;fp16&quot;: {
+            &quot;ms&quot;: [
+              49.7651903424412,
+              49.69272972084582,
+              49.83157222159207
+            ],
+            &quot;tokens_s&quot;: 20.094367028817953,
+            &quot;prefill_ms&quot;: 1264.5883150398731,
+            &quot;peak_bytes&quot;: 11632607232,
+            &quot;kl&quot;: 0.0,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.031989067792892456
+          },
+          &quot;reference&quot;: {
+            &quot;ms&quot;: [
+              55.562918074429035,
+              55.40018039755523,
+              55.297537939623
+            ],
+            &quot;tokens_s&quot;: 18.0504827389358,
+            &quot;prefill_ms&quot;: 1275.9721204638481,
+            &quot;peak_bytes&quot;: 11568644096,
+            &quot;kl&quot;: 0.00018437116142858912,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.038761645555496216,
+            &quot;kv_bytes&quot;: 52875264,
+            &quot;original_bytes&quot;: 134742016,
+            &quot;full_layers&quot;: 8,
+            &quot;excluded&quot;: 24
+          },
+          &quot;fp16_graph&quot;: {
+            &quot;ms&quot;: [
+              26.461123256012797,
+              26.520755141973495,
+              26.566320564597845
+            ],
+            &quot;tokens_s&quot;: 37.706316982555826,
+            &quot;prefill_ms&quot;: 1050.6332479417324,
+            &quot;peak_bytes&quot;: 9744410112,
+            &quot;kl&quot;: 2.5873293034797085e-07,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 5577.953301370144
+          },
+          &quot;masked_64&quot;: {
+            &quot;ms&quot;: [
+              24.99344665557146,
+              25.00742324627936,
+              25.01482260413468
+            ],
+            &quot;tokens_s&quot;: 39.98812633159962,
+            &quot;prefill_ms&quot;: 1082.3220573365688,
+            &quot;peak_bytes&quot;: 9664584192,
+            &quot;kl&quot;: 0.00019644098027215635,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 7241.446204483509,
+            &quot;kv_bytes&quot;: 52908032,
+            &quot;recurrent_bytes&quot;: 51904512,
+            &quot;workspace_bytes&quot;: 1089792,
+            &quot;packed_kl&quot;: 1.7120358612177057e-06,
+            &quot;packed_top1&quot;: 1.0
+          }
+        }
+      },
+      &quot;stream_match&quot;: true,
+      &quot;distinct_prompts&quot;: true,
+      &quot;changed_generation&quot;: true,
+      &quot;session&quot;: {
+        &quot;kv&quot;: {
+          &quot;stored_bytes&quot;: 7849984,
+          &quot;workspace_bytes&quot;: 165120,
+          &quot;recurrent_bytes&quot;: 51904512,
+          &quot;block&quot;: 64,
+          &quot;causal_mask&quot;: true
+        }
+      }
+    },
+    &quot;Qwen2.5-1.5B&quot;: {
+      &quot;pretrained&quot;: true,
+      &quot;revision&quot;: &quot;8faed761d45a263340a0528343f099c05c9a4323&quot;,
+      &quot;model_type&quot;: &quot;qwen2&quot;,
+      &quot;head_dim&quot;: 128,
+      &quot;layers&quot;: 28,
+      &quot;attention&quot;: &quot;sdpa&quot;,
+      &quot;rows&quot;: {
+        &quot;512&quot;: {
+          &quot;fp16&quot;: {
+            &quot;ms&quot;: [
+              38.81504316814244,
+              37.97179600223899,
+              37.403516471385956
+            ],
+            &quot;tokens_s&quot;: 26.335335835603757,
+            &quot;prefill_ms&quot;: 45.496389269828796,
+            &quot;peak_bytes&quot;: 3186978816,
+            &quot;kl&quot;: 0.0,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.031087547540664673
+          },
+          &quot;reference&quot;: {
+            &quot;ms&quot;: [
+              64.79939166456461,
+              65.17906999215484,
+              65.10884780436754
+            ],
+            &quot;tokens_s&quot;: 15.358895660459213,
+            &quot;prefill_ms&quot;: 63.2433220744133,
+            &quot;peak_bytes&quot;: 3179884544,
+            &quot;kl&quot;: 1.0046988859349709e-05,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.10340660810470581,
+            &quot;kv_bytes&quot;: 7031808,
+            &quot;original_bytes&quot;: 15138816,
+            &quot;full_layers&quot;: 28,
+            &quot;excluded&quot;: 0
+          },
+          &quot;fp16_graph&quot;: {
+            &quot;ms&quot;: [
+              9.702908108010888,
+              9.703478775918484,
+              9.710635524243116
+            ],
+            &quot;tokens_s&quot;: 103.05582390531326,
+            &quot;prefill_ms&quot;: 39.72380980849266,
+            &quot;peak_bytes&quot;: 3172259328,
+            &quot;kl&quot;: 2.0253534529448658e-08,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 526.3909287750721
+          },
+          &quot;masked_64&quot;: {
+            &quot;ms&quot;: [
+              8.526107994839549,
+              8.525242563337088,
+              8.525640703737736
+            ],
+            &quot;tokens_s&quot;: 117.29323751135664,
+            &quot;prefill_ms&quot;: 55.643655359745026,
+            &quot;peak_bytes&quot;: 3164246528,
+            &quot;kl&quot;: 9.19605714960157e-06,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 581.105686724186,
+            &quot;kv_bytes&quot;: 7060480,
+            &quot;recurrent_bytes&quot;: 0,
+            &quot;workspace_bytes&quot;: 62400,
+            &quot;packed_kl&quot;: 1.4392123823000393e-07,
+            &quot;packed_top1&quot;: 1.0
+          }
+        }
+      },
+      &quot;stream_match&quot;: true,
+      &quot;distinct_prompts&quot;: true,
+      &quot;changed_generation&quot;: true,
+      &quot;session&quot;: {
+        &quot;kv&quot;: {
+          &quot;stored_bytes&quot;: 6970880,
+          &quot;workspace_bytes&quot;: 62400,
+          &quot;recurrent_bytes&quot;: 0,
+          &quot;block&quot;: 64,
+          &quot;causal_mask&quot;: true
+        }
+      }
+    },
+    &quot;Qwen3-14B&quot;: {
+      &quot;pretrained&quot;: true,
+      &quot;revision&quot;: &quot;40c069824f4251a91eefaf281ebe4c544efd3e18&quot;,
+      &quot;model_type&quot;: &quot;qwen3&quot;,
+      &quot;head_dim&quot;: 128,
+      &quot;layers&quot;: 40,
+      &quot;attention&quot;: &quot;sdpa&quot;,
+      &quot;rows&quot;: {
+        &quot;512&quot;: {
+          &quot;fp16&quot;: {
+            &quot;ms&quot;: [
+              62.23211111500859,
+              62.599521363154054,
+              62.411259626969695
+            ],
+            &quot;tokens_s&quot;: 16.022749836759765,
+            &quot;prefill_ms&quot;: 271.86232060194016,
+            &quot;peak_bytes&quot;: 29836346368,
+            &quot;kl&quot;: 0.0,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.3339499235153198
+          },
+          &quot;reference&quot;: {
+            &quot;ms&quot;: [
+              77.49536028131843,
+              77.70611601881683,
+              77.91540562175214
+            ],
+            &quot;tokens_s&quot;: 12.868999909323048,
+            &quot;prefill_ms&quot;: 275.8715935051441,
+            &quot;peak_bytes&quot;: 29794747392,
+            &quot;kl&quot;: 5.568743839941582e-07,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.18499791622161865,
+            &quot;kv_bytes&quot;: 40181760,
+            &quot;original_bytes&quot;: 86507520,
+            &quot;full_layers&quot;: 40,
+            &quot;excluded&quot;: 0
+          },
+          &quot;fp16_graph&quot;: {
+            &quot;ms&quot;: [
+              55.633157258853316,
+              55.90895051136613,
+              55.68290478549898
+            ],
+            &quot;tokens_s&quot;: 17.958833215547717,
+            &quot;prefill_ms&quot;: 231.8066470324993,
+            &quot;peak_bytes&quot;: 29772499456,
+            &quot;kl&quot;: 2.3087905663977352e-09,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 1779.6830534934998
+          },
+          &quot;masked_64&quot;: {
+            &quot;ms&quot;: [
+              53.810399025678635,
+              53.77991287969053,
+              53.78202395513654
+            ],
+            &quot;tokens_s&quot;: 18.59357321387109,
+            &quot;prefill_ms&quot;: 234.4241440296173,
+            &quot;peak_bytes&quot;: 29707287040,
+            &quot;kl&quot;: 7.745359580939144e-07,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 5110.355384647846,
+            &quot;kv_bytes&quot;: 40345600,
+            &quot;recurrent_bytes&quot;: 0,
+            &quot;workspace_bytes&quot;: 208000,
+            &quot;packed_kl&quot;: 1.921776686519518e-07,
+            &quot;packed_top1&quot;: 1.0
+          }
+        }
+      },
+      &quot;stream_match&quot;: true,
+      &quot;distinct_prompts&quot;: true,
+      &quot;changed_generation&quot;: true,
+      &quot;session&quot;: {
+        &quot;kv&quot;: {
+          &quot;stored_bytes&quot;: 39833600,
+          &quot;workspace_bytes&quot;: 208000,
+          &quot;recurrent_bytes&quot;: 0,
+          &quot;block&quot;: 64,
+          &quot;causal_mask&quot;: true
+        }
+      }
+    },
+    &quot;Llama-tiny&quot;: {
+      &quot;pretrained&quot;: false,
+      &quot;revision&quot;: null,
+      &quot;model_type&quot;: &quot;llama&quot;,
+      &quot;head_dim&quot;: 32,
+      &quot;layers&quot;: 2,
+      &quot;attention&quot;: &quot;sdpa&quot;,
+      &quot;rows&quot;: {
+        &quot;512&quot;: {
+          &quot;fp16&quot;: {
+            &quot;ms&quot;: [
+              2.6480716187506914,
+              2.615931211039424,
+              2.6174266822636127
+            ],
+            &quot;tokens_s&quot;: 382.05463663080576,
+            &quot;prefill_ms&quot;: 3.0300281941890717,
+            &quot;peak_bytes&quot;: 81681920,
+            &quot;kl&quot;: 0.0,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.02763420343399048
+          },
+          &quot;reference&quot;: {
+            &quot;ms&quot;: [
+              4.0683685801923275,
+              4.018192645162344,
+              4.019489279016852
+            ],
+            &quot;tokens_s&quot;: 248.78782615999293,
+            &quot;prefill_ms&quot;: 4.066266119480133,
+            &quot;peak_bytes&quot;: 81697280,
+            &quot;kl&quot;: 3.577929348425652e-06,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 0.038195401430130005,
+            &quot;kv_bytes&quot;: 136704,
+            &quot;original_bytes&quot;: 270336,
+            &quot;full_layers&quot;: 2,
+            &quot;excluded&quot;: 0
+          },
+          &quot;fp16_graph&quot;: {
+            &quot;ms&quot;: [
+              0.2590334042906761,
+              0.25884550996124744,
+              0.25899033062160015
+            ],
+            &quot;tokens_s&quot;: 3861.14801120146,
+            &quot;prefill_ms&quot;: 2.7131177484989166,
+            &quot;peak_bytes&quot;: 71114752,
+            &quot;kl&quot;: 9.813319312245172e-09,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 167.86402836441994
+          },
+          &quot;masked_64&quot;: {
+            &quot;ms&quot;: [
+              0.23042620159685612,
+              0.23081060498952866,
+              0.2304913941770792
+            ],
+            &quot;tokens_s&quot;: 4338.5567759277465,
+            &quot;prefill_ms&quot;: 3.607790917158127,
+            &quot;peak_bytes&quot;: 71092224,
+            &quot;kl&quot;: 3.6075237924770647e-06,
+            &quot;top1&quot;: 1.0,
+            &quot;prefill_match&quot;: true,
+            &quot;setup_ms&quot;: 1285.0591987371445,
+            &quot;kv_bytes&quot;: 137216,
+            &quot;recurrent_bytes&quot;: 0,
+            &quot;workspace_bytes&quot;: 5440,
+            &quot;packed_kl&quot;: 3.974136543575508e-08,
+            &quot;packed_top1&quot;: 1.0
+          }
+        }
+      },
+      &quot;stream_match&quot;: true,
+      &quot;distinct_prompts&quot;: true,
+      &quot;changed_generation&quot;: true,
+      &quot;session&quot;: {
+        &quot;kv&quot;: {
+          &quot;stored_bytes&quot;: 135424,
+          &quot;workspace_bytes&quot;: 5440,
+          &quot;recurrent_bytes&quot;: 0,
+          &quot;block&quot;: 64,
+          &quot;causal_mask&quot;: true
+        }
+      }
+    }
+  },
+  &quot;kernels&quot;: [
+    {
+      &quot;block&quot;: 32,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 256,
+      &quot;worst_relative_l2&quot;: 0.00021837075473740697,
+      &quot;codes_exact&quot;: true
+    },
+    {
+      &quot;block&quot;: 64,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 256,
+      &quot;worst_relative_l2&quot;: 0.00021627990645356476,
+      &quot;codes_exact&quot;: true
+    },
+    {
+      &quot;block&quot;: 64,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 128,
+      &quot;worst_relative_l2&quot;: 0.0002194831904489547,
+      &quot;codes_exact&quot;: true
+    },
+    {
+      &quot;block&quot;: 64,
+      &quot;steps&quot;: 70,
+      &quot;width&quot;: 32,
+      &quot;worst_relative_l2&quot;: 0.0002349187561776489,
+      &quot;codes_exact&quot;: true
+    }
+  ]
+}</pre></details>
+</body></html>

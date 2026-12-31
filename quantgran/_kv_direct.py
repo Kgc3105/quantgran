@@ -119,7 +119,7 @@ def attend(layer, q, k, v, position, scratch, block, scale):
     parts = peaks.shape[1]
     _partial[(parts, heads)](q, position, *arrays, acc, peaks, sums, scale, heads // h,
                               cap, ring, d, block, triton.cdiv(cap, block), parts,
-                              num_warps=4 if block <= 64 else 8)
+                              num_warps=4 if block * d <= 8192 else 8)
     out = torch.empty_like(q)
     _combine[(heads, d // 32)](acc, peaks, sums, out, parts, d,
                                triton.next_power_of_2(parts), 32, num_warps=4)
