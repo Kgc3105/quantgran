@@ -139,6 +139,29 @@ class Inference(unittest.TestCase):
                     run.generate(self.ids)
             self.assertEqual(run.generate(self.ids, max_new_tokens=1).numel(), 1)
 
+    def test_measured_budget_cannot_retry_same_reference(self):
+        with qg.load(self.model, weights="original", kv_cache="original", prefill="full") as run:
+            with patch("quantgran.serving.choose_backend", side_effect=qg.BudgetError("measured")) as check:
+                with self.assertRaises(qg.BudgetError):
+                    run.generate(self.ids)
+                check.assert_called_once()
+        with qg.load(self.model, weights="original", kv_cache="original") as run:
+            with patch("quantgran.serving.choose_backend", side_effect=[
+                    qg.BudgetError("measured"), ("reference", {}, False)]):
+                run.generate(self.ids, max_new_tokens=2)
+            self.assertEqual(run.summary()["plan"]["chunk"], 512)
+
+    def test_turing_grouped_attention_estimate(self):
+        from quantgran._policy import candidates
+        def plan():
+            return candidates(self.model, 1024, torch.device("cuda:0"), None, "original",
+                              "original", "full", 64, "balanced")[0]
+        with patch("torch.cuda.get_device_capability", return_value=(7, 5)):
+            older = plan()
+        with patch("torch.cuda.get_device_capability", return_value=(8, 0)):
+            newer = plan()
+        self.assertEqual(older.workspace_bytes - newer.workspace_bytes, 8*2*1024**2)
+
     def test_runtime_repack_and_quality_rejection(self):
         self.model.save_pretrained(self.folder)
         opts = dict(device="cpu", kv_cache="original", prefill="full")

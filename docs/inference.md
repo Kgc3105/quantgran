@@ -97,6 +97,13 @@ closed. Reload with a smaller context or release other GPU allocations.
 Host loading, input placement and conversion also need free memory. A memory
 target cannot prevent every system or allocator failure.
 
+For budgeted CUDA requests, QuantGran resets peak allocation counters for
+execution and checks them before delivering each token. The optional
+`execution_peak_allocated_bytes` report field is a process-level device
+counter. Avoid other allocations on the device during measurement. A
+measured budget overrun before the first token requires a smaller eligible
+plan or raises `BudgetError`. After partial output the stream stops.
+
 Without calibration the balanced policy prefers higher weight precision,
 then higher cache precision, then larger prompt chunks. Throughput prioritizes
 full prefill where possible. Memory chooses the lowest estimated total and

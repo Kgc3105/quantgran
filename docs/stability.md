@@ -87,6 +87,14 @@ separately. The benchmark writes a checkpoint after each stage.
   and report counts. A separate public greedy call records 32 output IDs.
   These small probes do not establish accuracy equivalence.
 
+During RC2 testing, Qwen3.5-4B at 16,384 input tokens peaked at 42.3 GiB
+against a 40 GiB target on the Quadro RTX 8000. The 32,768-token case
+was rejected. RC5 budgets for three FP32 attention matrices on unchunked
+pre-Ampere grouped attention and prevents a rejected plan from bypassing
+the budget. Expect earlier rejection on this configuration. For a shorter
+request reduce the planned context, or use a device with more free memory.
+The limit is checked after allocations and cannot enforce a hard CUDA quota.
+
 ## Quality observations during review
 
 Both tests used the same 128 continuation targets per model and the same

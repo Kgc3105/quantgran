@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0rc5
+
+- Increase the unchunked grouped-attention workspace estimate on pre-Ampere
+  CUDA devices. Check measured allocation during budgeted generation even
+  when using a saved or reference-only path. A plan rejected for exceeding
+  its budget cannot be retried unchanged through the reference backend.
+
 ## 2.0.0rc4
 
 - Reuse the decode side stream per device and thread so serial graph sessions

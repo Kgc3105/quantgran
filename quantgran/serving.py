@@ -258,7 +258,7 @@ class TextModel:
         del report["recoveries"][:-64]
         self._last = None
         _release(self._device)
-        if not self._reference_only and reason != "capacity":
+        if not self._reference_only and reason == "prefill":
             self._reference_only = True
             return
         smaller = [p for p in self._alternatives if p.total < self._plan.total
@@ -267,6 +267,8 @@ class TextModel:
         if available is not None:
             smaller = [p for p in smaller if p.total <= available]
         if not smaller:
+            if reason == "budget":
+                raise BudgetError("Measured allocation exceeded the budget and no smaller allowed plan remains")
             raise DeviceMemoryError("No smaller allowed plan. Reduce max_context or free device memory")
         if self._samples or smaller[0].weights != self._plan.weights:
             # A weight change always starts from the original source. Never requantize a copy.
@@ -322,6 +324,8 @@ class TextModel:
                     return
                 except (torch.cuda.OutOfMemoryError, DeviceMemoryError, BudgetError) as exc:
                     reason = "capacity" if isinstance(exc, DeviceMemoryError) else "prefill"
+                    if isinstance(exc, BudgetError):
+                        reason = "budget"
                     if self._report["generated_tokens"]:
                         raise DeviceMemoryError("Memory exhausted after partial output. Stream was not replayed") from None
                 self._recover(reason)
@@ -332,9 +336,18 @@ class TextModel:
         caller = torch.cuda.current_stream(ids.device) if ids.is_cuda else None
         grad, inference = torch.is_grad_enabled(), torch.is_inference_mode_enabled()
         key, name = self._select(ids, count)
+        cap = self._report["memory_budget"] if ids.is_cuda else None
+        if cap is not None:
+            cap += max(0, torch.cuda.memory_allocated(ids.device) - self._plan.weight_bytes)
+            torch.cuda.reset_peak_memory_stats(ids.device)
         with torch.inference_mode(), decoder_for(self._model, ids, count, self._plan, self._recent, name) as dec:
             for i in range(count):
                 token = (dec.prefill(ids) if i == 0 else dec.step()).clone()
+                if cap is not None:
+                    peak = torch.cuda.max_memory_allocated(ids.device)
+                    self._report["execution_peak_allocated_bytes"] = peak
+                    if peak > cap:
+                        raise BudgetError("CUDA execution exceeded the memory budget")
                 self._report["generated_tokens"] = i + 1
                 done = bool(stops and token.item() in stops)
                 if caller is not None:

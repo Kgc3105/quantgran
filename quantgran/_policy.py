@@ -135,6 +135,11 @@ def candidates(model, length, target, budget, weights, kv_cache, prefill, recent
     intermediate = getattr(cfg, "moe_intermediate_size", None) or getattr(cfg, "intermediate_size", 4*hidden)
     top = getattr(cfg, "num_experts_per_tok", 1)
     margin = (256 if target.type == "cuda" else 64) * MIB
+    # Unmasked grouped attention on older CUDA devices can fall back to
+    # materializing FP32 scores, softmax and intermediate storage. One score
+    # matrix alone underestimated 16K Qwen3.5 prefill on Turing.
+    math_gqa = (target.type == "cuda" and heads > getattr(cfg, "num_key_value_heads", heads)
+                and torch.cuda.get_device_capability(target) < (8, 0))
     plans = []
     for w, payload in sizes.items():
         scratch = max((m.weight.numel() * width for m in layers), default=0) if w != "original" else 0
@@ -142,7 +147,8 @@ def candidates(model, length, target, budget, weights, kv_cache, prefill, recent
             for chunk in chunks:
                 window = min(length, chunk or length)
                 work = width * (length * hidden + window * (8*hidden + 3*intermediate + top*(hidden+intermediate)))
-                work += 4 * heads * window * length + 4 * cfg.vocab_size + scratch
+                score_bytes = 12 if math_gqa and chunk is None else 4
+                work += score_bytes * heads * window * length + 4 * cfg.vocab_size + scratch
                 work += 2 * length * getattr(cfg, "num_key_value_heads", heads) * dim * width
                 plans.append(Plan(w, k, chunk, payload, cache + recurrent, work, margin))
     eligible = [p for p in plans if budget is None or p.total <= budget]
