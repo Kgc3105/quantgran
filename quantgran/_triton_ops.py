@@ -4,6 +4,16 @@ import triton.language as tl
 
 
 @triton.jit
+def expand_int4(Codes, Scales, Weight, size, BLOCK: tl.constexpr):
+    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    valid = i < size
+    byte = tl.load(Codes + i // 2, valid, 0).to(tl.int32)
+    code = tl.where(i % 2 == 0, byte >> 4, byte & 15) - 8
+    scale = tl.load(Scales + i // 64, valid, 0.)
+    tl.store(Weight + i, code.to(tl.float32) * scale, valid)
+
+
+@triton.jit
 def swiglu(Gate, Up, Out, size, BLOCK: tl.constexpr):
     i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     valid = i < size

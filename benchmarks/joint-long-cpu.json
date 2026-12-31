@@ -1,0 +1,46 @@
+{
+  "version": "1.11.0",
+  "torch": "2.14.1+cpu",
+  "device": "cpu",
+  "seed": 1110,
+  "pretrained": false,
+  "model": "one-layer random Qwen3, FP32 compute",
+  "cases": [
+    {
+      "prompt": 8192,
+      "generated": 1024,
+      "cache_tokens": 9215,
+      "original_bytes": 4718080,
+      "stored_bytes": 984472,
+      "milestone_ids": [
+        115,
+        226,
+        115
+      ]
+    },
+    {
+      "prompt": 16384,
+      "generated": 1024,
+      "cache_tokens": 17407,
+      "original_bytes": 8912384,
+      "stored_bytes": 1836440,
+      "milestone_ids": [
+        265,
+        265,
+        265
+      ]
+    },
+    {
+      "prompt": 32768,
+      "generated": 1024,
+      "cache_tokens": 33791,
+      "original_bytes": 17300992,
+      "stored_bytes": 3540376,
+      "milestone_ids": [
+        265,
+        265,
+        265
+      ]
+    }
+  ]
+}

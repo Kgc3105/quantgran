@@ -7,6 +7,7 @@ from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, Thr
 
 
 def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
+    assert_type(qg.pack_int4_model(model), torch.nn.Module)
     assert_type(TopKRouter(2), TopKRouter)
     assert_type(RotaryQK(), RotaryQK)
     with qg.plan(model, x, objective="memory") as selected:

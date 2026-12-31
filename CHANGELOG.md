@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0
+
+- Add `pack_int4_model` for independent four-bit decoder projections,
+  single-token Triton dispatch and compressed KV sessions.
+- Add a four-way benchmark for sustained generation, long prompts,
+  conditional perplexity and multiple-choice accuracy.
+
 ## 1.10.0
 
 - Extend direct K8/V4 decoding to dense Qwen3 and Qwen3.5 text models.

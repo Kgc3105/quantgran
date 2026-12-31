@@ -26,6 +26,7 @@ from .experimental import qwen_nf4_decode, qwen_decode_graph, moe_decode, benchm
 from .inference import inference_options, inference_session, qwen_inference
 from .kv import KVConfig, KVPlan, kv_session, plan_kv_cache
 from .fast_kv import fast_kv_session
+from .int4_model import pack_int4_model
 from .evaluation import compare_models
 from .packing import PackedWeight, pack_weight
 from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
@@ -38,6 +39,7 @@ from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
     "fast_kv_session",
+    "pack_int4_model",
     "KVConfig", "KVPlan", "kv_session", "plan_kv_cache",
     "InferencePlan", "plan",
     "enhance", "EnhancedModel", "diagnose", "Diagnosis",

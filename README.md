@@ -17,6 +17,8 @@ The local 1.9.2 build adds [direct K8/V4 attention](docs/kv.md#direct-attention)
 for fixed-shape FP16 Qwen2 and Llama generation on NVIDIA GPUs.
 The local 1.10.0 build extends this path to dense Qwen3 and Qwen3.5 text
 decoders. See the [cross-model benchmark](docs/kv-families.md).
+Local version 1.11.0 adds [INT4 model weights with K8/V4 cache](docs/joint-kv.md)
+for dense Qwen and Llama text decoders.
 
 For the development checkout, install with `python -m pip install .` and see
 [inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).

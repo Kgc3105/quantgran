@@ -121,6 +121,8 @@ def attend(layer, q, k, v, position, scratch, block, scale):
                               cap, ring, d, block, triton.cdiv(cap, block), parts,
                               num_warps=4 if block * d <= 8192 else 8)
     out = torch.empty_like(q)
-    _combine[(heads, d // 32)](acc, peaks, sums, out, parts, d,
-                               triton.next_power_of_2(parts), 32, num_warps=4)
+    # Keep the reduction tile bounded at 32K contexts on small-register GPUs.
+    width = 32 if parts <= 256 else 8
+    _combine[(heads, d // width)](acc, peaks, sums, out, parts, d,
+                                  triton.next_power_of_2(parts), width, num_warps=4)
     return out
