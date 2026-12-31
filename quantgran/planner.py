@@ -18,7 +18,7 @@ from ._precision import FORMATS, SUPPORTED, calibrate, materialize
 
 
 _DEFAULT = ("cuda_graph", "fusion", "fusion+cuda_graph")
-_PIPELINES = (*_DEFAULT, "compile", "fusion+compile")
+_PIPELINES = (*_DEFAULT, "compile", "fusion+compile", "triton", "triton+cuda_graph")
 Example = torch.Tensor | tuple[torch.Tensor, ...] | dict[str, torch.Tensor]
 
 
@@ -84,6 +84,11 @@ def _prepare(model, variant, pipeline, examples, limit, budget, row, count, repe
     if pipeline.startswith("fusion"):
         variant, row["fusions"] = fuse(variant)
         # Include replaced submodules retained by FX in the storage accounting.
+    elif pipeline.startswith("triton"):
+        if not gpu or torch.version.hip:
+            raise SessionError("Triton pipelines require NVIDIA CUDA")
+        from ._triton_fusion import rewrite
+        variant, row["kernels"] = rewrite(variant)
     resident = _storage(variant, values)
     row["resident_bytes"] = resident
     if budget is not None and resident > budget:

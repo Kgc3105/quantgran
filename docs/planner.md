@@ -20,6 +20,9 @@ with qg.plan(model, x, objective="throughput", max_memory_gib=12,
 
 ## Search in 1.5
 
+From 1.7, [Triton kernels](triton.md) can also be requested as
+`"triton"` and `"triton+cuda_graph"` in the candidate tuple.
+
 Eager always participates. The default `candidates` tuple adds `cuda_graph`,
 `fusion` and `fusion+cuda_graph`. Pass an explicit tuple to include `compile`
 or `fusion+compile`. Compilation can require a native toolchain and significant

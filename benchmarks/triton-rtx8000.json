@@ -1,0 +1,853 @@
+{
+  "version": "1.7.0",
+  "cuda": true,
+  "torch": "2.8.0+cu126",
+  "device": "Quadro RTX 8000",
+  "cases": {
+    "swiglu": {
+      "selected": "eager",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 3158016,
+          "relative_l2": 0.0,
+          "setup_ms": 56.156545877456665,
+          "median_ms": 0.03940612077713013,
+          "budget_bytes": 6316032
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 3158016,
+          "relative_l2": 0.0,
+          "setup_ms": 83.17931368947029,
+          "median_ms": 0.07861852645874023,
+          "budget_bytes": 9475072
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "swiglu",
+              "node": "mul"
+            }
+          ],
+          "resident_bytes": 3158016,
+          "relative_l2": 5.362636016927332e-08,
+          "setup_ms": 1357.4080131947994,
+          "median_ms": 0.2993755042552948,
+          "budget_bytes": 4737024
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "swiglu",
+              "node": "mul"
+            }
+          ],
+          "resident_bytes": 3158016,
+          "relative_l2": 5.362636016927332e-08,
+          "setup_ms": 88.00885826349258,
+          "median_ms": 0.05999952554702759,
+          "budget_bytes": 9475072
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 6316032,
+      "planning_ms": 1592.8345397114754
+    },
+    "residual_norm": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 979200,
+          "relative_l2": 0.0,
+          "setup_ms": 288.88870030641556,
+          "median_ms": 0.08713826537132263,
+          "budget_bytes": 2443520
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 979200,
+          "relative_l2": 0.0,
+          "setup_ms": 57.817503809928894,
+          "median_ms": 0.05443394184112549,
+          "budget_bytes": 2931968
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "residual_norm",
+              "node": "norm"
+            }
+          ],
+          "resident_bytes": 979200,
+          "relative_l2": 4.722660894159802e-08,
+          "setup_ms": 1992.7124716341496,
+          "median_ms": 0.3481544554233551,
+          "budget_bytes": 1467136
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "residual_norm",
+              "node": "norm"
+            }
+          ],
+          "resident_bytes": 979200,
+          "relative_l2": 4.722660894159802e-08,
+          "setup_ms": 71.53555750846863,
+          "median_ms": 0.052873045206069946,
+          "budget_bytes": 2931968
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 2931968,
+      "planning_ms": 2469.6435816586018
+    },
+    "masked_softmax": {
+      "selected": "eager",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 246240,
+          "relative_l2": 0.0,
+          "setup_ms": 318.30037385225296,
+          "median_ms": 0.04375725984573364,
+          "budget_bytes": 640480
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 246240,
+          "relative_l2": 0.0,
+          "setup_ms": 74.1647221148014,
+          "median_ms": 0.0527501106262207,
+          "budget_bytes": 884192
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "masked_softmax",
+              "node": "softmax"
+            }
+          ],
+          "resident_bytes": 246240,
+          "relative_l2": 9.213180983991181e-08,
+          "setup_ms": 478.14110293984413,
+          "median_ms": 0.2951286733150482,
+          "budget_bytes": 443360
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "masked_softmax",
+              "node": "softmax"
+            }
+          ],
+          "resident_bytes": 246240,
+          "relative_l2": 9.213180983991181e-08,
+          "setup_ms": 68.35252419114113,
+          "median_ms": 0.05250796675682068,
+          "budget_bytes": 888288
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 640480,
+      "planning_ms": 946.7840865254402
+    },
+    "rotary_qk": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 580608,
+          "relative_l2": 0.0,
+          "setup_ms": 80.80669119954109,
+          "median_ms": 0.1562945544719696,
+          "budget_bytes": 1741824
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 580608,
+          "relative_l2": 0.0,
+          "setup_ms": 54.29934337735176,
+          "median_ms": 0.08154287934303284,
+          "budget_bytes": 2130432
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "rotary_qk",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 580608,
+          "relative_l2": 3.60934260524678e-08,
+          "setup_ms": 535.5058126151562,
+          "median_ms": 0.34635886549949646,
+          "budget_bytes": 1064448
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "rotary_qk",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 580608,
+          "relative_l2": 3.60934260524678e-08,
+          "setup_ms": 74.12214949727058,
+          "median_ms": 0.07776916027069092,
+          "budget_bytes": 2130432
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 2130432,
+      "planning_ms": 802.5473356246948
+    },
+    "topk_router": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 37376,
+          "relative_l2": 0.0,
+          "setup_ms": 96.804428845644,
+          "median_ms": 0.24200230836868286,
+          "budget_bytes": 118272
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 37376,
+          "relative_l2": 0.0,
+          "setup_ms": 55.70590868592262,
+          "median_ms": 0.07371976971626282,
+          "budget_bytes": 88064
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "topk_router",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 37376,
+          "relative_l2": 6.53856562394055e-08,
+          "setup_ms": 521.4349664747715,
+          "median_ms": 0.301949679851532,
+          "budget_bytes": 43520
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "topk_router",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 37376,
+          "relative_l2": 6.53856562394055e-08,
+          "setup_ms": 62.39887326955795,
+          "median_ms": 0.059235841035842896,
+          "budget_bytes": 88064
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 88064,
+      "planning_ms": 792.7635349333286
+    },
+    "packed_int8": {
+      "selected": "cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 112888,
+          "relative_l2": 0.0,
+          "setup_ms": 33.618465065956116,
+          "median_ms": 0.09544938802719116,
+          "budget_bytes": 10091256
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 112888,
+          "relative_l2": 0.0,
+          "setup_ms": 54.02803421020508,
+          "median_ms": 0.04716217517852783,
+          "budget_bytes": 8645880
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 112888,
+          "relative_l2": 1.4140918955299636e-07,
+          "setup_ms": 1483.869157731533,
+          "median_ms": 0.13008341193199158,
+          "budget_bytes": 116984
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 112888,
+          "relative_l2": 1.4140918955299636e-07,
+          "setup_ms": 64.18827921152115,
+          "median_ms": 0.047322362661361694,
+          "budget_bytes": 126200
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 8645880,
+      "planning_ms": 1688.433177769184
+    },
+    "packed_uniform": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 62168,
+          "relative_l2": 0.0,
+          "setup_ms": 1.3424232602119446,
+          "median_ms": 0.16953051090240479,
+          "budget_bytes": 1520856
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 62168,
+          "relative_l2": 0.0,
+          "setup_ms": 52.24205181002617,
+          "median_ms": 0.047754496335983276,
+          "budget_bytes": 8595160
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 62168,
+          "relative_l2": 1.35106787876388e-07,
+          "setup_ms": 1262.3642720282078,
+          "median_ms": 0.13298913836479187,
+          "budget_bytes": 66264
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 62168,
+          "relative_l2": 1.35106787876388e-07,
+          "setup_ms": 82.61100575327873,
+          "median_ms": 0.04643946886062622,
+          "budget_bytes": 75480
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 75480,
+      "planning_ms": 1452.4319097399712
+    },
+    "packed_nf4": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 62232,
+          "relative_l2": 0.0,
+          "setup_ms": 1.454673707485199,
+          "median_ms": 0.17511844635009766,
+          "budget_bytes": 1520920
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 62232,
+          "relative_l2": 0.0,
+          "setup_ms": 48.434097319841385,
+          "median_ms": 0.04876032471656799,
+          "budget_bytes": 8595224
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 62232,
+          "relative_l2": 1.3631305108664682e-07,
+          "setup_ms": 1542.5552614033222,
+          "median_ms": 0.13611093163490295,
+          "budget_bytes": 66328
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 62232,
+          "relative_l2": 1.3631305108664682e-07,
+          "setup_ms": 63.19918483495712,
+          "median_ms": 0.046737492084503174,
+          "budget_bytes": 75544
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 75544,
+      "planning_ms": 1710.035014897585
+    },
+    "packed_gptq": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 62168,
+          "relative_l2": 0.0,
+          "setup_ms": 1.3645514845848083,
+          "median_ms": 0.17682835459709167,
+          "budget_bytes": 1520856
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 62168,
+          "relative_l2": 0.0,
+          "setup_ms": 56.11633509397507,
+          "median_ms": 0.048197805881500244,
+          "budget_bytes": 8595160
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 62168,
+          "relative_l2": 1.362525036081656e-07,
+          "setup_ms": 1.316700130701065,
+          "median_ms": 0.1272745430469513,
+          "budget_bytes": 66264
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 62168,
+          "relative_l2": 1.362525036081656e-07,
+          "setup_ms": 47.20963537693024,
+          "median_ms": 0.046022236347198486,
+          "budget_bytes": 75480
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 75480,
+      "planning_ms": 158.12313556671143
+    },
+    "packed_awq": {
+      "selected": "triton+cuda_graph",
+      "objective": "latency",
+      "device": "cuda:0",
+      "trials": [
+        {
+          "name": "eager",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "eager",
+          "resident_bytes": 63448,
+          "relative_l2": 0.0,
+          "setup_ms": 1.3746283948421478,
+          "median_ms": 0.20572170615196228,
+          "budget_bytes": 1526232
+        },
+        {
+          "name": "cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "cuda_graph",
+          "resident_bytes": 63448,
+          "relative_l2": 0.0,
+          "setup_ms": 57.83262103796005,
+          "median_ms": 0.0479184091091156,
+          "budget_bytes": 8596440
+        },
+        {
+          "name": "triton",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 63448,
+          "relative_l2": 1.4490003207990214e-07,
+          "setup_ms": 1594.0381959080696,
+          "median_ms": 0.13487040996551514,
+          "budget_bytes": 67544
+        },
+        {
+          "name": "triton+cuda_graph",
+          "status": "ok",
+          "precision": "original",
+          "pipeline": "triton+cuda_graph",
+          "kernels": [
+            {
+              "pattern": "packed_linear",
+              "node": "root"
+            }
+          ],
+          "resident_bytes": 63448,
+          "relative_l2": 1.4490003207990214e-07,
+          "setup_ms": 75.51662623882294,
+          "median_ms": 0.04606693983078003,
+          "budget_bytes": 76760
+        }
+      ],
+      "layer_calibration": [],
+      "calibration_error": "",
+      "precision_policies": {},
+      "selected_layers": {},
+      "budget_limit_bytes": null,
+      "memory_scope": "resident+warm",
+      "repeats": 11,
+      "calls_per_sample": 1,
+      "validation_count": 2,
+      "final_budget_bytes": 76760,
+      "planning_ms": 1791.567873209715
+    }
+  },
+  "triton": "3.4.0",
+  "integration": {
+    "selected": "mixed+triton",
+    "objective": "memory",
+    "device": "cuda:0",
+    "trials": [
+      {
+        "name": "eager",
+        "status": "ok",
+        "precision": "original",
+        "pipeline": "eager",
+        "resident_bytes": 410868,
+        "relative_l2": 0.0,
+        "setup_ms": 0.5393922328948975,
+        "median_ms": 0.033989548683166504,
+        "budget_bytes": 1463540
+      },
+      {
+        "name": "triton",
+        "status": "rejected",
+        "precision": "original",
+        "pipeline": "triton",
+        "reason": "SessionError: No supported Triton pattern"
+      },
+      {
+        "name": "triton+cuda_graph",
+        "status": "rejected",
+        "precision": "original",
+        "pipeline": "triton+cuda_graph",
+        "reason": "SessionError: No supported Triton pattern"
+      },
+      {
+        "name": "mixed+eager",
+        "status": "ok",
+        "precision": "mixed",
+        "pipeline": "eager",
+        "resident_bytes": 112888,
+        "relative_l2": 0.004018991757040005,
+        "setup_ms": 0.6861202418804169,
+        "median_ms": 0.09997561573982239,
+        "budget_bytes": 1571576
+      },
+      {
+        "name": "mixed+triton",
+        "status": "ok",
+        "precision": "mixed",
+        "pipeline": "triton",
+        "kernels": [
+          {
+            "pattern": "packed_linear",
+            "node": "root"
+          }
+        ],
+        "resident_bytes": 112888,
+        "relative_l2": 0.004018995801548091,
+        "setup_ms": 0.9109154343605042,
+        "median_ms": 0.13182684779167175,
+        "budget_bytes": 116984
+      },
+      {
+        "name": "mixed+triton+cuda_graph",
+        "status": "ok",
+        "precision": "mixed",
+        "pipeline": "triton+cuda_graph",
+        "kernels": [
+          {
+            "pattern": "packed_linear",
+            "node": "root"
+          }
+        ],
+        "resident_bytes": 112888,
+        "relative_l2": 0.004018995801548091,
+        "setup_ms": 50.74578896164894,
+        "median_ms": 0.04795938730239868,
+        "budget_bytes": 126200
+      }
+    ],
+    "layer_calibration": [
+      {
+        "module": "",
+        "selected": "int8",
+        "rows": 3,
+        "errors": {
+          "int8": 0.004003990769839267
+        },
+        "failures": {}
+      }
+    ],
+    "calibration_error": "",
+    "precision_policies": {
+      "mixed": {
+        "": "int8"
+      }
+    },
+    "selected_layers": {
+      "": "int8"
+    },
+    "budget_limit_bytes": null,
+    "memory_scope": "resident+warm",
+    "repeats": 7,
+    "calls_per_sample": 1,
+    "validation_count": 2,
+    "final_budget_bytes": 116984,
+    "planning_ms": 63.64003196358681
+  }
+}

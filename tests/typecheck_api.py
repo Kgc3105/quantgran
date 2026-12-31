@@ -2,10 +2,13 @@
 from typing_extensions import assert_type
 import torch
 import quantgran as qg
+from quantgran.kernels import TopKRouter, RotaryQK
 from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, ThroughputReport
 
 
 def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
+    assert_type(TopKRouter(2), TopKRouter)
+    assert_type(RotaryQK(), RotaryQK)
     with qg.plan(model, x, objective="memory") as selected:
         assert_type(selected, qg.InferencePlan)
         assert_type(selected.selected, str)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Add opt-in Triton and Triton plus CUDA Graph pipelines with verified eager fallback.
+- Fuse gated activations, residual RMSNorm, masked softmax, rotary Q/K, top-k routing
+  and packed linear inference with tile autotuning.
+
 ## 1.6.0
 
 - Add in-memory precision planning for standard Linear layers using example activations.

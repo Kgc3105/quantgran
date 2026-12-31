@@ -9,6 +9,8 @@ from an example input with `qg.plan(model.eval(), x)` (1.5+). Install the
 checkout with `python -m pip install .` for these features.
 Version 1.6 adds [automatic layer precision](docs/planner.md#automatic-precision-in-16)
 with an explicit output error limit and a checkpoint-free planner example.
+The local 1.7 development version adds [optional Triton pipelines](docs/triton.md)
+for NVIDIA GPUs. The default installation still works without Triton.
 
 For the development checkout, install with `python -m pip install .` and see
 [inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).
