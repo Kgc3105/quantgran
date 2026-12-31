@@ -40,6 +40,10 @@ def use_model(path: str, ids: torch.Tensor) -> None:
             assert_type(session, Session)
             assert_type(next(session.stream(tokens)), torch.Tensor)
     model = qg.load_mixed("./out")
+    assert_type(qg.plan_kv_cache(model, ids), qg.KVPlan)
+    with qg.kv_session(model, ids, config=qg.KVConfig(8, 4)) as kv:
+        assert_type(kv, Session)
+        assert_type(kv.generate(ids), torch.Tensor)
     with qg.inference_session(model, ids) as session:
         assert_type(session.generate(ids), torch.Tensor)
     assert_type(qg.measure_throughput(model, ids), ThroughputReport)

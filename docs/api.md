@@ -1,5 +1,8 @@
 # Python API for QuantGran 1.x
 
+See [KV cache compression](kv.md) for `KVConfig`, `KVPlan`, `plan_kv_cache`
+and `kv_session` in 1.8.
+
 See [inference planning](planner.md) for the callable `plan` API introduced in 1.5.
 
 The 1.x compatibility policy applies from **1.0.0** onward. For direct model

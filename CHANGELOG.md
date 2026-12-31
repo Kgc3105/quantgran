@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Pack full-attention keys and values independently at four or eight bits and retain recent tokens.
+- Calibrate layer widths from prompt states. Add optional Triton expansion, streaming
+  and an offline generation benchmark with teacher-forced quality comparisons.
+
 ## 1.7.0
 
 - Add opt-in Triton and Triton plus CUDA Graph pipelines with verified eager fallback.
