@@ -51,6 +51,7 @@ jobs:
           HF_HUB_OFFLINE=1 python -m examples.moe_quality --smoke
           HF_HUB_OFFLINE=1 python -m examples.optimizer_smoke
           HF_HUB_OFFLINE=1 python -m examples.verify_inference --device cpu
+          HF_HUB_OFFLINE=1 python -m examples.stability --requests 1000
           HF_HUB_OFFLINE=1 python -m examples.batch_smoke
           python -m quantgran.optimize_cli --help
           python -m examples.moe_report moe-smoke.json --output moe-smoke.html

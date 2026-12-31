@@ -1,0 +1,100 @@
+{
+  "version": "2.0.0rc1",
+  "device": "cpu",
+  "requests": 1000,
+  "cancellations": 143,
+  "snapshots": [
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 41,
+      "allocated": null,
+      "reserved": null
+    }
+  ],
+  "after_close": [
+    {
+      "live_tensors": 6,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 6,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 6,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 6,
+      "allocated": null,
+      "reserved": null
+    },
+    {
+      "live_tensors": 6,
+      "allocated": null,
+      "reserved": null
+    }
+  ],
+  "plan": {
+    "weights": "int4",
+    "kv_cache": "k8v4",
+    "chunk": 256,
+    "weight_bytes": 430848,
+    "cache_bytes": 113024,
+    "workspace_bytes": 3933184,
+    "margin_bytes": 67108864,
+    "estimated_bytes": 71585920
+  }
+}
