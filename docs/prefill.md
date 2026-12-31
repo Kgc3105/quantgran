@@ -3,6 +3,28 @@
 [Read the 32K profile](prefill-results.md) or inspect the
 [original device traces and allocation counters](../benchmarks/prefill-rtx8000.json).
 
+The [corrected paired measurements](../benchmarks/chunk-rtx8000.json)
+used INT4 weights, K8/V4 storage and 32,768-token prompts. Every chunked
+run matched the first token and all 16 forced-step top-1 predictions.
+
+| Model | Chunk tokens | Prefill peak GiB | Median prefill seconds |
+|---|---:|---:|---:|
+| Qwen2.5-1.5B | full | 3.55 | 4.95 |
+| Qwen2.5-1.5B | 2,048 | 2.06 | 6.42 |
+| Qwen2.5-1.5B | 4,096 | 2.26 | 6.28 |
+| Qwen3-14B | full | 16.34 | 34.31 |
+| Qwen3-14B | 2,048 | 13.21 | 36.47 |
+| Qwen3-14B | 4,096 | 13.45 | 37.24 |
+
+Keep full prefill when latency matters and memory is sufficient. The
+2,048-token option used the least memory in these tests, cutting peak
+allocation by 42.1% and 19.2% respectively. The tradeoff was 29.6% and
+6.3% longer prefill. With the corrected harness, both models released
+the temporary prompt buffers before decode. The separate FP16 cache
+controls peaked at 4.09 GiB and 19.36 GiB. Peaks exclude model conversion
+and graph setup. Two repetitions on one device cannot establish a universal
+chunk size.
+
 On the Quadro RTX 8000 the attention module was the largest timed prefill
 component for both models. With INT4 weights and K8/V4 it took 3.44 seconds
 on Qwen2.5-1.5B and 19.68 seconds on Qwen3-14B. The corresponding feed-forward
@@ -54,6 +76,7 @@ The default prompt length is 32,768 tokens. Run each in its own process.
 ```sh
 python -m examples.prefill_profile --hub /path/to/hub --data joint.json.gz --output baseline.json
 python -m examples.chunk_compare --hub /path/to/hub --data joint.json.gz --output chunks.json
+python -m examples.prefill_report baseline.json report.md --comparison chunks.json
 ```
 
 The baseline measures uninstrumented phases first. A separate instrumented

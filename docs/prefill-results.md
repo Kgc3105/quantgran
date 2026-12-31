@@ -20,6 +20,17 @@ The baseline harness retained uncompressed K/V inputs in its attention override.
 | K8V4 | prefill | `fmha_cutlassF_f16_aligned_32x128_rf_sm75` | 66.3% |
 | K8V4 | decode | `_partial` | 70.9% |
 
+### Paired prompt comparison
+
+| Cache | Chunk | Median s | Peak GiB | Max KL | Min top-1 | Check |
+|---|---|---:|---:|---:|---:|---|
+| FP16 | full | 4.664 | 4.087 | — | — | control |
+| K8/V4 | full | 4.949 | 3.554 | 0 | 100.0% | pass |
+| K8/V4 | 2048 | 6.417 | 2.056 | 3.75655e-05 | 100.0% | pass |
+| K8/V4 | 4096 | 6.279 | 2.261 | 0 | 100.0% | pass |
+
+Peaks cover prefill only and include resident model and cache allocations. Quality uses 16 forced decode steps against full K8/V4 prefill. Passing this check does not establish downstream accuracy.
+
 ## Qwen/Qwen3-14B
 
 | Cache | Prefill s | Attention s | MLP s | Decode tok/s |
@@ -33,3 +44,14 @@ The baseline harness retained uncompressed K/V inputs in its attention override.
 | FP16 | decode | `void at::native::elementwise_kernel` | 46.3% |
 | K8V4 | prefill | `fmha_cutlassF_f16_aligned_32x128_rf_sm75` | 45.3% |
 | K8V4 | decode | `_partial` | 66.9% |
+
+### Paired prompt comparison
+
+| Cache | Chunk | Median s | Peak GiB | Max KL | Min top-1 | Check |
+|---|---|---:|---:|---:|---:|---|
+| FP16 | full | 32.335 | 19.357 | — | — | control |
+| K8/V4 | full | 34.307 | 16.337 | 0 | 100.0% | pass |
+| K8/V4 | 2048 | 36.466 | 13.208 | 0 | 100.0% | pass |
+| K8/V4 | 4096 | 37.239 | 13.454 | 0 | 100.0% | pass |
+
+Peaks cover prefill only and include resident model and cache allocations. Quality uses 16 forced decode steps against full K8/V4 prefill. Passing this check does not establish downstream accuracy.

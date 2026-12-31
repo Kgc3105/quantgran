@@ -1,0 +1,231 @@
+{
+  "version": "1.12.0",
+  "torch": "2.8.0+cu126",
+  "transformers": "5.18.0",
+  "device": "Quadro RTX 8000",
+  "data_sha256": "d227216a172a427ec6be7d6031cc7d0a047e0fd5aa4579c7381238b9dd56bdf2",
+  "weights": "int4",
+  "prompt": 32768,
+  "records_sdpa_arguments": false,
+  "models": {
+    "qwen2": {
+      "model": "Qwen/Qwen2.5-1.5B",
+      "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+      "model_bytes": 1204022528,
+      "static_control": [
+        {
+          "ms": 4639.974165707827,
+          "start_bytes": 2207607808,
+          "peak_bytes": 4388645888,
+          "end_bytes": 2207607808
+        },
+        {
+          "ms": 4687.127240002155,
+          "start_bytes": 2207607808,
+          "peak_bytes": 4388645888,
+          "end_bytes": 2207607808
+        }
+      ],
+      "kv_bytes": 371004480,
+      "variants": {
+        "full": {
+          "samples": [
+            {
+              "ms": 4778.8430377841,
+              "start_bytes": 1635000320,
+              "peak_bytes": 3816300544,
+              "end_bytes": 1635000320,
+              "first_token": 659,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 878.6651603877544
+            },
+            {
+              "ms": 5119.613230228424,
+              "start_bytes": 1635009024,
+              "peak_bytes": 3816309248,
+              "end_bytes": 1635009024,
+              "first_token": 659,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 894.49817314744
+            }
+          ],
+          "median_ms": 4949.228134006262,
+          "max_bytes": 3816309248,
+          "passed": true
+        },
+        "2048": {
+          "samples": [
+            {
+              "ms": 6341.918557882309,
+              "start_bytes": 1635009024,
+              "peak_bytes": 2207793664,
+              "end_bytes": 1635009024,
+              "first_token": 659,
+              "first_match": true,
+              "kl": 3.7565481952162414e-05,
+              "agreement": 1.0,
+              "decode_32_ms": 880.1687061786652
+            },
+            {
+              "ms": 6491.320967674255,
+              "start_bytes": 1635009024,
+              "peak_bytes": 2207793664,
+              "end_bytes": 1635009024,
+              "first_token": 659,
+              "first_match": true,
+              "kl": 3.7565481952162414e-05,
+              "agreement": 1.0,
+              "decode_32_ms": 893.6922773718834
+            }
+          ],
+          "median_ms": 6416.619762778282,
+          "max_bytes": 2207793664,
+          "passed": true
+        },
+        "4096": {
+          "samples": [
+            {
+              "ms": 6270.356476306915,
+              "start_bytes": 1635009024,
+              "peak_bytes": 2427994624,
+              "end_bytes": 1635009024,
+              "first_token": 659,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 886.319488286972
+            },
+            {
+              "ms": 6286.941949278116,
+              "start_bytes": 1635009024,
+              "peak_bytes": 2427994624,
+              "end_bytes": 1635009024,
+              "first_token": 659,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 887.2852064669132
+            }
+          ],
+          "median_ms": 6278.649212792516,
+          "max_bytes": 2427994624,
+          "passed": true
+        }
+      }
+    },
+    "qwen3": {
+      "model": "Qwen/Qwen3-14B",
+      "revision": "40c069824f4251a91eefaf281ebe4c544efd3e18",
+      "model_bytes": 10544281856,
+      "static_control": [
+        {
+          "ms": 31920.167859643698,
+          "start_bytes": 16002764800,
+          "peak_bytes": 20784271360,
+          "end_bytes": 16002764800
+        },
+        {
+          "ms": 32748.94242733717,
+          "start_bytes": 16002764800,
+          "peak_bytes": 20784271360,
+          "end_bytes": 16002764800
+        }
+      ],
+      "kv_bytes": 2120025600,
+      "variants": {
+        "full": {
+          "samples": [
+            {
+              "ms": 33810.51732972264,
+              "start_bytes": 12760164352,
+              "peak_bytes": 17541933056,
+              "end_bytes": 12760164352,
+              "first_token": 364,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 4714.185137301683
+            },
+            {
+              "ms": 34802.62478068471,
+              "start_bytes": 12760173056,
+              "peak_bytes": 17541941760,
+              "end_bytes": 12760173056,
+              "first_token": 364,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 4734.991259872913
+            }
+          ],
+          "median_ms": 34306.571055203676,
+          "max_bytes": 17541941760,
+          "passed": true
+        },
+        "2048": {
+          "samples": [
+            {
+              "ms": 36392.90042966604,
+              "start_bytes": 12760173056,
+              "peak_bytes": 14182304256,
+              "end_bytes": 12760173056,
+              "first_token": 364,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 4744.988840073347
+            },
+            {
+              "ms": 36539.897471666336,
+              "start_bytes": 12760173056,
+              "peak_bytes": 14182304256,
+              "end_bytes": 12760173056,
+              "first_token": 364,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 4751.434378325939
+            }
+          ],
+          "median_ms": 36466.39895066619,
+          "max_bytes": 14182304256,
+          "passed": true
+        },
+        "4096": {
+          "samples": [
+            {
+              "ms": 37216.65098518133,
+              "start_bytes": 12760173056,
+              "peak_bytes": 14446545408,
+              "end_bytes": 12760173056,
+              "first_token": 364,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 4746.214412152767
+            },
+            {
+              "ms": 37260.90149581432,
+              "start_bytes": 12760173056,
+              "peak_bytes": 14446545408,
+              "end_bytes": 12760173056,
+              "first_token": 364,
+              "first_match": true,
+              "kl": 0.0,
+              "agreement": 1.0,
+              "decode_32_ms": 4744.723368436098
+            }
+          ],
+          "median_ms": 37238.77624049783,
+          "max_bytes": 14446545408,
+          "passed": true
+        }
+      }
+    }
+  },
+  "finished": true
+}
