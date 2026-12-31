@@ -61,7 +61,14 @@ took 73.05 seconds per warm request versus 94.41 seconds for FP16. Prefill
 alone rose from 32.18 to 35.03 seconds. At 512 tokens, the combined rate on
 that model was 0.7% below FP16. Two runs provide limited precision.
 
-**Peak memory and cache capacity differ.** At 32,768 tokens Qwen3-14B full
+**Correction to 1.11.0 memory measurements.** The long-context benchmark
+used a recording mock to select explicit head expansion. Its call history
+retained the uncompressed K/V inputs. The original figures below are
+preserved for reproducibility. Do not use the 8K–32K peak figures for
+capacity planning. The 1.12.0 benchmark uses a non-recording function.
+See the [prefill profile](prefill.md).
+
+At 32,768 tokens Qwen3-14B full
 KV storage fell from 5,159.84 to 2,021.81 MiB. PyTorch peak allocation reached
 37.04 GiB for FP16, 44.05 GiB for FP16 with K8/V4, 19.39 GiB for INT4 with
 FP16 cache and 26.37 GiB for INT4 with K8/V4. In this run, INT4 with FP16

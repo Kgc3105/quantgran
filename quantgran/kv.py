@@ -183,6 +183,8 @@ def _cache(model, config, capacity):
 
 
 class _KVDecoder(_Eager):
+    prefill_chunk_size = None
+
     def __init__(self, model, config, capacity, measurements):
         super().__init__(model)
         self.config = config
@@ -194,6 +196,13 @@ class _KVDecoder(_Eager):
         self.length = 0
         self.measurements.clear()
         cache, self.indices = _cache(self.model, self.config, self.capacity)
+        if self.prefill_chunk_size is not None:
+            from ._prefill import chunk_prefill
+            self.cache = cache
+            self.logits = chunk_prefill(self.model, ids, cache, self.prefill_chunk_size)
+            self.token = self.logits.argmax(-1, keepdim=True)
+            self.length = ids.size(1)
+            return self.token
         return self._call(ids, cache)
 
     def _call(self, ids, cache):

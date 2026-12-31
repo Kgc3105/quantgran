@@ -19,6 +19,7 @@ The local 1.10.0 build extends this path to dense Qwen3 and Qwen3.5 text
 decoders. See the [cross-model benchmark](docs/kv-families.md).
 Local version 1.11.0 adds [INT4 model weights with K8/V4 cache](docs/joint-kv.md)
 for dense Qwen and Llama text decoders.
+Local version 1.12.0 adds [prefill profiling and optional prompt chunks](docs/prefill.md).
 
 For the development checkout, install with `python -m pip install .` and see
 [inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).

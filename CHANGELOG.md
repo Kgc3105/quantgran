@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Add an offline prefill and decode profiler with separate timing and memory
+  measurements, component timings and optional CUDA event details.
+- Add opt-in chunked prefill to K8/V4 sessions for dense full-attention
+  Qwen2, Qwen3 and Llama decoders. Default inference is unchanged.
+
 ## 1.11.0
 
 - Add `pack_int4_model` for independent four-bit decoder projections,

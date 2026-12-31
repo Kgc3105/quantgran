@@ -117,9 +117,14 @@ def prefill(state, ids):
     from torch.nn.attention import sdpa_kernel, SDPBackend
     # Turing lacks FlashAttention. Explicit head expansion avoids the GQA
     # math fallback and its very large attention matrix for both controls.
-    with (patch("transformers.integrations.sdpa_attention.use_gqa_in_sdpa", return_value=False),
+    # A recording Mock keeps every layer's uncompressed key/value arguments alive.
+    with (patch("transformers.integrations.sdpa_attention.use_gqa_in_sdpa", new=_expand_heads),
           sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION, SDPBackend.FLASH_ATTENTION])):
         return state.prefill(ids)
+
+
+def _expand_heads(*args, **kwargs):
+    return False
 
 
 @contextmanager

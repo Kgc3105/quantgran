@@ -15,6 +15,7 @@ from .evaluation import _scores
 from .inference import _Session, _validate
 from .kv import KVConfig, _KVDecoder, _pack
 from .types import Session
+from ._prefill import chunk_prefill, validate_chunk
 
 
 class _Store:
@@ -133,6 +134,8 @@ def _kernel():
 
 
 class _DirectState(_DecodeState):
+    prefill_chunk_size = None
+
     def __init__(self, model, prompt, steps, recent, block, causal_mask=False):
         _compatible(model, prompt, recent)
         if model.config.model_type == "qwen3_5_text":
@@ -176,6 +179,10 @@ class _DirectState(_DecodeState):
         self.position.fill_(self.length)
         cache = self.cache
         cache.reset()
+        if self.prefill_chunk_size is not None:
+            logits = chunk_prefill(self.model, ids, cache, self.prefill_chunk_size)
+            self.token.copy_(logits.argmax(-1, keepdim=True))
+            return self.token
         mask = None
         if self.causal_mask:
             pos = self.indices[:self.length]
@@ -254,9 +261,10 @@ def _time(decoder, prompt, count):
     return 1000 * (perf_counter() - start) / count
 
 
-def _tune(model, prompt, count, recent, blocks, repeats, stats, causal_mask=False):
+def _tune(model, prompt, count, recent, blocks, repeats, stats, causal_mask=False, chunk=None):
     steps = min(8, count - 1)
     ref = _KVDecoder(model, KVConfig(8, 4, recent), prompt.size(1) + count - 1, {})
+    ref.prefill_chunk_size = chunk
     forced, expected = _probe(ref, prompt, steps)
     labels = expected.argmax(-1)
     ref.cache = None
@@ -269,6 +277,7 @@ def _tune(model, prompt, count, recent, blocks, repeats, stats, causal_mask=Fals
         candidate = None
         try:
             candidate = _DirectState(model, prompt, count - 1, recent, block, causal_mask)
+            candidate.prefill_chunk_size = chunk
             candidate.capture(prompt)
             tokens, actual = _probe(candidate, prompt, steps, forced)
             quality = _scores(actual, labels, expected)
@@ -291,16 +300,32 @@ def _tune(model, prompt, count, recent, blocks, repeats, stats, causal_mask=Fals
 @contextmanager
 def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens: int = 32,
                     recent_tokens: int = 64, backend: Literal["auto", "direct", "graph", "reference"] = "auto",
-                    block: int = 64, repeats: int = 2, causal_mask: bool = False) -> Iterator[Session]:
+                    block: int = 64, repeats: int = 2, causal_mask: bool = False,
+                    prefill_chunk_size: int | None = None) -> Iterator[Session]:
     """Opt into K8/V4 single-token attention. Auto verifies and times graph tile sizes."""
     _validate(model, prompt, new_tokens)
     if (backend not in ("auto", "direct", "graph", "reference") or block not in (32, 64, 128)
             or type(block) is not int or type(recent_tokens) is not int or recent_tokens < 1
             or type(repeats) is not int or repeats < 1 or new_tokens < 2 or type(causal_mask) is not bool):
         raise InvalidInputError("Expected a valid backend, positive window/repeats and at least two new tokens")
+    validate_chunk(model, prefill_chunk_size)
+    if causal_mask and prefill_chunk_size is not None:
+        raise InvalidInputError("Chunked prefill already supplies its causal mask")
     cfg = KVConfig(8, 4, recent_tokens)
     if backend == "reference" or (backend == "auto" and
             (not prompt.is_cuda or torch.version.hip or prompt.size(1) <= recent_tokens)):
+        if prefill_chunk_size is not None:
+            with torch.inference_mode():
+                metrics = {}
+                decoder = _KVDecoder(model, cfg, prompt.size(1)+new_tokens-1, metrics)
+                decoder.prefill_chunk_size = prefill_chunk_size
+                session = _Session("kv_torch", metrics, decoder, prompt.shape, prompt.device, new_tokens)
+                try:
+                    yield session
+                finally:
+                    session._decoder = None
+                    decoder.cache = None
+            return
         from .kv import kv_session
         with kv_session(model, prompt, new_tokens=new_tokens, config=cfg) as fallback:
             yield fallback
@@ -314,9 +339,11 @@ def fast_kv_session(model: torch.nn.Module, prompt: torch.Tensor, *, new_tokens:
             stats = {}
             if backend == "auto":
                 blocks = (32, 64) if getattr(model.config, "head_dim", None) == 256 else (32, 64, 128)
-                decoder = _tune(model, prompt, new_tokens, recent_tokens, blocks, repeats, stats, causal_mask)
+                decoder = _tune(model, prompt, new_tokens, recent_tokens, blocks, repeats, stats,
+                                causal_mask, prefill_chunk_size)
             else:
                 decoder = _DirectState(model, prompt, new_tokens-1, recent_tokens, block, causal_mask)
+                decoder.prefill_chunk_size = prefill_chunk_size
                 if backend == "graph":
                     decoder.capture(prompt)
             selected = "reference"

@@ -1,0 +1,100 @@
+{
+  "torch": "2.14.1+cpu",
+  "transformers": "5.18.0",
+  "prompt": 4096,
+  "model": "synthetic Qwen3",
+  "pretrained": false,
+  "chunk": 512,
+  "prefill": {
+    "top": [
+      {
+        "op": "aten::_scaled_dot_product_flash_attention_for_cpu",
+        "self_us": 266231.5330000003,
+        "calls": 16
+      },
+      {
+        "op": "aten::mm",
+        "self_us": 143514.62100000007,
+        "calls": 113
+      },
+      {
+        "op": "aten::copy_",
+        "self_us": 21259.382000000274,
+        "calls": 691
+      },
+      {
+        "op": "aten::where",
+        "self_us": 17794.30100000028,
+        "calls": 40
+      },
+      {
+        "op": "aten::cat",
+        "self_us": 15053.515999999945,
+        "calls": 145
+      },
+      {
+        "op": "aten::le",
+        "self_us": 11825.833999999995,
+        "calls": 16
+      },
+      {
+        "op": "aten::mul",
+        "self_us": 9993.63699999986,
+        "calls": 212
+      },
+      {
+        "op": "aten::sub",
+        "self_us": 4906.166000000707,
+        "calls": 112
+      }
+    ],
+    "largest_op": "aten::where",
+    "largest_self_bytes": 8388608
+  },
+  "decode": {
+    "top": [
+      {
+        "op": "aten::cat",
+        "self_us": 4029.781999999989,
+        "calls": 29
+      },
+      {
+        "op": "aten::copy_",
+        "self_us": 3900.3869999999974,
+        "calls": 117
+      },
+      {
+        "op": "aten::_scaled_dot_product_flash_attention_for_cpu",
+        "self_us": 1121.0949999999993,
+        "calls": 2
+      },
+      {
+        "op": "aten::mul_",
+        "self_us": 714.5959999999991,
+        "calls": 18
+      },
+      {
+        "op": "aten::mm",
+        "self_us": 668.5959999999968,
+        "calls": 15
+      },
+      {
+        "op": "aten::_to_copy",
+        "self_us": 612.9970000000035,
+        "calls": 105
+      },
+      {
+        "op": "aten::sub",
+        "self_us": 507.3970000000013,
+        "calls": 14
+      },
+      {
+        "op": "aten::__rshift__",
+        "self_us": 473.0970000000016,
+        "calls": 16
+      }
+    ],
+    "largest_op": "aten::cat",
+    "largest_self_bytes": 2097664
+  }
+}
