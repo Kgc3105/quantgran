@@ -80,6 +80,23 @@ score matrix. Estimated totals are planning targets, not hard allocator limits.
 GPU free memory is checked again before execution. Choose both `weights="original"`
 and `kv_cache="original"` on a floating-point source to disable compression.
 
+### Memory recovery
+
+If CUDA runs out of memory during placement, loading tries the remaining eligible
+weight formats. Before the first token, a request can retry on the reference
+backend and then try a smaller eligible plan. Explicit precision and chunk
+settings remain fixed. The handle retains a CPU copy of validation IDs until
+close and repeats validation before changing a guarded plan. Weights are
+rebuilt from the original local checkpoint or a live borrowed decoder.
+Keep that source available and unchanged. Check `summary()["recoveries"]`
+and `summary()["plan"]` after a retry. A recovered plan stays active.
+
+When tokens have already been delivered the stream raises `DeviceMemoryError`
+without repeating the prefix. A failed weight replacement can leave the handle
+closed. Reload with a smaller context or release other GPU allocations.
+Host loading, input placement and conversion also need free memory. A memory
+target cannot prevent every system or allocator failure.
+
 Without calibration the balanced policy prefers higher weight precision,
 then higher cache precision, then larger prompt chunks. Throughput prioritizes
 full prefill where possible. Memory chooses the lowest estimated total and

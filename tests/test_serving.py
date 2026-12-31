@@ -87,6 +87,65 @@ class Inference(unittest.TestCase):
         with qg.load(self.model, memory_budget=plan["estimated_bytes"], recent_tokens=4) as run:
             self.assertEqual(run.summary()["plan"], plan)
 
+    def test_placement_oom_and_pinned_formats(self):
+        from quantgran.serving import convert
+        def fail_original(model, fmt, device):
+            if fmt == "original":
+                raise torch.cuda.OutOfMemoryError("simulated placement failure")
+            return convert(model, fmt, device)
+        with patch("quantgran.serving.convert", side_effect=fail_original):
+            with qg.load(self.model, kv_cache="original", prefill="full") as run:
+                self.assertEqual(run.summary()["plan"]["weights"], "int8")
+                self.assertEqual(run.summary()["recoveries"][0]["stage"], "placement")
+                run.generate(self.ids, max_new_tokens=2)
+            with self.assertRaises(qg.DeviceMemoryError):
+                qg.load(self.model, weights="original")
+
+    def test_prefill_oom_and_validation(self):
+        with qg.load(self.model, weights="original", max_accuracy_loss=1,
+                     validation=[self.ids], recent_tokens=3) as run:
+            with patch("quantgran.serving.choose_backend", side_effect=[
+                    torch.cuda.OutOfMemoryError(), torch.cuda.OutOfMemoryError(),
+                    ("reference", {}, False)]):
+                run.generate(self.ids, max_new_tokens=2)
+            report = run.summary()
+            self.assertEqual(len(report["recoveries"]), 2)
+            self.assertEqual(report["plan"]["weights"], "original")
+            self.assertEqual(report["plan"]["chunk"], 512)
+            self.assertEqual(report["validation"]["attempts"][-1]["chunk"], 512)
+
+    def test_no_replay_or_error_masking(self):
+        with qg.load(self.model, weights="original", prefill="full", kv_cache="original") as run:
+            with patch("quantgran.inference._Eager.step", side_effect=torch.cuda.OutOfMemoryError()):
+                stream = run.stream(self.ids, max_new_tokens=3, stop_on_eos=False)
+                next(stream)
+                with self.assertRaisesRegex(qg.DeviceMemoryError, "partial output"):
+                    next(stream)
+            self.assertFalse(run.summary()["recoveries"])
+            with patch("quantgran.serving.choose_backend", side_effect=RuntimeError("bad operator")):
+                with self.assertRaisesRegex(RuntimeError, "bad operator"):
+                    run.generate(self.ids)
+            with patch("quantgran.serving.choose_backend", side_effect=torch.cuda.OutOfMemoryError()):
+                with self.assertRaisesRegex(qg.DeviceMemoryError, "No smaller"):
+                    run.generate(self.ids)
+            self.assertEqual(run.generate(self.ids, max_new_tokens=1).numel(), 1)
+
+    def test_runtime_repack_and_quality_rejection(self):
+        self.model.save_pretrained(self.folder)
+        opts = dict(device="cpu", kv_cache="original", prefill="full")
+        with qg.load(self.folder, **opts) as run:
+            with patch("quantgran.serving.choose_backend", side_effect=[
+                    qg.DeviceMemoryError(), ("reference", {}, False)]):
+                run.generate(self.ids, max_new_tokens=1)
+            self.assertEqual(run.summary()["plan"]["weights"], "int8")
+        with qg.load(self.model, **opts, validation=[self.ids], max_accuracy_loss=0) as run:
+            with patch("quantgran.serving.choose_backend", side_effect=qg.DeviceMemoryError()), \
+                 patch("quantgran.serving.score", side_effect=[(10,14),(9,14),(8,14)]):
+                with self.assertRaises(qg.QualityError):
+                    run.generate(self.ids)
+            with self.assertRaises(qg.SessionError):
+                run.generate(self.ids)
+
     def test_joint_search(self):
         with qg.load(self.model, tune_prompt=self.ids, repeats=1, recent_tokens=4,
                      objective="throughput", max_context=64) as run:

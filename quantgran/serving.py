@@ -5,6 +5,8 @@ from collections.abc import Generator, Iterable
 from contextlib import nullcontext
 from copy import deepcopy
 import hashlib
+import gc
+import weakref
 from importlib.util import find_spec
 import json
 from pathlib import Path
@@ -70,7 +72,37 @@ def _available(device: torch.device, resident: int = 0) -> int | None:
     return free + torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device) + resident
 
 
-def _choose_model(source, target, plans, samples, limit, recent, probe, objective, repeats, budget):
+def _release(target):
+    # Run outside the exception handler so a traceback cannot pin the failed decoder.
+    gc.collect()
+    if target.type == "cuda":
+        with torch.cuda.device(target):
+            torch.cuda.empty_cache()
+
+
+def _choose_model(source, target, plans, samples, limit, recent, probe, objective, repeats, budget, failures):
+    host = source.get_input_embeddings().weight.device
+    remaining = list(plans)
+    while remaining:
+        stage = {}
+        try:
+            return _attempt(source, target, remaining, samples, limit, recent, probe, objective, repeats,
+                            budget, stage)
+        except torch.cuda.OutOfMemoryError:
+            failed = stage.get("plan")
+            if failed is None:
+                raise DeviceMemoryError("Insufficient memory for the validation baseline or probe") from None
+        failures.append(dict(stage=stage["phase"], plan=failed.report()))
+        if host != target:
+            # Module.to() may have moved only a prefix of the source's layers.
+            source.to(host)
+        _release(target)
+        remaining = [p for p in remaining if p != failed and
+                     (stage["phase"] != "placement" or p.weights != failed.weights)]
+    raise DeviceMemoryError("No allowed plan could be loaded within available memory")
+
+
+def _attempt(source, target, plans, samples, limit, recent, probe, objective, repeats, budget, stage):
     # The baseline stays on the host for file inputs, even when only a packed
     # destination fits the GPU. Stage one candidate at a time.
     host = source.get_input_embeddings().weight.device
@@ -88,6 +120,7 @@ def _choose_model(source, target, plans, samples, limit, recent, probe, objectiv
         pair = (plan.weights, plan.kv_cache)
         if pair in seen:
             continue
+        stage.update(plan=plan, phase="placement")
         if plan.weights != current:
             if candidate is source and host != target:
                 source.to(host)
@@ -98,6 +131,7 @@ def _choose_model(source, target, plans, samples, limit, recent, probe, objectiv
             current = plan.weights
         quality = None
         if samples:
+            stage["phase"] = "validation"
             correct, _ = score(candidate, samples, plan, recent)
             loss = (baseline - correct) / total
             attempts.append(dict(weights=current, kv_cache=plan.kv_cache, chunk=plan.chunk, accuracy_loss=loss))
@@ -137,6 +171,7 @@ def _choose_model(source, target, plans, samples, limit, recent, probe, objectiv
         best = next(row for row in winners if row[0] <= best[0] * 1.05)
     _, plan, quality = best
     if plan.weights != current:
+        stage.update(plan=plan, phase="placement")
         if candidate is source and host != target:
             source.to(host)
         candidate = None
@@ -150,8 +185,14 @@ class TextModel:
     """An owned checkpoint or a borrowed module. Use load() to construct one."""
 
     def __init__(self, model: Any, plan: Plan, folder: Path | None, tokenizer: Any, report: dict[str, Any],
-                 profile_dir: Path | None, repeats: int, recent: int) -> None:
+                 profile_dir: Path | None, repeats: int, recent: int, *, alternatives: list[Plan],
+                 source: Any, samples: list[torch.Tensor], limit: float | None) -> None:
         self._model = model
+        self._borrowed = weakref.ref(source) if folder is None else None
+        self._alternatives = alternatives
+        self._samples = [x.detach().cpu().clone() for x in samples]
+        self._limit = limit
+        self._reference_only = False
         self._plan = plan
         self._folder = folder
         self._tokenizer = tokenizer
@@ -194,7 +235,9 @@ class TextModel:
         report = self._report
         paths = choices(self._model, ids, count, self._plan, self._recent, report["objective"],
                         report["validation"] is not None)
-        key = hashlib.sha256(json.dumps([self._profile, ids.size(1), count, paths]).encode()).hexdigest()
+        if self._reference_only:
+            paths = ["reference"]
+        key = hashlib.sha256(json.dumps([self._profile, self._plan.report(), ids.size(1), count, paths]).encode()).hexdigest()
         cached = self._last[1] if self._last and self._last[0] == key else read_profile(self._directory, key, paths)
         budget = report["memory_budget"]
         if ids.is_cuda:
@@ -208,6 +251,47 @@ class TextModel:
         report.update(backend=name, measurements=measurements, profile_reused=reused, generated_tokens=0,
                       prompt_tokens=ids.size(1), max_new_tokens=count, candidates=paths)
         return key, name
+
+    def _recover(self, reason: str) -> None:
+        report = self._report
+        report["recoveries"].append(dict(stage=reason, plan=self._plan.report()))
+        del report["recoveries"][:-64]
+        self._last = None
+        _release(self._device)
+        if not self._reference_only and reason != "capacity":
+            self._reference_only = True
+            return
+        smaller = [p for p in self._alternatives if p.total < self._plan.total
+                   and p.weight_bytes <= self._plan.weight_bytes]
+        available = _available(self._device, self._plan.weight_bytes)
+        if available is not None:
+            smaller = [p for p in smaller if p.total <= available]
+        if not smaller:
+            raise DeviceMemoryError("No smaller allowed plan. Reduce max_context or free device memory")
+        if self._samples or smaller[0].weights != self._plan.weights:
+            # A weight change always starts from the original source. Never requantize a copy.
+            source = self._borrowed() if self._borrowed is not None else None
+            if self._folder is not None:
+                source = _source(self._folder, self._device.type == "cuda")
+            if source is None:
+                raise DeviceMemoryError("The original model is required to retry under the quality policy")
+            self._model = None
+            _release(self._device)
+            try:
+                model, plan, quality, _ = _choose_model(
+                    source, self._device, smaller, self._samples, self._limit, self._recent,
+                    None, report["objective"], self._repeats, report["memory_budget"], report["recoveries"])
+            except Exception:
+                self._samples.clear()
+                raise
+            self._model = model
+            report["validation"] = quality
+        else:
+            plan = smaller[0]
+        self._plan = plan
+        self._reference_only = True
+        report.update(plan=plan.report(), plan_reused=False, profile_reused=False,
+                      hardware=detect_hardware(self._model))
 
     def stream(self, prompt: str | torch.Tensor, *, max_new_tokens: int = 32,
                stop_on_eos: bool = True) -> Generator[torch.Tensor, None, None]:
@@ -228,32 +312,45 @@ class TextModel:
         if eos is None:
             eos = getattr(self._model.config, "eos_token_id", None)
         stops = _stop_ids(eos, vocab) if stop_on_eos else []
-        caller = torch.cuda.current_stream(ids.device) if ids.is_cuda else None
-        grad, inference = torch.is_grad_enabled(), torch.is_inference_mode_enabled()
         self._active = True
         try:
-            key, name = self._select(ids, count)
-            with torch.inference_mode(), decoder_for(self._model, ids, count, self._plan, self._recent, name) as dec:
-                for i in range(count):
-                    token = (dec.prefill(ids) if i == 0 else dec.step()).clone()
-                    self._report["generated_tokens"] = i + 1
-                    done = bool(stops and token.item() in stops)
-                    if caller is not None:
-                        caller.wait_stream(torch.cuda.current_stream(ids.device))
-                        token.record_stream(caller)
-                    with (torch.cuda.stream(caller) if caller is not None else nullcontext()), \
-                            torch.inference_mode(inference), torch.set_grad_enabled(grad):
-                        yield token
-                    if done:
-                        break
-            if self._last != (key, name):
+            self._report["generated_tokens"] = 0
+            self._reference_only = False
+            while True:
                 try:
-                    write_profile(self._directory, key, name)
-                except OSError as exc:
-                    self._report["profile_write_error"] = type(exc).__name__
-            self._last = key, name
+                    yield from self._emit(ids, count, stops)
+                    return
+                except (torch.cuda.OutOfMemoryError, DeviceMemoryError, BudgetError) as exc:
+                    reason = "capacity" if isinstance(exc, DeviceMemoryError) else "prefill"
+                    if self._report["generated_tokens"]:
+                        raise DeviceMemoryError("Memory exhausted after partial output. Stream was not replayed") from None
+                self._recover(reason)
         finally:
             self._active = False
+
+    def _emit(self, ids: torch.Tensor, count: int, stops: list[int]) -> Generator[torch.Tensor, None, None]:
+        caller = torch.cuda.current_stream(ids.device) if ids.is_cuda else None
+        grad, inference = torch.is_grad_enabled(), torch.is_inference_mode_enabled()
+        key, name = self._select(ids, count)
+        with torch.inference_mode(), decoder_for(self._model, ids, count, self._plan, self._recent, name) as dec:
+            for i in range(count):
+                token = (dec.prefill(ids) if i == 0 else dec.step()).clone()
+                self._report["generated_tokens"] = i + 1
+                done = bool(stops and token.item() in stops)
+                if caller is not None:
+                    caller.wait_stream(torch.cuda.current_stream(ids.device))
+                    token.record_stream(caller)
+                with (torch.cuda.stream(caller) if caller is not None else nullcontext()), \
+                        torch.inference_mode(inference), torch.set_grad_enabled(grad):
+                    yield token
+                if done:
+                    break
+        if self._last != (key, name):
+            try:
+                write_profile(self._directory, key, name)
+            except OSError as exc:
+                self._report["profile_write_error"] = type(exc).__name__
+        self._last = key, name
 
     @overload
     def generate(self, prompt: str, *, max_new_tokens: int = 32, stop_on_eos: bool = True) -> str: ...
@@ -274,6 +371,7 @@ class TextModel:
         if self._active:
             raise SessionError("Close the active stream first")
         self._model = self._tokenizer = None
+        self._samples.clear()
 
     def __enter__(self) -> TextModel:
         self._ready()
@@ -351,6 +449,7 @@ def load(checkpoint: Checkpoint | torch.nn.Module, *, device: Device = "auto",
     if directory is not None and directory == folder:
         raise InvalidInputError("Use a separate profile directory outside the checkpoint files")
     saved = key = None
+    alternatives = plans
     if directory is not None and folder is not None and tune_prompt is not None and not samples:
         if target.type == "cuda":
             with torch.cuda.device(target):
@@ -363,18 +462,21 @@ def load(checkpoint: Checkpoint | torch.nn.Module, *, device: Device = "auto",
                           capacity=length, dtype=str(source.get_input_embeddings().weight.dtype)))
         saved = read_profile(directory, key, keys, "plan")
         if saved is not None:
-            plans = [keys[saved]]
+            plans = [keys[saved]] + [p for p in plans if p.total < keys[saved].total]
             tune_prompt = None
+    failures: list[dict[str, Any]] = []
     model, plan, quality, trials = _choose_model(source, target, plans, samples, max_accuracy_loss,
-                                                recent_tokens, tune_prompt, objective, repeats, budget)
+                                                recent_tokens, tune_prompt, objective, repeats, budget, failures)
     report = dict(model_type=cfg.model_type, max_context=length, objective=objective,
                   hardware=detect_hardware(model), memory_budget=budget, validation=quality,
                   dtype=str(model.get_input_embeddings().weight.dtype), plan=plan.report(),
-                  backend=None, profile_reused=False, plan_reused=saved is not None,
+                  backend=None, profile_reused=False, plan_reused=saved is not None and not failures,
+                  recoveries=failures,
                   measurements={}, trials=trials)
-    if key is not None and saved is None:
+    if key is not None and saved is None and not failures:
         try:
             write_profile(directory, key, f"{plan.weights}/{plan.kv_cache}/{plan.chunk}", "plan")
         except OSError as exc:
             report["profile_write_error"] = type(exc).__name__
-    return TextModel(model, plan, folder, tokenizer, report, directory, repeats, recent_tokens)
+    return TextModel(model, plan, folder, tokenizer, report, directory, repeats, recent_tokens,
+                     alternatives=alternatives, source=source, samples=samples, limit=max_accuracy_loss)
