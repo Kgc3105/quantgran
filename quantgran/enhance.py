@@ -52,6 +52,8 @@ def _probe(x):
 
 class _Graph:
     def __init__(self, model, args, kwargs, device):
+        # Replay reads the captured parameter addresses, including temporary FX modules.
+        self._model = model
         self.args, self.kwargs = _map(torch.clone, (args, kwargs))
         self.inputs = (*self.args, *self.kwargs.values())
         self.stream = torch.cuda.current_stream(device)
@@ -68,6 +70,8 @@ class _Graph:
             self.stream.wait_stream(side)
 
     def __call__(self, *args, **kwargs):
+        if self._model.training:
+            raise SessionError("Keep the captured module in evaluation mode")
         if torch.cuda.current_stream(self.stream.device) != self.stream:
             raise SessionError("Use the original CUDA stream for this graph")
         for dest, src in zip(self.inputs, (*args, *kwargs.values())):

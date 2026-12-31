@@ -1,5 +1,7 @@
 # Python API for QuantGran 1.x
 
+See [inference planning](planner.md) for the callable `plan` API introduced in 1.5.
+
 The 1.x compatibility policy applies from **1.0.0** onward. For direct model
 loading, run `python -m pip install "quantgran[mixed]>=1.0,<2"`. The base
 installation supports planning, analysis, packing and restoration.

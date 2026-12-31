@@ -12,6 +12,7 @@ from safetensors import safe_open
 from ._version import __version__
 from .diagnosis import Diagnosis, diagnose
 from .enhance import EnhancedModel, enhance
+from .planner import InferencePlan, plan
 from .types import Checkpoint
 from .errors import (QuantGranError, InvalidInputError, BudgetError, CheckpointError,
                      QualityError, SessionError, DeviceMemoryError)
@@ -34,6 +35,7 @@ from .checkpoints import read_packed_linear
 from .qwen35 import analyze_model, plan_model, ModelReport
 
 __all__ = [
+    "InferencePlan", "plan",
     "enhance", "EnhancedModel", "diagnose", "Diagnosis",
     "QuantGranError", "InvalidInputError", "BudgetError", "CheckpointError",
     "QualityError", "SessionError", "DeviceMemoryError",

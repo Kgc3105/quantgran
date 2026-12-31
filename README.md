@@ -4,6 +4,10 @@ Which weights lose precision at four bits? How much memory does NF4 save on your
 
 ## Get started
 
+For a local PyTorch model, [plan a verified inference pipeline](docs/planner.md)
+from an example input with `qg.plan(model.eval(), x)` (1.5+). Install the
+checkout with `python -m pip install .` for these features.
+
 For the development checkout, install with `python -m pip install .` and see
 [inference diagnosis and backend selection](docs/api.md#diagnosis-and-selection).
 Run `python examples/diagnose_smoke.py` after installation to try 1.4 projection

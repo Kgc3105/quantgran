@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Add a callable inference planner with composed FX, compilation and CUDA Graph candidates.
+- Filter by memory and output quality, then rank by latency, throughput or memory.
+
 ## 1.4.0
 
 - Add opt-in FX fusion for parallel linear projections and Conv–BatchNorm pairs.

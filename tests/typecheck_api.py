@@ -6,6 +6,9 @@ from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, Thr
 
 
 def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
+    with qg.plan(model, x, objective="memory") as selected:
+        assert_type(selected, qg.InferencePlan)
+        assert_type(selected.selected, str)
     with qg.enhance(model, x, dynamic=True, max_shapes=2, cache=True) as run:
         assert_type(run, qg.EnhancedModel)
         run(x)
