@@ -6,7 +6,8 @@ and inspect the selected plan in Python.
 
 ## Get started
 
-Install the 2.0 checkout with `python -m pip install ".[mixed]"`. The
+This checkout is a **2.0 release candidate**. Install it with
+`python -m pip install ".[mixed]"`. The
 [inference guide](docs/inference.md) covers local safetensors, Hugging Face
 IDs, mixed exports, streaming, calibration and per-device profiles.
 
@@ -23,6 +24,9 @@ Model IDs may download weights. Try `python -m examples.verify_inference`
 for an offline CPU check with a random model. Automatic precision can be
 lossy. Use held-out validation to check accuracy. The memory budget covers
 estimated serving costs and excludes loading and conversion.
+
+See [stability checks and troubleshooting](docs/stability.md) for the
+tested scope, memory recovery behavior and offline verification steps.
 
 ## Existing APIs
 

@@ -1,6 +1,20 @@
 # Changelog
 
-## 2.0.0
+## 2.0.0rc3
+
+- Add a pinned PyTorch and Transformers combination to CI alongside the
+  base installation and current inference extras. Document the test scope
+  and troubleshooting steps.
+
+## 2.0.0rc2
+
+- Add repeated load, cancellation and memory checks, offline quality probes
+  and a long-context GPU benchmark using the public generation API.
+
+## 2.0.0rc1
+
+- Retry eligible lower-memory plans during placement and before streaming.
+  Keep explicit formats and quality constraints. Never replay partial output.
 
 The 1.15 through 1.19 milestones are combined in this release.
 
