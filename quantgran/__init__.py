@@ -32,6 +32,7 @@ from .packing import PackedWeight, pack_weight
 from .mixed import export_mixed, load_mixed, plan_mixed, restore_mixed
 from .routing import profile_routing
 from .runtime import plan_runtime
+from .unified import InferenceEngine, detect_hardware
 from .optimizer import optimize, OptimizedModel
 from .projections import compare_projections
 from .checkpoints import read_packed_linear
@@ -53,7 +54,7 @@ __all__ = [
     "compare_projections", "read_packed_linear",
     "analyze_model", "plan_model", "ModelReport",
     "inference_options", "inference_session",
-    "plan_runtime", "optimize", "OptimizedModel",
+    "InferenceEngine", "detect_hardware", "plan_runtime", "optimize", "OptimizedModel",
     "export_mixed", "load_mixed", "plan_mixed", "restore_mixed",
     "profile_routing", "moe_decode", "benchmark_moe",
 ]

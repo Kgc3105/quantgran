@@ -7,6 +7,9 @@ from quantgran.types import MixedPlan, RuntimePlan, Session, SensitivityRow, Thr
 
 
 def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
+    engine = qg.optimize(model, objective="balanced")
+    assert_type(engine, qg.InferenceEngine)
+    assert_type(engine.generate(x), torch.Tensor)
     assert_type(qg.pack_int4_model(model), torch.nn.Module)
     assert_type(TopKRouter(2), TopKRouter)
     assert_type(RotaryQK(), RotaryQK)
@@ -54,7 +57,7 @@ def use_model(path: str, ids: torch.Tensor) -> None:
     assert_type(fisher, dict[str, torch.Tensor])
     assert_type(qg.layer_sensitivity(model, [ids], {"weight": {"a": ids}}), list[SensitivityRow])
     # If these annotations degrade to Any, --strict flags the unused ignores.
-    qg.optimize(path)  # type: ignore[call-arg]
-    qg.optimize(path, memory_budget=1, objective="unknown")  # type: ignore[arg-type]
+    qg.optimize(path)  # type: ignore[call-overload]
+    qg.optimize(path, memory_budget=1, objective="unknown")  # type: ignore[call-overload]
     qg.plan_runtime(path, prompt_tokens="64", memory_budget=1)  # type: ignore[arg-type]
     print(plan["missing"])  # type: ignore[typeddict-item]

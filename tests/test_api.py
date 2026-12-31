@@ -77,7 +77,14 @@ class PublicAPI(unittest.TestCase):
                         self.assertIsNot(p.annotation, sig.empty, p.name)
                 self.assertIsNot(sig.return_annotation, sig.empty)
                 if name == "optimize":
-                    # RC2 adds a single optional keyword. Keep the RC1 baseline intact.
+                    # Only loaded models can omit the checkpoint budget.
+                    budget = sig.parameters["memory_budget"]
+                    self.assertIsNone(budget.default)
+                    self.assertEqual(budget.kind, inspect.Parameter.KEYWORD_ONLY)
+                    with self.assertRaisesRegex(TypeError, "memory_budget"):
+                        qg.optimize("checkpoint")
+                    sig = sig.replace(parameters=[p.replace(default=sig.empty) if p == budget else p
+                                                  for p in sig.parameters.values()])
                     batch = sig.parameters["batch_size"]
                     self.assertEqual(batch.kind, inspect.Parameter.KEYWORD_ONLY)
                     self.assertEqual(batch.default, 1)

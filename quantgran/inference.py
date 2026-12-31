@@ -4,7 +4,7 @@ from contextlib import contextmanager, ExitStack, nullcontext
 from dataclasses import dataclass
 from statistics import median
 import time
-from typing import Protocol
+from typing import Any, Protocol
 
 import torch
 
@@ -253,8 +253,9 @@ class _Session:
             self._streaming = False
 
 
-def _tune(model, prompt, count, repeats, paths, *, budget=None):
-    measurements = {}
+def _tune(model: torch.nn.Module, prompt: torch.Tensor, count: int, repeats: int,
+          paths: list[str], *, budget: int | None = None) -> tuple[str, dict[str, dict[str, Any]]]:
+    measurements: dict[str, dict[str, Any]] = {}
     def start():
         if budget is not None:
             # A previously rejected path may have left a large unused cache.

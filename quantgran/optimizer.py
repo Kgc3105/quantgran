@@ -10,6 +10,7 @@ import tempfile
 import torch
 
 from .errors import BudgetError, DeviceMemoryError, InvalidInputError, QualityError, SessionError
+from .unified import Goal, InferenceEngine
 from .types import Budget, Checkpoint, Device, Objective, OptimizationReport, Progress, Session
 from .evaluation import compare_models
 from .inference import _tune, inference_options, inference_session
@@ -225,20 +226,46 @@ class OptimizedModel:
         self.close()
 
 
+@overload
+def optimize(checkpoint: torch.nn.Module, *, objective: Goal = "throughput",
+             new_tokens: int = 32, repeats: int = 3) -> InferenceEngine: ...
+
+
+@overload
 def optimize(checkpoint: Checkpoint, *, memory_budget: Budget, prompt_tokens: int = 512,
              new_tokens: int = 32, device: Device | None = None, destination: Checkpoint | None = None,
              objective: Objective = "throughput", headroom: Budget | None = None,
              max_relative_mse: float | None = None, routing_profile: dict[str, Any] | None = None,
              max_accuracy_loss: float | None = None, validation: Iterable[torch.Tensor] | None = None,
              reference: Checkpoint | torch.nn.Module | None = None, repeats: int = 3,
-             revision: str | None = None, progress: Progress | None = None, batch_size: int = 1) -> OptimizedModel:
-    """Plan and pack a local or cached decoder, or reuse a QuantGran mixed export.
+             revision: str | None = None, progress: Progress | None = None, batch_size: int = 1) -> OptimizedModel: ...
+
+
+def optimize(checkpoint: Checkpoint | torch.nn.Module, *, memory_budget: Budget | None = None, prompt_tokens: int = 512,
+             new_tokens: int = 32, device: Device | None = None, destination: Checkpoint | None = None,
+             objective: Goal = "throughput", headroom: Budget | None = None,
+             max_relative_mse: float | None = None, routing_profile: dict[str, Any] | None = None,
+             max_accuracy_loss: float | None = None, validation: Iterable[torch.Tensor] | None = None,
+             reference: Checkpoint | torch.nn.Module | None = None, repeats: int = 3,
+             revision: str | None = None, progress: Progress | None = None, batch_size: int = 1) -> OptimizedModel | InferenceEngine:
+    """Select inference for a loaded decoder or plan and pack a checkpoint.
+
+    Loaded eval models accept objective, new_tokens and repeats only.
+    Checkpoint paths require memory_budget.
 
     The budget includes generation overhead. A quality limit requires independent
     validation samples [1, length] and measures absolute next-token accuracy loss.
     CUDA selection runs on the first request for each prompt length.
     batch_size reserves capacity for generate_batch, which uses eager cached decoding.
     """
+    if isinstance(checkpoint, torch.nn.Module):
+        if (prompt_tokens != 512 or batch_size != 1 or any(x is not None for x in (
+                memory_budget, device, destination, headroom, max_relative_mse, routing_profile,
+                max_accuracy_loss, validation, reference, revision, progress))):
+            raise InvalidInputError("Loaded models accept only objective, new_tokens and repeats")
+        return InferenceEngine(checkpoint, objective=objective, new_tokens=new_tokens, repeats=repeats)
+    if memory_budget is None:
+        raise TypeError("Checkpoint optimization requires memory_budget")
     if progress is not None and not callable(progress):
         raise TypeError("progress must be callable")
     if objective not in ("throughput", "memory") or type(repeats) is not int or repeats < 1:

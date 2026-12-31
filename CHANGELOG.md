@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0
+
+- Combine the 1.13 and 1.14 milestones. Pass a loaded eval decoder to
+  `optimize` for greedy generation, streaming and fixed-shape sessions.
+- Add `detect_hardware`, a memory check before tuning, and a balanced
+  policy with a 5% median latency threshold. Checkpoint paths continue
+  to require a memory budget. No precision changes are automatic.
+
 ## 1.12.0
 
 - Add an offline prefill and decode profiler with separate timing and memory
