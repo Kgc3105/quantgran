@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0
+
+- Load a checkpoint or an existing decoder with [`quantgran.load`](docs/inference.md),
+  generate or stream text, and inspect the selected plan with `summary()`.
+  The text API supports one unpadded greedy request at a time on CPU or CUDA.
+- Choose weight and KV cache precision together under a serving memory budget.
+  Reuse measured plans with device profiles and optionally reject candidates
+  that exceed validation limits for next-token accuracy or perplexity.
+- Keep the 1.x analysis and optimization APIs. Use
+  `python -m examples.explain_quantgran` from the source tree for a CPU walkthrough.
+- The runtime matches RC6 apart from the version. See the
+  [quality and GPU results](docs/quality-rc6.md) for the tested configurations,
+  including long prompts that exceeded the budget or missed the retrieval target.
+
 ## 2.0.0rc6
 
 - Add optional `max_perplexity_increase` to `load`. Report the baseline,

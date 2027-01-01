@@ -1,6 +1,10 @@
 # QuantGran user guide
 
-Run commands from the root of the source distribution.
+Start with [text inference in 2.0](inference.md) to load a checkpoint,
+choose weight and cache formats, generate text and inspect the selected plan.
+`quantgran.load` serves one unpadded request at a time on CPU or CUDA.
+
+Run the example modules from the root of the source distribution.
 
 See the [1.x Python API](api.md) for supported imports, result fields,
 exception handling, file compatibility and the experimental CUDA namespace.

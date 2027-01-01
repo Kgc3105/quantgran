@@ -1,6 +1,8 @@
 # Text inference with QuantGran 2.0
 
-Install the local checkout with `python -m pip install ".[mixed]"`. Run
+Install with `python -m pip install "quantgran[mixed]==2.0.0"`. To run the
+examples from source, install the checkout with
+`python -m pip install ".[mixed]"` and run
 `python -m examples.verify_inference --device cpu` for a reproducible test
 with a tiny, randomly initialized Llama and a local tokenizer. The command
 writes `inference.json` and requires no pretrained weights.

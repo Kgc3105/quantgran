@@ -6,9 +6,13 @@ and inspect the selected plan in Python.
 
 ## Get started
 
-This checkout is a **2.0 release candidate**. Install it with
-`python -m pip install ".[mixed]"`. The
-[inference guide](docs/inference.md) covers local safetensors, Hugging Face
+Install QuantGran 2.0 for text inference with Python 3.10 or newer.
+
+```sh
+python -m pip install "quantgran[mixed]==2.0.0"
+```
+
+The [inference guide](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/inference.md) covers local safetensors, Hugging Face
 IDs, mixed exports, streaming, calibration and per-device profiles.
 
 ```python
@@ -20,30 +24,32 @@ with qg.load("Qwen/Qwen2.5-1.5B", device="auto", max_context=4096,
     print(model.summary()["plan"])
 ```
 
-Model IDs may download weights. Try `python -m examples.verify_inference`
-for an offline CPU check with a random model. Automatic precision can be
+Model IDs may download weights. For an offline analysis demo, run
+`python -m quantgran --demo --html report.html`. From the source checkout,
+run `python -m examples.verify_inference` for an offline CPU inference check
+with a random model. Automatic precision can be
 lossy. Use held-out validation to check accuracy. The memory budget covers
 estimated serving costs and excludes loading and conversion.
 
 To limit the relative increase in validation perplexity, pass
 `validation=[ids]` and `max_perplexity_increase=0.05` to `qg.load`.
-The [quality example](docs/inference.md#quality-limits) shows how to
+The [quality example](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/inference.md#quality-limits) shows how to
 prepare the IDs, check rejected candidates and combine this with
 a next-token accuracy limit. Guarded inference uses the reference backend.
 
 Run `python -m examples.explain_quantgran` from this checkout for a short
 offline CPU demonstration of grouping, scale refinement, layer sensitivity,
-plan selection and streaming. See the [RC6 quality and GPU results](docs/quality-rc6.md)
+plan selection and streaming. See the [RC6 quality and GPU results](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/quality-rc6.md)
 for the corresponding checks on pretrained models.
 
-See [stability checks and troubleshooting](docs/stability.md) for the
-RC5 reload and memory checks. The [five-model GPU results](docs/stability.md#gpu-timings-on-rc2)
+See [stability checks and troubleshooting](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/stability.md) for the
+RC5 reload and memory checks. The [five-model GPU results](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/stability.md#gpu-timings-on-rc2)
 show which earlier runs fit their memory targets and how prompt length
 affected first-token latency and decode speed.
 
 ## Existing APIs
 
-For an already loaded text decoder, use the [unified inference API](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/unified.md).
+For an already loaded text decoder, use the [unified inference API](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/unified.md).
 Pass one unpadded sequence of token IDs on the model device.
 
 ```python
@@ -58,41 +64,41 @@ The engine inspects the current device and measures eligible CUDA backends
 on first use. It leaves the weights and cache precision unchanged. Checkpoint
 paths passed to `optimize` still require an explicit memory budget.
 
-For a local PyTorch model, [plan a verified inference pipeline](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/planner.md)
+For a local PyTorch model, [plan a verified inference pipeline](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/planner.md)
 from an example input with `qg.plan(model.eval(), x)` (1.5+). Install the
 checkout with `python -m pip install .` for these features.
-Version 1.6 adds [automatic layer precision](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/planner.md#automatic-precision-in-16)
+Version 1.6 adds [automatic layer precision](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/planner.md#automatic-precision-in-16)
 with an explicit output error limit and a checkpoint-free planner example.
-Version 1.7 adds [optional Triton pipelines](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/triton.md)
+Version 1.7 adds [optional Triton pipelines](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/triton.md)
 for NVIDIA GPUs. The default installation still works without Triton.
-Version 1.8 adds [INT4 and INT8 KV caches](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/kv.md) for eager generation
+Version 1.8 adds [INT4 and INT8 KV caches](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/kv.md) for eager generation
 with independent key and value settings and a high-precision recent window.
-The 1.9.2 build adds [direct K8/V4 attention](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/kv.md#direct-attention)
+The 1.9.2 build adds [direct K8/V4 attention](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/kv.md#direct-attention)
 for fixed-shape FP16 Qwen2 and Llama generation on NVIDIA GPUs.
 The 1.10.0 build extends this path to dense Qwen3 and Qwen3.5 text
-decoders. See the [cross-model benchmark](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/kv-families.md).
-Version 1.11.0 adds [INT4 model weights with K8/V4 cache](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/joint-kv.md)
+decoders. See the [cross-model benchmark](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/kv-families.md).
+Version 1.11.0 adds [INT4 model weights with K8/V4 cache](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/joint-kv.md)
 for dense Qwen and Llama text decoders.
-Version 1.12.0 adds [prefill profiling and optional prompt chunks](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/prefill.md).
+Version 1.12.0 adds [prefill profiling and optional prompt chunks](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/prefill.md).
 
 For the development checkout, install with `python -m pip install .` and see
-[inference diagnosis and backend selection](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/api.md#diagnosis-and-selection).
+[inference diagnosis and backend selection](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/api.md#diagnosis-and-selection).
 Run `python examples/diagnose_smoke.py` after installation to try 1.4 projection
 fusion and convolution folding. Add `--cuda --compile` on a GPU with a compiler.
 
-Use [`qg.enhance()`](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/enhance.md)
+Use [`qg.enhance()`](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/enhance.md)
 to compare eager inference with CUDA Graph replay on a stateless PyTorch module.
 Dynamic mode keeps a bounded number of exact input shapes. The optional disk
-cache saves backend decisions between runs. The [GPU example](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/enhance.md#measured-gpu-example)
+cache saves backend decisions between runs. The [GPU example](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/enhance.md#measured-gpu-example)
 includes setup costs and warm measurements on a synthetic MLP.
 
 Use Python 3.10 or newer. QuantGran also includes
-[variable-length batches](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/optimizer.md#generate-a-batch),
-[typed Python API and compatibility policy](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/api.md),
-[automatic optimization](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/optimizer.md),
-[MoE inference and streaming](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/moe-speed.md),
-[full-model MoE benchmarking](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/moe-benchmark.md),
-[GPU compatibility checks](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/compatibility.md) and [automatic mixed-precision export](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/mixed.md).
+[variable-length batches](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/optimizer.md#generate-a-batch),
+[typed Python API and compatibility policy](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/api.md),
+[automatic optimization](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/optimizer.md),
+[MoE inference and streaming](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/moe-speed.md),
+[full-model MoE benchmarking](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/moe-benchmark.md),
+[GPU compatibility checks](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/compatibility.md) and [automatic mixed-precision export](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/mixed.md).
 
 Install or upgrade to the latest stable release and run the offline demo.
 
@@ -109,7 +115,7 @@ If PowerShell cannot find a command, use `python -m quantgran`, `python -m quant
 
 The demo tests two matrices. The regular one first meets the error limit at 4 bits. The matrix with an outlier passes at 2 bits because the single large weight dominates the denominator. Check the fraction of weights rounded to zero alongside the error score.
 
-See the [Qwen3.5-4B GPU benchmark](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/validation.md#warm-gpu-requests) for warm request latency, one-time setup cost and a comparison with llama.cpp using F16 GGUF.
+See the [Qwen3.5-4B GPU benchmark](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/validation.md#warm-gpu-requests) for warm request latency, one-time setup cost and a comparison with llama.cpp using F16 GGUF.
 
 ### Run a model under a memory budget
 
@@ -123,7 +129,7 @@ python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24Gi
 python -m quantgran.optimize_cli ./checkpoint --device cuda --memory-budget 24GiB --prompt "Explain sparsity." --destination ./packed --json metrics.json
 ```
 
-The estimate is a planning target. Use [the optimizer guide](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/optimizer.md)
+The estimate is a planning target. Use [the optimizer guide](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/optimizer.md)
 for validation data, accuracy limits and backend selection.
 
 To generate several responses at once, reserve batch capacity when planning.
@@ -143,7 +149,7 @@ with qg.optimize("./packed", memory_budget="24GiB", batch_size=2,
 ### Inspect one expert in a large MoE model
 
 Plan storage from headers first. Then scan one routed expert using byte ranges.
-The second command reads 6 MiB of weights on the [tested revision](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/moe.md).
+The second command reads 6 MiB of weights on the [tested revision](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/moe.md).
 
 ```sh
 python -m quantgran --model Qwen/Qwen3.5-35B-A3B --plan --html plan.html
@@ -152,16 +158,16 @@ python -m quantgran --model Qwen/Qwen3.5-35B-A3B --layers 0 --experts 7 --html e
 
 QuantGran supports Qwen2-MoE, Qwen3-MoE, Qwen3.5-MoE and Mixtral. Use
 `profile_routing` to count expert selections and compare routing before and after quantization.
-Pass the profile to [mixed-precision allocation](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/moe.md#allocate-precision-using-observed-traffic)
+Pass the profile to [mixed-precision allocation](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/moe.md#allocate-precision-using-observed-traffic)
 to prioritize frequently used projections within a fixed byte budget.
 
-On one Quadro RTX 8000, [Qwen3-30B-A3B graph replay](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/moe-speed.md#measured-results)
+On one Quadro RTX 8000, [Qwen3-30B-A3B graph replay](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/moe-speed.md#measured-results)
 reached **63.91 tokens/s** after a 64-token prompt and **54.14 tokens/s**
-after a 512-token prompt. The [0.8 grouped path](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/moe-benchmark.md)
+after a 512-token prompt. The [0.8 grouped path](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/moe-benchmark.md)
 reached 5.84 and 5.82 tokens/s in the same run. Both used the same 18 GiB
 mixed export. The faster path used up to 19.86 GiB of allocated tensors
 and 22.37 GiB of reserved memory. These are warm batch-one measurements.
-See the [offline report](https://github.com/Kgc3105/quantgran/blob/v1.14.0/benchmarks/qwen30-speed.html) for prefill, setup
+See the [offline report](https://github.com/Kgc3105/quantgran/blob/v2.0.0/benchmarks/qwen30-speed.html) for prefill, setup
 and the BF16 quality comparison. Try `python -m examples.moe_quality --smoke`
 on CPU after installing the `mixed` extra.
 
@@ -178,7 +184,7 @@ python -m quantgran.mixed_cli restore ./packed ./reconstructed
 ```
 
 For direct packed inference, install `python -m pip install "quantgran[mixed]"` and use
-`quantgran.load_mixed("./packed")`. The [export guide](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/mixed.md) describes
+`quantgran.load_mixed("./packed")`. The [export guide](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/mixed.md) describes
 storage accounting, format compatibility and validation.
 
 ### Plan Qwen3.5 weight storage
@@ -266,7 +272,7 @@ quantgran-hardware benchmarks/gpu --max-gib 2 --min-tokens-s 30 --max-kl 0.10 --
 
 These limits select NF4 for Pythia and Phi. Neither measured Qwen configuration meets all three requirements. Use your own measurements for deployment decisions.
 
-See the [user guide](https://github.com/Kgc3105/quantgran/blob/v1.14.0/docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and five command-line tools. Tests, examples and [benchmark data](https://github.com/Kgc3105/quantgran/tree/v1.14.0/benchmarks) ship in the source distribution.
+See the [user guide](https://github.com/Kgc3105/quantgran/blob/v2.0.0/docs/guide.md) for formulas, API examples, hardware requirements and benchmark commands. The wheel contains the library, CUDA source, report template and five command-line tools. Tests, examples and [benchmark data](https://github.com/Kgc3105/quantgran/tree/v2.0.0/benchmarks) ship in the source distribution.
 
 ## License
 

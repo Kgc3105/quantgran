@@ -1,7 +1,8 @@
 # QuantGran 2.0 release checks
 
-The review branch is a release candidate. It targets one unpadded sequence
-on one CPU or CUDA device. The [API guide](inference.md) describes supported
+QuantGran 2.0.0 uses the RC6 runtime with updated version metadata.
+It targets one unpadded sequence on one CPU or CUDA device.
+The [API guide](inference.md) describes supported
 formats, devices, calibration and the lifetime of a stream.
 
 For the latest evaluation see [RC6 quality and GPU results](quality-rc6.md).
@@ -193,5 +194,5 @@ limit the relative increase measured on the supplied validation IDs.
 | Unexpected profile choice | Use a new profile directory for a different workload. Review measured trials and compare with original precision. |
 | Slower compressed inference | Measure the actual prompt and output lengths. The fastest option can be original precision. |
 
-Before a stable release review failed checks, unsupported configurations,
-accuracy changes and the latest branch CI. Publishing is a separate step.
+GPU measurements cover one Quadro RTX 8000. Check the intended context
+length, memory budget and quality on your device before deploying.
