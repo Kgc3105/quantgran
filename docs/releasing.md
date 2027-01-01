@@ -32,7 +32,7 @@ python -m unittest discover -s tests -v
 quantgran --demo --max-relative-mse 0.01 --html demo.html
 ```
 
-Replace the example version below and in the wheel path for later releases. Review the installed-wheel CI results on Python 3.10 and 3.12. Create the tag at the reviewed commit and use GitHub CLI to start the manual workflow.
+Replace the example version below and in the wheel path for later releases. Review the installed-wheel CI results on Python 3.11, 3.12 and 3.13. Create the tag at the reviewed commit and use GitHub CLI to start the manual workflow.
 
 ```sh
 git tag -a v0.1.0 -m "QuantGran 0.1.0"

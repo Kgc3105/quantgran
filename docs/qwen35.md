@@ -60,7 +60,7 @@ The first command renders the bundled JSON offline. The second repeats the heade
 ## Test the Transformers integration
 
 ```sh
-python -m pip install "transformers>=5.18,<6"
+python -m pip install "transformers>=5.25,<6"
 python -m examples.qwen35_smoke
 ```
 

@@ -1,24 +1,32 @@
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "quantgran"
 dynamic = ["version"]
 description = "Run memory-aware LLM inference and compare quantization accuracy, cache formats and latency"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["torch>=2.2", "safetensors>=0.5", "numpy>=1.24"]
+dependencies = [
+    "torch>=2.13.0",
+    "safetensors>=0.5",
+    "numpy>=1.24",
+    # Enforce the reviewed versions even when an existing Torch install
+    # accepts older locking and packaging dependencies.
+    "filelock>=4.3.0",
+    "setuptools>=84.1.0",
+]
 keywords = ["quantization", "llm", "pytorch", "nf4", "safetensors"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
@@ -29,11 +37,11 @@ Issues = "https://github.com/Kgc3105/quantgran/issues"
 Changelog = "https://github.com/Kgc3105/quantgran/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-benchmark = ["transformers>=5,<6", "pyarrow>=14"]
+benchmark = ["transformers>=5.25.0,<6", "pyarrow>=26.0.1"]
 nf4 = ["bitsandbytes>=0.48,<1"]
-compare = ["transformers>=5,<6"]
-mixed = ["transformers>=5.18,<6", "accelerate>=1"]
-gpu = ["transformers>=5.18,<6", "accelerate>=1", "bitsandbytes>=0.50.2,<1"]
+compare = ["transformers>=5.25.0,<6"]
+mixed = ["transformers>=5.25.0,<6", "accelerate>=1.15.0"]
+gpu = ["transformers>=5.25.0,<6", "accelerate>=1.15.0", "bitsandbytes>=0.50.2,<1"]
 
 [project.scripts]
 quantgran = "quantgran.__main__:main"

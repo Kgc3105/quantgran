@@ -1,6 +1,8 @@
 # QuantGran 2.0 release checks
 
-QuantGran 2.0.0 uses the RC6 runtime with updated version metadata.
+QuantGran 2.0.1 keeps the 2.0.0 runtime and raises dependency requirements.
+The recorded RC6 GPU results used older dependencies. Verify the new stack
+on your own GPU before relying on the earlier timings.
 It targets one unpadded sequence on one CPU or CUDA device.
 The [API guide](inference.md) describes supported
 formats, devices, calibration and the lifetime of a stream.
@@ -16,7 +18,7 @@ used PyTorch 2.8.0+cu126 and Transformers 5.18.0 on compute capability 7.5.
 
 ## Reproduce without model downloads
 
-Use a fresh environment from the checkout with Python 3.10 through 3.12.
+Use a fresh environment from the checkout with Python 3.11 through 3.13.
 Install a compatible PyTorch build before the extras.
 
 ```sh
@@ -66,8 +68,8 @@ IDs. The four CUDA unit tests ran on RC2. These checks cover serial usage
 on the tested device.
 
 CI tests the installed wheel outside the checkout. The three jobs exercise
-the base package on Python 3.10, PyTorch 2.8.0 and Transformers 5.18.0 on
-3.11, and the current supported inference extras on 3.12. CI also checks
+the base package on Python 3.13, PyTorch 2.13.0 and Transformers 5.25.0 on
+3.11, and the GPU and benchmark extras on 3.12 using CPU tests. CI also checks
 distribution metadata, dependencies, public type annotations and the
 offline examples. This matrix samples the dependency range.
 

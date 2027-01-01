@@ -1,6 +1,6 @@
 # KV cache compression in 1.8
 
-Use the `mixed` extra with Transformers 5.18. This feature changes past
+Use the `mixed` extra with Transformers 5.25 or newer in the 5.x series. This feature changes past
 attention states during eager decoding. It works independently of the
 checkpoint's weight precision. Existing generation paths retain their defaults.
 

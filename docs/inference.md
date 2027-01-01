@@ -1,6 +1,7 @@
 # Text inference with QuantGran 2.0
 
-Install with `python -m pip install "quantgran[mixed]==2.0.0"`. To run the
+Use Python 3.11 or newer and a compatible PyTorch 2.13.0 or newer build.
+Install with `python -m pip install "quantgran[mixed]==2.0.1"`. To run the
 examples from source, install the checkout with
 `python -m pip install ".[mixed]"` and run
 `python -m examples.verify_inference --device cpu` for a reproducible test

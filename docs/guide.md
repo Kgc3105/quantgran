@@ -20,7 +20,7 @@ For dense Qwen3.5 checkpoints, see the [storage planner and selective scanner](q
 
 ## Try it
 
-From this checkout, use Python 3.10 or later. The commands below work in PowerShell.
+From this checkout, use Python 3.11 or later. The commands below work in PowerShell.
 
 ```powershell
 python -m pip install -e .
@@ -171,7 +171,7 @@ Version 0.1.0a8 introduced an opt-in backend for Qwen2.5-1.5B on Linux CUDA devi
 
 Each of the 28 decoder layers has two 1,536 to 8,960 projections in the MLP. During batch-one decoding, one CUDA kernel reads their packed weights, applies group scales, computes both dot products and writes the product of SiLU(gate) and up. A second optional kernel computes the 8,960 to 1,536 down projection. The implementation uses FP32 accumulation and FP16 activations. Differences in accumulation order and rounding can change generated tokens.
 
-Use an unmodified evaluation-mode Transformers Qwen2.5-1.5B loaded entirely on the current GPU with bitsandbytes NF4, uint8 packing, FP32 scales per 64 weights, FP16 compute and double quantization disabled. The reference environment uses Torch 2.8.0+cu126, Transformers 5.18.0, bitsandbytes 0.50.2 and `nvidia-cuda-nvrtc-cu12==12.6.77`. The CUDA source ships in the wheel. NVRTC compiles it on first use without nvcc. No CUDA compiler is needed for the ordinary CPU analysis APIs.
+Use an unmodified evaluation-mode Transformers Qwen2.5-1.5B loaded entirely on the current GPU with bitsandbytes NF4, uint8 packing, FP32 scales per 64 weights, FP16 compute and double quantization disabled. The original benchmark environment used Torch 2.8.0+cu126, Transformers 5.18.0, bitsandbytes 0.50.2 and `nvidia-cuda-nvrtc-cu12==12.6.77`. The CUDA source ships in the wheel. NVRTC compiles it on first use without nvcc. No CUDA compiler is needed for the ordinary CPU analysis APIs.
 
 ```python
 import torch
@@ -219,7 +219,7 @@ Rebuild the offline report from the source distribution without a GPU.
 python -m examples.kernel_report benchmarks/kernels/20261225T054358_608511Z/kernel.json qwen-kernels.html
 ```
 
-For repeated requests of the same size, `qwen_decode_graph` captures one decode step with a preallocated cache. Use `backend="stock"` for an unmodified model, `"mlp"` for the previous NF4 kernels or `"attention"` for MLP plus attention kernels. Use the Transformers 5.18.0 environment above, with SDPA or eager full attention. The context owns the CUDA stream, inference mode and any kernel replacements. Keep all decoder operations inside it.
+For repeated requests of the same size, `qwen_decode_graph` captures one decode step with a preallocated cache. Use `backend="stock"` for an unmodified model, `"mlp"` for the previous NF4 kernels or `"attention"` for MLP plus attention kernels. Use SDPA or eager full attention. The original timings used an older Transformers release. The context owns the CUDA stream, inference mode and any kernel replacements. Keep all decoder operations inside it.
 
 ```python
 import torch

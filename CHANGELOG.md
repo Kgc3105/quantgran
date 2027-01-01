@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.1
+
+- Require Python 3.11 or newer. Python 3.10 users must upgrade their
+  environment to receive this maintenance release. Version 2.0.0 remains
+  available for reproducing earlier experiments.
+- Raise minimum versions to PyTorch 2.13.0, filelock 4.3.0 and setuptools
+  84.1.0. Require Transformers 5.25.0, Accelerate 1.15.0 and PyArrow
+  26.0.1 where the corresponding extras use them. These changes address
+  advisory matches in earlier dependency versions.
+- Pin CI and publishing actions to reviewed commits and check the installed
+  dependencies before publishing. The Python API and inference code are
+  unchanged. Earlier CUDA measurements apply to their recorded environments.
+
 ## 2.0.0
 
 - Load a checkpoint or an existing decoder with [`quantgran.load`](docs/inference.md),
