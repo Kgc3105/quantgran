@@ -4,6 +4,9 @@ The review branch is a release candidate. It targets one unpadded sequence
 on one CPU or CUDA device. The [API guide](inference.md) describes supported
 formats, devices, calibration and the lifetime of a stream.
 
+For the latest evaluation see [RC6 quality and GPU results](quality-rc6.md).
+The following tables preserve the earlier measurements.
+
 **RC5 passed the targeted checks on one Quadro RTX 8000.** The longer
 timings and quality probes come from earlier builds. The
 [benchmark data](../benchmarks/stability-review.json) identifies each build,
@@ -172,7 +175,9 @@ CPU pair, use revision `7ae557604adf67be50417f59c2c2f167def9a775` and
 `examples.stability_gpu.quality` on the same windows as the GPU comparison.
 For accuracy-sensitive applications start with original precision or pass
 independent held-out IDs to `load` with `max_accuracy_loss`. That constraint
-measures next-token accuracy and does not bound perplexity.
+measures next-token accuracy and does not bound perplexity. Starting in
+RC6, [max_perplexity_increase](inference.md#quality-limits) can also
+limit the relative increase measured on the supplied validation IDs.
 
 ## Troubleshooting
 

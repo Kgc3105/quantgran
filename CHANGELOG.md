@@ -10,6 +10,8 @@
   keeping the existing uniform codes, scale layout and decode kernels.
 - Add a [paired quality experiment](docs/inference.md#comparing-weight-and-cache-quality)
   that separates cache and weight effects and uses disjoint validation windows.
+- Record [CPU and CUDA results](docs/quality-rc6.md) and add
+  `python -m examples.explain_quantgran` for an offline walkthrough.
 
 ## 2.0.0rc5
 

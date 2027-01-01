@@ -1,0 +1,364 @@
+{
+  "version": "2.0.0rc6",
+  "tested_wheel_sha256": "022a007d955e550e5beae885647cbd4dec0724316261a25aabe672200e11ffc5",
+  "data_sha256": "9c611bcf1ee226cc9b1144dc5cd3205f1885ef9b2d2be13bd6a4fa81f91bc376",
+  "validation_offsets": [
+    4096,
+    4608
+  ],
+  "test_offsets": [
+    0,
+    512,
+    1024,
+    1536
+  ],
+  "window_tokens": 289,
+  "targets_per_window": 32,
+  "recent_tokens": 64,
+  "capacity": 1024,
+  "objective": "memory",
+  "prefill": "full",
+  "runs": [
+    {
+      "model": "Qwen/Qwen2.5-1.5B",
+      "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+      "device": "cuda",
+      "torch": "2.8.0+cu126",
+      "transformers": "5.18.0",
+      "gpu": "Quadro RTX 8000",
+      "cases": {
+        "source": {
+          "weights": "original",
+          "kv_cache": "original",
+          "weight_bytes": 3087429120,
+          "cache_bytes": 29360128,
+          "estimated_bytes": 3642733568,
+          "perplexity": 13.87258074560015,
+          "correct": 64,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 27
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 13
+          }
+        },
+        "cache": {
+          "weights": "original",
+          "kv_cache": "k8v4",
+          "weight_bytes": 3087429120,
+          "cache_bytes": 12587008,
+          "estimated_bytes": 3625960448,
+          "perplexity": 13.96279994710323,
+          "correct": 64,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 27
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 13
+          }
+        },
+        "weights": {
+          "weights": "int4",
+          "kv_cache": "original",
+          "weight_bytes": 1204022784,
+          "cache_bytes": 29360128,
+          "estimated_bytes": 1786852352,
+          "perplexity": 17.306577239688753,
+          "correct": 58,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 28
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "joint": {
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "weight_bytes": 1204022784,
+          "cache_bytes": 12587008,
+          "estimated_bytes": 1770079232,
+          "perplexity": 17.308326840971553,
+          "correct": 58,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 28
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "refined": {
+          "weights": "int4_mse",
+          "kv_cache": "k8v4",
+          "weight_bytes": 1204022784,
+          "cache_bytes": 12587008,
+          "estimated_bytes": 1770079232,
+          "perplexity": 16.299502662936955,
+          "correct": 58,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 28
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "int8": {
+          "weights": "int8",
+          "kv_cache": "k8v4",
+          "weight_bytes": 1859120640,
+          "cache_bytes": 12587008,
+          "estimated_bytes": 2425177088,
+          "perplexity": 14.03951345599753,
+          "correct": 65,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 27
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "guarded": {
+          "weights": "int8",
+          "kv_cache": "k8v4",
+          "weight_bytes": 1859120640,
+          "cache_bytes": 12587008,
+          "estimated_bytes": 2425177088,
+          "perplexity": 14.03951345599753,
+          "correct": 65,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 27
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        }
+      },
+      "validation": {
+        "positions": 64,
+        "baseline_correct": 29,
+        "candidate_correct": 29,
+        "accuracy_loss": 0.0,
+        "max_accuracy_loss": null,
+        "attempts": [
+          {
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "accuracy_loss": 0.015625,
+            "perplexity": 12.236781177712432,
+            "perplexity_increase": 0.09076012465324457,
+            "rejected": [
+              "perplexity_increase"
+            ]
+          },
+          {
+            "weights": "int8",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "accuracy_loss": 0.0,
+            "perplexity": 11.127901811026739,
+            "perplexity_increase": -0.008082976213384486,
+            "rejected": []
+          }
+        ],
+        "baseline_perplexity": 11.21858133712262,
+        "candidate_perplexity": 11.127901811026739,
+        "perplexity_increase": -0.008082976213384486,
+        "max_perplexity_increase": 0.05,
+        "reference_device": "cuda:0",
+        "device": "cuda:0"
+      }
+    },
+    {
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+      "device": "cpu",
+      "torch": "2.14.1+cpu",
+      "transformers": "5.18.0",
+      "cases": {
+        "source": {
+          "weights": "original",
+          "kv_cache": "original",
+          "weight_bytes": 1976131328,
+          "cache_bytes": 25165824,
+          "estimated_bytes": 2245174528,
+          "perplexity": 21.84808685208767,
+          "correct": 57,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 22
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "cache": {
+          "weights": "original",
+          "kv_cache": "k8v4",
+          "weight_bytes": 1976131328,
+          "cache_bytes": 6365184,
+          "estimated_bytes": 2226373888,
+          "perplexity": 22.305140152638383,
+          "correct": 58,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 22
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "weights": {
+          "weights": "int4",
+          "kv_cache": "original",
+          "weight_bytes": 746102528,
+          "cache_bytes": 25165824,
+          "estimated_bytes": 1032578304,
+          "perplexity": 27.442522726841705,
+          "correct": 53,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 22
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 12
+          }
+        },
+        "joint": {
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "weight_bytes": 746102528,
+          "cache_bytes": 6365184,
+          "estimated_bytes": 1013777664,
+          "perplexity": 27.2371897887092,
+          "correct": 52,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 22
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 11
+          }
+        },
+        "refined": {
+          "weights": "int4_mse",
+          "kv_cache": "k8v4",
+          "weight_bytes": 746102528,
+          "cache_bytes": 6365184,
+          "estimated_bytes": 1013777664,
+          "perplexity": 28.564808100701633,
+          "correct": 57,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 20
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 7
+          }
+        },
+        "int8": {
+          "weights": "int8",
+          "kv_cache": "k8v4",
+          "weight_bytes": 925015808,
+          "cache_bytes": 6365184,
+          "estimated_bytes": 1192690944,
+          "perplexity": 22.45326703660488,
+          "correct": 57,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 22
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        },
+        "guarded": {
+          "weights": "int8",
+          "kv_cache": "k8v4",
+          "weight_bytes": 925015808,
+          "cache_bytes": 6365184,
+          "estimated_bytes": 1192690944,
+          "perplexity": 22.45326703660488,
+          "correct": 57,
+          "positions": 128,
+          "arc": {
+            "count": 32,
+            "correct": 22
+          },
+          "hellaswag": {
+            "count": 32,
+            "correct": 14
+          }
+        }
+      },
+      "validation": {
+        "positions": 64,
+        "baseline_correct": 28,
+        "candidate_correct": 28,
+        "accuracy_loss": 0.0,
+        "max_accuracy_loss": null,
+        "attempts": [
+          {
+            "weights": "int4",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "accuracy_loss": 0.015625,
+            "perplexity": 22.85552064699025,
+            "perplexity_increase": 0.25630924814546313,
+            "rejected": [
+              "perplexity_increase"
+            ]
+          },
+          {
+            "weights": "int8",
+            "kv_cache": "k8v4",
+            "chunk": null,
+            "accuracy_loss": 0.0,
+            "perplexity": 18.12673874142574,
+            "perplexity_increase": -0.0036197437239888154,
+            "rejected": []
+          }
+        ],
+        "baseline_perplexity": 18.192591259460265,
+        "candidate_perplexity": 18.12673874142574,
+        "perplexity_increase": -0.0036197437239888154,
+        "max_perplexity_increase": 0.05,
+        "reference_device": "cpu",
+        "device": "cpu"
+      }
+    }
+  ]
+}

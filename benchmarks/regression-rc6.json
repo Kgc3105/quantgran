@@ -1,0 +1,308 @@
+{
+  "version": "2.0.0rc6",
+  "wheel_sha256": "022a007d955e550e5beae885647cbd4dec0724316261a25aabe672200e11ffc5",
+  "device": "Quadro RTX 8000",
+  "torch": "2.8.0+cu126",
+  "transformers": "5.18.0",
+  "input_sha256": [
+    "d227216a172a427ec6be7d6031cc7d0a047e0fd5aa4579c7381238b9dd56bdf2",
+    "899813071e1e95efafec90f856e1987d2150fa4d020fc005df6962c259f660cd"
+  ],
+  "stress": {
+    "requests": 1000,
+    "cancellations": 143,
+    "snapshots": {
+      "allocated": [
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784,
+        8822784
+      ],
+      "live_tensors": [
+        41,
+        41,
+        41,
+        41,
+        41,
+        41,
+        41,
+        41,
+        41,
+        41,
+        41
+      ]
+    },
+    "after_close": {
+      "allocated": [
+        17039360,
+        17039360,
+        17039360,
+        17039360,
+        17039360
+      ],
+      "live_tensors": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    }
+  },
+  "errors": [
+    {
+      "model": "qwen35",
+      "stage": "16384",
+      "error": "BudgetError"
+    },
+    {
+      "model": "qwen35",
+      "stage": "32768",
+      "error": "BudgetError"
+    },
+    {
+      "model": "moe",
+      "stage": "8192",
+      "error": "BudgetError"
+    }
+  ],
+  "models": {
+    "Qwen/Qwen2.5-1.5B": {
+      "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+      "timings": [
+        {
+          "length": 512,
+          "output": 1024,
+          "time_to_first_s": 5.329804427921772,
+          "decode_tokens_s": 113.62064114730653,
+          "peak_allocated": 1302024192,
+          "budget": 12884901888,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": null,
+          "recovery_stages": []
+        },
+        {
+          "length": 8192,
+          "output": 256,
+          "time_to_first_s": 17.442146088927984,
+          "decode_tokens_s": 76.71600820302999,
+          "peak_allocated": 1511387136,
+          "budget": 12884901888,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": 2048,
+          "recovery_stages": []
+        },
+        {
+          "length": 16384,
+          "output": 256,
+          "time_to_first_s": 41.35351223498583,
+          "decode_tokens_s": 55.016963440973754,
+          "peak_allocated": 1716545536,
+          "budget": 12884901888,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": 2048,
+          "recovery_stages": []
+        },
+        {
+          "length": 32768,
+          "output": 256,
+          "time_to_first_s": 122.6971414424479,
+          "decode_tokens_s": 35.20318185760953,
+          "peak_allocated": 2179459072,
+          "budget": 12884901888,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": 2048,
+          "recovery_stages": []
+        }
+      ],
+      "original": {
+        "perplexity": 13.87258074560015,
+        "correct": 64,
+        "positions": 128
+      },
+      "int4": {
+        "perplexity": 17.562258922268146,
+        "correct": 57,
+        "positions": 128
+      }
+    },
+    "TinyLlama/TinyLlama-1.1B-Chat-v1.0": {
+      "revision": "fe8a4ea1ffedaf415f4da2f062534de366a451e6",
+      "timings": [
+        {
+          "length": 512,
+          "output": 1024,
+          "time_to_first_s": 9.391111794859171,
+          "decode_tokens_s": 157.95671551208378,
+          "peak_allocated": 951815168,
+          "budget": 8589934592,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": null,
+          "recovery_stages": []
+        },
+        {
+          "length": 1792,
+          "output": 256,
+          "time_to_first_s": 8.843641459941864,
+          "decode_tokens_s": 150.3740434931137,
+          "peak_allocated": 1884951552,
+          "budget": 8589934592,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": null,
+          "recovery_stages": []
+        }
+      ]
+    },
+    "Qwen/Qwen3.5-4B": {
+      "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+      "timings": [
+        {
+          "length": 512,
+          "output": 1024,
+          "time_to_first_s": 17.833481527864933,
+          "decode_tokens_s": 45.44142136636598,
+          "peak_allocated": 3579768832,
+          "budget": 42949672960,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": null,
+          "recovery_stages": []
+        },
+        {
+          "length": 8192,
+          "output": 256,
+          "time_to_first_s": 73.82694032788277,
+          "decode_tokens_s": 35.984706895181866,
+          "peak_allocated": 14367310336,
+          "budget": 42949672960,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": false,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": null,
+          "recovery_stages": []
+        }
+      ]
+    },
+    "Qwen/Qwen3-14B": {
+      "revision": "40c069824f4251a91eefaf281ebe4c544efd3e18",
+      "timings": [
+        {
+          "length": 512,
+          "output": 1024,
+          "time_to_first_s": 17.549225259572268,
+          "decode_tokens_s": 18.26482373744289,
+          "peak_allocated": 10921732096,
+          "budget": 25769803776,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": null,
+          "recovery_stages": []
+        },
+        {
+          "length": 8192,
+          "output": 256,
+          "time_to_first_s": 98.09674722701311,
+          "decode_tokens_s": 13.087390273616908,
+          "peak_allocated": 11632199680,
+          "budget": 25769803776,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": 2048,
+          "recovery_stages": []
+        },
+        {
+          "length": 16384,
+          "output": 256,
+          "time_to_first_s": 241.59469703957438,
+          "decode_tokens_s": 9.943172846980158,
+          "peak_allocated": 12400519168,
+          "budget": 25769803776,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": 2048,
+          "recovery_stages": []
+        },
+        {
+          "length": 32768,
+          "output": 256,
+          "time_to_first_s": 667.857846930623,
+          "decode_tokens_s": 6.723651603913786,
+          "peak_allocated": 14205949952,
+          "budget": 25769803776,
+          "within_budget": true,
+          "backend": "kv_graph",
+          "found_number": true,
+          "weights": "int4",
+          "kv_cache": "k8v4",
+          "chunk": 2048,
+          "recovery_stages": []
+        }
+      ]
+    },
+    "Qwen/Qwen3-30B-A3B": {
+      "revision": "packed-qwen30-ad44e777bcd18fa416d9da3bd8f70d33ebb85d39-18gib-v08",
+      "timings": [
+        {
+          "length": 512,
+          "output": 256,
+          "time_to_first_s": 51.75625603273511,
+          "decode_tokens_s": 1.476321556944105,
+          "peak_allocated": 19590512128,
+          "budget": 42949672960,
+          "within_budget": true,
+          "backend": "reference",
+          "found_number": true,
+          "weights": "packed",
+          "kv_cache": "original",
+          "chunk": null,
+          "recovery_stages": []
+        }
+      ]
+    }
+  }
+}

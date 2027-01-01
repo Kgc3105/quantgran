@@ -31,6 +31,11 @@ The [quality example](docs/inference.md#quality-limits) shows how to
 prepare the IDs, check rejected candidates and combine this with
 a next-token accuracy limit. Guarded inference uses the reference backend.
 
+Run `python -m examples.explain_quantgran` from this checkout for a short
+offline CPU demonstration of grouping, scale refinement, layer sensitivity,
+plan selection and streaming. See the [RC6 quality and GPU results](docs/quality-rc6.md)
+for the corresponding checks on pretrained models.
+
 See [stability checks and troubleshooting](docs/stability.md) for the
 RC5 reload and memory checks. The [five-model GPU results](docs/stability.md#gpu-timings-on-rc2)
 show which earlier runs fit their memory targets and how prompt length
