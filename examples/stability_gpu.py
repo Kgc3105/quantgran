@@ -58,6 +58,8 @@ def quality(run, data, wiki, n=32):
     if not math.isfinite(mean):
         raise RuntimeError("Nonfinite held-out loss")
     result = dict(perplexity=math.exp(mean), correct=correct, positions=len(losses))
+    if n == 0:
+        return result
     encode = lambda s: run.tokenizer.encode(s, add_special_tokens=False)
     for task in ("arc", "hellaswag"):
         hits = 0

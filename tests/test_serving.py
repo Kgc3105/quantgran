@@ -198,7 +198,7 @@ class Inference(unittest.TestCase):
             self.assertEqual(run.summary()["plan"]["weights"], "int8")
         with qg.load(self.model, **opts, validation=[self.ids], max_accuracy_loss=0) as run:
             with patch("quantgran.serving.choose_backend", side_effect=qg.DeviceMemoryError()), \
-                 patch("quantgran.serving.score", side_effect=[(10,14),(9,14),(8,14)]):
+                 patch("quantgran.serving.score", side_effect=[(10,14,5.),(9,14,5.),(8,14,5.)]):
                 with self.assertRaises(qg.QualityError):
                     run.generate(self.ids)
             with self.assertRaises(qg.SessionError):
@@ -222,11 +222,11 @@ class Inference(unittest.TestCase):
             run.generate(self.ids, max_new_tokens=4)
         with self.assertRaises(qg.InvalidInputError):
             qg.load(self.model, kv_cache="k8v4", validation=[self.ids], max_accuracy_loss=.1)
-        with patch("quantgran.serving.score", side_effect=[(10, 14), (9, 14)]):
+        with patch("quantgran.serving.score", side_effect=[(10, 14, 5.), (9, 14, 5.)]):
             with self.assertRaises(qg.QualityError):
                 qg.load(self.model, weights="int4", kv_cache="original", prefill="full",
                         validation=[self.ids], max_accuracy_loss=0)
-        with patch("quantgran.serving.score", side_effect=[(10, 14), (9, 14), (11, 14)]):
+        with patch("quantgran.serving.score", side_effect=[(10, 14, 5.), (9, 14, 5.), (11, 14, 5.)]):
             with qg.load(self.model, objective="memory", kv_cache="original", prefill="full",
                          validation=[self.ids], max_accuracy_loss=0) as run:
                 self.assertEqual(run.summary()["plan"]["weights"], "int8")

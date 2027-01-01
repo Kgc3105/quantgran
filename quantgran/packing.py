@@ -128,6 +128,36 @@ def _uniform(w, group):
     return codes.reshape_as(w), steps
 
 
+def _refined_uniform(w, group):
+    """Try smaller symmetric ranges, then refit scales to the rounded codes."""
+    # Bound scratch space independently of the number of output channels.
+    scales = _steps(w, group)
+    scales.masked_fill_(scales == 0, torch.finfo(scales.dtype).tiny)
+    codes = torch.empty_like(w, dtype=torch.uint8)
+    width = max(1, (1 << 20) // group)
+    for x, step, dest in zip(w.view(-1, group).split(width),
+                             scales.view(-1, 1).split(width),
+                             codes.view(-1, group).split(width)):
+        base = step.clone()
+        best = (x / base).round().clamp_(-7, 7)
+        error = (x - best * base).square().sum(1, keepdim=True)
+        for factor in (.97, .94, .91, .88, .85, .80, None, None):
+            if factor is None:
+                denom = best.square().sum(1, keepdim=True)
+                proposal = (x * best).sum(1, keepdim=True) / denom.clamp_min(1)
+            else:
+                proposal = base * factor
+            proposal = torch.where(proposal > 0, proposal, step)
+            trial = (x / proposal).round().clamp_(-7, 7)
+            mse = (x - trial * proposal).square().sum(1, keepdim=True)
+            improve = mse < error
+            best = torch.where(improve, trial, best)
+            step.copy_(torch.where(improve, proposal, step))
+            error = torch.where(improve, mse, error)
+        dest.copy_(best + 8)
+    return _pack("uniform", codes, scales)
+
+
 def _nf4(w, group, backend):
     if backend == "bitsandbytes":
         if group not in (64, 128, 256, 512, 1024, 2048, 4096):
@@ -219,8 +249,11 @@ def _awq(w, x, group):
 
 @torch.no_grad()
 def pack_weight(weight: torch.Tensor, method: str, *, group: int = 64,
-                calibration: torch.Tensor | None = None, backend: str = "torch") -> PackedWeight:
+                calibration: torch.Tensor | None = None, backend: str = "torch",
+                refine_scales: bool = False) -> PackedWeight:
     """Pack one dense linear matrix. GPTQ and AWQ need observed input activations."""
+    if type(refine_scales) is not bool or (refine_scales and method != "uniform"):
+        raise InvalidInputError("refine_scales requires uniform packing and a boolean")
     if method not in METHODS:
         raise InvalidInputError(f"Choose a method from {METHODS}")
     if weight.ndim != 2 or not weight.numel() or not weight.is_floating_point():
@@ -235,6 +268,8 @@ def pack_weight(weight: torch.Tensor, method: str, *, group: int = 64,
     if method == "nf4":
         return _nf4(w, group, backend)
     if method == "uniform":
+        if refine_scales:
+            return _refined_uniform(w, group)
         codes, steps = _uniform(w, group)
         return _pack(method, codes + 8, steps)
     if (calibration is None or not calibration.is_floating_point() or calibration.ndim < 2

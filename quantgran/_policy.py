@@ -13,9 +13,10 @@ from .errors import BudgetError, InvalidInputError
 from .int4_model import _Int4Linear
 from .kv import _dynamic
 from .mixed import _MixedLinear, _pack
+from .packing import pack_weight
 from .runtime import _state
 
-Weights = Literal["auto", "original", "int8", "int4"]
+Weights = Literal["auto", "original", "int8", "int4", "int4_mse"]
 Cache = Literal["auto", "original", "k8v8", "k8v4"]
 Prefill = Literal["auto", "full"] | int
 DENSE = ("llama", "qwen2", "qwen3", "qwen3_5_text")
@@ -58,16 +59,21 @@ def convert(model, weights, target):
         return model
     # Substitute modules during the copy so the caller's decoder is never patched.
     memo = {}
-    fast = (weights == "int4" and target.type == "cuda" and not torch.version.hip
+    refine = weights == "int4_mse"
+    fast = (weights in ("int4", "int4_mse") and target.type == "cuda" and not torch.version.hip
             and find_spec("triton") is not None and torch.cuda.get_device_capability(target) >= (7, 5))
     for layer in _projections(model):
         if fast and layer.weight.dtype == torch.float16:
-            packed = _Int4Linear(layer)
+            packed = _Int4Linear(layer, refine_scales=refine)
         else:
-            method = "uniform" if weights == "int4" else "int8"
+            method = "int8" if weights == "int8" else "uniform"
             if method == "int8" and not torch.isfinite(layer.weight).all():
                 raise InvalidInputError("Nonfinite weights in decoder projection")
-            codes, scales = _pack(layer.weight.detach(), method)
+            if refine:
+                result = pack_weight(layer.weight.detach(), method, refine_scales=True)
+                codes, scales = result.codes, result.scales
+            else:
+                codes, scales = _pack(layer.weight.detach(), method)
             packed = _MixedLinear(layer, method, codes, scales, layer.weight.dtype)
             if layer.bias is not None:
                 packed.bias = copy.deepcopy(layer.bias)
@@ -101,6 +107,8 @@ def candidates(model, length, target, budget, weights, kv_cache, prefill, recent
         for name, bits in (("int8", 8), ("int4", 4)):
             sizes[name] = raw + sum(m.weight.numel() * bits // 8 + m.weight.numel() // 16
                                     - m.weight.numel() * m.weight.element_size() for m in layers)
+    if weights == "int4_mse" and "int4" in sizes:
+        sizes[weights] = sizes["int4"]
     if weights != "auto":
         if weights not in sizes:
             raise InvalidInputError("Requested weight format requires a supported unquantized dense decoder with 64-wide groups")

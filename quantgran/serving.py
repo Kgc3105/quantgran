@@ -9,6 +9,7 @@ import gc
 import weakref
 from importlib.util import find_spec
 import json
+import math
 from pathlib import Path
 from typing import Any, overload
 
@@ -80,13 +81,13 @@ def _release(target):
             torch.cuda.empty_cache()
 
 
-def _choose_model(source, target, plans, samples, limit, recent, probe, objective, repeats, budget, failures):
+def _choose_model(source, target, plans, samples, limits, recent, probe, objective, repeats, budget, failures):
     host = source.get_input_embeddings().weight.device
     remaining = list(plans)
     while remaining:
         stage = {}
         try:
-            return _attempt(source, target, remaining, samples, limit, recent, probe, objective, repeats,
+            return _attempt(source, target, remaining, samples, limits, recent, probe, objective, repeats,
                             budget, stage)
         except torch.cuda.OutOfMemoryError:
             failed = stage.get("plan")
@@ -102,11 +103,15 @@ def _choose_model(source, target, plans, samples, limit, recent, probe, objectiv
     raise DeviceMemoryError("No allowed plan could be loaded within available memory")
 
 
-def _attempt(source, target, plans, samples, limit, recent, probe, objective, repeats, budget, stage):
+def _attempt(source, target, plans, samples, limits, recent, probe, objective, repeats, budget, stage):
     # The baseline stays on the host for file inputs, even when only a packed
     # destination fits the GPU. Stage one candidate at a time.
     host = source.get_input_embeddings().weight.device
-    baseline, total = score(source, samples, None, recent) if samples else (0, 0)
+    max_loss, max_increase = limits
+    if samples:
+        baseline, total, source_ppl = score(source, samples, None, recent)
+        if source_ppl is None:
+            raise QualityError("Could not compute finite reference perplexity")
     current = candidate = None
     attempts = []
     trials = []
@@ -132,13 +137,23 @@ def _attempt(source, target, plans, samples, limit, recent, probe, objective, re
         quality = None
         if samples:
             stage["phase"] = "validation"
-            correct, _ = score(candidate, samples, plan, recent)
+            correct, _, candidate_ppl = score(candidate, samples, plan, recent)
             loss = (baseline - correct) / total
-            attempts.append(dict(weights=current, kv_cache=plan.kv_cache, chunk=plan.chunk, accuracy_loss=loss))
-            if limit is not None and loss > limit:
+            increase = None if candidate_ppl is None else (candidate_ppl - source_ppl) / source_ppl
+            rejected = []
+            if max_loss is not None and loss > max_loss:
+                rejected.append("accuracy_loss")
+            if increase is None or (max_increase is not None and increase > max_increase):
+                rejected.append("perplexity_increase")
+            attempts.append(dict(weights=current, kv_cache=plan.kv_cache, chunk=plan.chunk,
+                                 accuracy_loss=loss, perplexity=candidate_ppl,
+                                 perplexity_increase=increase, rejected=rejected))
+            if rejected:
                 continue
             quality = dict(positions=total, baseline_correct=baseline, candidate_correct=correct,
-                           accuracy_loss=loss, max_accuracy_loss=limit, attempts=attempts,
+                           accuracy_loss=loss, max_accuracy_loss=max_loss, attempts=attempts,
+                           baseline_perplexity=source_ppl, candidate_perplexity=candidate_ppl,
+                           perplexity_increase=increase, max_perplexity_increase=max_increase,
                            reference_device=str(host), device=str(target))
         if probe is None:
             return candidate, plan, quality, trials
@@ -186,12 +201,12 @@ class TextModel:
 
     def __init__(self, model: Any, plan: Plan, folder: Path | None, tokenizer: Any, report: dict[str, Any],
                  profile_dir: Path | None, repeats: int, recent: int, *, alternatives: list[Plan],
-                 source: Any, samples: list[torch.Tensor], limit: float | None) -> None:
+                 source: Any, samples: list[torch.Tensor], limits: tuple[float | None, float | None]) -> None:
         self._model = model
         self._borrowed = weakref.ref(source) if folder is None else None
         self._alternatives = alternatives
         self._samples = [x.detach().cpu().clone() for x in samples]
-        self._limit = limit
+        self._limits = limits
         self._reference_only = False
         self._plan = plan
         self._folder = folder
@@ -281,7 +296,7 @@ class TextModel:
             _release(self._device)
             try:
                 model, plan, quality, _ = _choose_model(
-                    source, self._device, smaller, self._samples, self._limit, self._recent,
+                    source, self._device, smaller, self._samples, self._limits, self._recent,
                     None, report["objective"], self._repeats, report["memory_budget"], report["recoveries"])
             except Exception:
                 self._samples.clear()
@@ -398,17 +413,19 @@ def load(checkpoint: Checkpoint | torch.nn.Module, *, device: Device = "auto",
          memory_budget: Budget | None = None, max_context: int | None = None, objective: Goal = "balanced",
          weights: Weights = "auto", kv_cache: Cache = "auto", prefill: Prefill = "auto",
          recent_tokens: int = 64, validation: Iterable[torch.Tensor] | None = None,
-         max_accuracy_loss: float | None = None, tokenizer: Any = None, revision: str | None = None,
+         max_accuracy_loss: float | None = None, max_perplexity_increase: float | None = None,
+         tokenizer: Any = None, revision: str | None = None,
          local_files_only: bool = False, profile_dir: Checkpoint | None = None, repeats: int = 2,
          tune_prompt: torch.Tensor | None = None) -> TextModel:
     """Load a safetensors folder, HF ID, QuantGran export or eval-mode text decoder.
 
     max_context includes prompt and output. The memory budget estimates serving memory,
     excluding source loading, packing and validation. Use validation to bound observed
-    accuracy loss. Remote model IDs may download weights unless local_files_only is set.
+    accuracy loss and relative perplexity increase (0.05 allows 5%). Remote model IDs
+    may download weights unless local_files_only is set.
     """
     if (objective not in ("memory", "balanced", "throughput") or type(local_files_only) is not bool
-            or weights not in ("auto", "original", "int4", "int8")
+            or weights not in ("auto", "original", "int4", "int4_mse", "int8")
             or kv_cache not in ("auto", "original", "k8v8", "k8v4")
             or (prefill not in ("auto", "full") and (type(prefill) is not int or prefill < 1))
             or any(type(n) is not int or n < 1 for n in (recent_tokens, repeats))
@@ -417,6 +434,11 @@ def load(checkpoint: Checkpoint | torch.nn.Module, *, device: Device = "auto",
     if max_accuracy_loss is not None and (type(max_accuracy_loss) not in (int, float)
             or not 0 <= max_accuracy_loss <= 1 or validation is None):
         raise InvalidInputError("max_accuracy_loss requires validation samples and a limit in [0, 1]")
+    if max_perplexity_increase is not None and (
+            type(max_perplexity_increase) not in (int, float) or validation is None
+            or not 0 <= max_perplexity_increase < math.inf):
+        raise InvalidInputError("max_perplexity_increase requires validation and a finite nonnegative limit")
+    limits = (max_accuracy_loss, max_perplexity_increase)
     budget = _size(memory_budget) if memory_budget is not None else None
     folder = None
     if isinstance(checkpoint, torch.nn.Module):
@@ -478,7 +500,7 @@ def load(checkpoint: Checkpoint | torch.nn.Module, *, device: Device = "auto",
             plans = [keys[saved]] + [p for p in plans if p.total < keys[saved].total]
             tune_prompt = None
     failures: list[dict[str, Any]] = []
-    model, plan, quality, trials = _choose_model(source, target, plans, samples, max_accuracy_loss,
+    model, plan, quality, trials = _choose_model(source, target, plans, samples, limits,
                                                 recent_tokens, tune_prompt, objective, repeats, budget, failures)
     report = dict(model_type=cfg.model_type, max_context=length, objective=objective,
                   hardware=detect_hardware(model), memory_budget=budget, validation=quality,
@@ -492,4 +514,4 @@ def load(checkpoint: Checkpoint | torch.nn.Module, *, device: Device = "auto",
         except OSError as exc:
             report["profile_write_error"] = type(exc).__name__
     return TextModel(model, plan, folder, tokenizer, report, directory, repeats, recent_tokens,
-                     alternatives=alternatives, source=source, samples=samples, limit=max_accuracy_loss)
+                     alternatives=alternatives, source=source, samples=samples, limits=limits)

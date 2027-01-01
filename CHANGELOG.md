@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0rc6
+
+- Add optional `max_perplexity_increase` to `load`. Report the baseline,
+  candidate and rejected attempts on the same teacher-forced targets.
+  Preserve both quality limits during memory recovery.
+- Add opt-in `weights="int4_mse"` and `pack_weight(..., "uniform",
+  refine_scales=True)`. Refine each group scale during packing while
+  keeping the existing uniform codes, scale layout and decode kernels.
+- Add a [paired quality experiment](docs/inference.md#comparing-weight-and-cache-quality)
+  that separates cache and weight effects and uses disjoint validation windows.
+
 ## 2.0.0rc5
 
 - Increase the unchunked grouped-attention workspace estimate on pre-Ampere

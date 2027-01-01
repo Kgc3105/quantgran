@@ -13,14 +13,14 @@ from .packing import _decode4, pack_weight
 class _Int4Linear(nn.Module):
     """Store high nibble first with one FP32 scale per group of 64 weights."""
 
-    def __init__(self, linear: nn.Linear):
+    def __init__(self, linear: nn.Linear, *, refine_scales: bool = False):
         super().__init__()
         self.in_features = linear.in_features
         self.out_features = linear.out_features
         self.dtype = linear.weight.dtype
         self.method = "uniform"
         self.table = None
-        packed = pack_weight(linear.weight.detach(), self.method, group=64)
+        packed = pack_weight(linear.weight.detach(), self.method, group=64, refine_scales=refine_scales)
         self.register_buffer("codes", packed.codes)
         self.register_buffer("scales", packed.scales)
         bias = None if linear.bias is None else linear.bias.detach().clone()

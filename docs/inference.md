@@ -60,7 +60,7 @@ with qg.load("./checkpoint", local_files_only=True) as model:
 
 | Setting | Choices | Scope |
 | --- | --- | --- |
-| weights | auto, original, int8, int4 | Uniform symmetric groupwise projection packing, FP32 scales per 64 weights |
+| weights | auto, original, int8, int4, int4_mse | Uniform symmetric groupwise projection packing, FP32 scales per 64 weights |
 | kv_cache | auto, original, k8v8, k8v4 | Older full-attention keys and values, FP32 scales per head and token |
 | recent_tokens | positive integer, default 64 | Newest keys and values stay in compute precision |
 | prefill | auto, full or a positive chunk size | Causal prompt chunks on eligible full-attention SDPA models |
@@ -149,6 +149,68 @@ differences between devices. Supplying validation pins generation to the
 checked reference backend and reruns quality checks on every load. Already
 packed exports lack an original reference and cannot use this option.
 Inspect `summary()["validation"]`. This measures the supplied data only.
+
+Use `max_perplexity_increase=0.05` for a relative 5% limit. You may pass
+either limit or both. With both, a plan must pass both. For each target,
+the decoder consumes the true prefix. Perplexity is the exponential of
+the mean negative log probability of the true next token, pooling all
+scored tokens. For example, if the source scores 20, the limit allows 21.
+The score can worsen while the most likely token stays the same.
+
+```python
+from pathlib import Path
+from transformers import AutoTokenizer
+import quantgran as qg
+
+tokenizer = AutoTokenizer.from_pretrained("./checkpoint", local_files_only=True)
+# Use representative held-out text. Do not reuse it to report test scores.
+text = Path("validation.txt").read_text(encoding="utf-8")
+ids = tokenizer(text, return_tensors="pt", truncation=True, max_length=1024).input_ids
+if ids.shape[1] < 67:
+    raise ValueError("Supply more validation text for the 64-token recent window")
+with qg.load("./checkpoint", max_context=1024, objective="memory",
+             weights="auto", kv_cache="k8v4", prefill="full",
+             validation=[ids], max_perplexity_increase=.05) as model:
+    report = model.summary()
+    print(report["plan"]["weights"])
+    print(report["validation"]["baseline_perplexity"])
+    print(report["validation"]["candidate_perplexity"])
+    print(report["validation"]["attempts"])
+```
+
+The memory policy tries the cheapest feasible plan first. In this example,
+the cache stays K8/V4, so even the original weights may fail. A quality
+failure raises `QualityError` if no allowed candidate passes. The guard
+runs on load and on any retry that changes the plan. It costs additional
+forward passes and uses the reference backend for generation. Check new
+samples separately before deploying. No limit applies unless requested.
+
+### Comparing weight and cache quality
+
+Explicit `weights="int4_mse"` tests smaller symmetric ranges and two
+least-squares scale updates per group. A trial replaces the previous
+codes and scale only if it reduces squared weight error. It uses the
+existing uniform INT4 representation, with the same payload as `int4`.
+This adds work during conversion. It can improve reconstruction while
+worsening a model metric. The default automatic search still compares
+the original, INT8 and standard INT4 weight formats. For one projection
+use `qg.pack_weight(weight, "uniform", refine_scales=True)`.
+
+Prepare `data.gz` following the [stability instructions](stability.md#gpu-and-quality-evaluation).
+Run the following in a checkout with the mixed extra and a dense checkpoint.
+
+```sh
+python -m examples.quality_review --checkpoint ./checkpoint --data data.gz --device cpu --output quality.json
+```
+
+For pinned Qwen2.5-1.5B use `--hub ./hf_home/hub` instead of the checkpoint
+and `--device cuda` for NVIDIA. Add `--choices` for the two letter probes.
+The script keeps the original model resident to compare plans on one device.
+The first six rows isolate weight and cache effects. The seventh tries
+automatic weights with K8/V4 and a 5% validation limit. It uses the final 32
+targets of each of two 289-token windows at offsets 4096 and 4608. All
+reported test scores use separate windows at 0, 512, 1024 and 1536. A
+passing validation result does not guarantee the same limit on the test set.
 
 ### Profiles and hardware
 

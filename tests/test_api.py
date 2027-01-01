@@ -76,6 +76,13 @@ class PublicAPI(unittest.TestCase):
                     if p.name != "self":
                         self.assertIsNot(p.annotation, sig.empty, p.name)
                 self.assertIsNot(sig.return_annotation, sig.empty)
+                if name == "pack_weight":
+                    # The new conversion pass is strictly opt-in. Keep comparing
+                    # every legacy parameter against the frozen 1.0 signature.
+                    extra = sig.parameters["refine_scales"]
+                    self.assertEqual(extra.kind, inspect.Parameter.KEYWORD_ONLY)
+                    self.assertIs(extra.default, False)
+                    sig = sig.replace(parameters=[p for p in sig.parameters.values() if p != extra])
                 if name == "optimize":
                     # Only loaded models can omit the checkpoint budget.
                     budget = sig.parameters["memory_budget"]

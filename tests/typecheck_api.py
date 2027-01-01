@@ -13,6 +13,9 @@ def use_enhance(model: torch.nn.Module, x: torch.Tensor) -> None:
         assert_type(text.generate(x), torch.Tensor)
         assert_type(next(text.stream("Hello")), torch.Tensor)
     qg.load(model, kv_cache="invalid")  # type: ignore[arg-type]
+    assert_type(qg.load(model, weights="int4_mse", validation=[x],
+                        max_perplexity_increase=.05), qg.TextModel)
+    assert_type(qg.pack_weight(x, "uniform", refine_scales=True), qg.PackedWeight)
     engine = qg.optimize(model, objective="balanced")
     assert_type(engine, qg.InferenceEngine)
     assert_type(engine.generate(x), torch.Tensor)

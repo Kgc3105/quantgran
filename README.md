@@ -25,6 +25,12 @@ for an offline CPU check with a random model. Automatic precision can be
 lossy. Use held-out validation to check accuracy. The memory budget covers
 estimated serving costs and excludes loading and conversion.
 
+To limit the relative increase in validation perplexity, pass
+`validation=[ids]` and `max_perplexity_increase=0.05` to `qg.load`.
+The [quality example](docs/inference.md#quality-limits) shows how to
+prepare the IDs, check rejected candidates and combine this with
+a next-token accuracy limit. Guarded inference uses the reference backend.
+
 See [stability checks and troubleshooting](docs/stability.md) for the
 RC5 reload and memory checks. The [five-model GPU results](docs/stability.md#gpu-timings-on-rc2)
 show which earlier runs fit their memory targets and how prompt length

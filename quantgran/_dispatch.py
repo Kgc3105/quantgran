@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import tempfile
 from contextlib import contextmanager
 from importlib.metadata import PackageNotFoundError, version
@@ -78,20 +79,26 @@ def reference(model, plan, capacity, recent):
 
 @torch.inference_mode()
 def score(model, samples, plan, recent):
-    """Score a bounded, teacher-forced suffix with a real incremental cache."""
+    """Count hits and average token NLL over the same teacher-forced suffixes."""
     device = model.get_input_embeddings().weight.device
     correct = total = 0
+    nll = torch.zeros((), device=device, dtype=torch.float64)
     for sample in samples:
         ids = sample.to(device)
         start = max(1, ids.size(1) - 32)
         decoder = reference(model, plan, ids.size(1) - 1, recent)
-        predictions = [decoder.prefill(ids[:, :start]).clone()]
-        for pos in range(start, ids.size(1) - 1):
-            predictions.append(decoder.step(ids[:, pos:pos+1]).clone())
+        predictions = []
+        for pos in range(start, ids.size(1)):
+            predicted = (decoder.prefill(ids[:, :start]) if pos == start
+                         else decoder.step(ids[:, pos-1:pos]))
+            predictions.append(predicted.clone())
+            nll.add_(torch.nn.functional.cross_entropy(decoder.logits.float(), ids[:, pos]))
         correct += int((torch.cat(predictions, 1) == ids[:, start:]).sum())
         total += len(predictions)
         del decoder
-    return correct, total
+    mean = nll.item() / total
+    # Keep summaries JSON-safe and never accept an unscorable candidate.
+    return correct, total, math.exp(mean) if 0 <= mean <= 709 else None
 
 
 def choices(model, ids, count, plan, recent, objective, guarded):
